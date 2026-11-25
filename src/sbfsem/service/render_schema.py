@@ -258,6 +258,13 @@ _HELP: dict[str, str] = {
         "\n"
         "Why it is not the default: annotators draw a disc at a process's width (0.85 of the traced half-width at every tilt, measured at 212 places where a traced outline links to a disc), so a tube exact to its discs is about 0.72 of a round process's traced cross-section, and the round cones' extra lands near the traced size on average. Exact tubes are closer to the annotations, not necessarily to the cell."
     ),
+    "tube_depth_um": (
+        "Voxel remesh, Ultraliser and Closed curve. How far a tube between two linked discs may reach above and below its own axis, in µm. A disc says how wide a process is, never how deep. Voxel remesh and Ultraliser draw every tube round, as deep as it is wide, so a fat process crossing the sections at a slant rises a full radius above and below its stacked discs. Closed curve draws each link on its own two sections only, so a process climbing at a shallow angle comes out a ribbon two sections tall. Above 0 the methods draw the same tube: as wide as its discs, at most this deep, never thinner than the discs themselves. A process no wider than twice this stays round; a wider one keeps near its stacked discs. Under Hybrid it reaches the disc half; the traced outlines are drawn as traced. No annotation moves. 0, the default, leaves each method as it was.\n"
+        "\n"
+        "Measured on Inferior c1178 at Voxel 0.25 µm, the depth of the surface through the middle of each disc link per width of its discs (a round tube is about 1): its thin links climbing under 20°, Closed curve 0.44 → 0.89 at 0.6 µm, Hybrid 1.01 → 1.00; the soma's left process (discs 1.2 to 1.7 µm in radius), Hybrid 1.21 → 1.00, Closed curve 0.87 → 0.98. Closed curve at 0.6: 42 → 32 separate bodies, creases per µm² of surface 1.19 → 0.57, build 1.7 → 3.6 s; Inferior c16137, traced with discs alone, 98 → 50 bodies. Hybrid at 0.6: the mean distance from the annotations 0.157 → 0.135 µm, one body. That distance is measured to each disc in its own section plane, so it scores any depth as surface no annotation drew (Closed curve's rises from 0.097 to 0.140 µm): it cannot say which depth is right.\n"
+        "\n"
+        "What it cannot know: annotators draw a disc at a process's width, and a round process crossing the sections at a slant is longer in each section than it is wide. A depth under a process's radius draws it flatter than a round process would be. Beside c1178's left process its traced outlines measure 6.7 × 4.3 µm, the shape a round process 4.3 µm wide makes crossing the sections at about 40°; there the round tube is the closer of the two."
+    ),
     "conv_support": (
         "Convolution surface only. Kernel radius per neurite radius (R = k·d). The paper's empirical value is 2: kernels reach two radii out, so junctions blend over about a radius and a soma is rounded over twice its radius. Smaller is crisper and closer to the annotations: 1.6 was closer than 2 on all four cells measured (rims unreached by the surface, Temporal c118 0.18 against 0.21 µm, Inferior c16137 0.27 against 0.36). Larger blends more and costs more, and it shrinks every short, fat body: the kernel's weight is set so an infinitely long process keeps its radius, and a soma about as tall as it is wide has too little length under a wide kernel to reach the surface. On c118 the rims unreached rise to 0.39 µm at 2.5, 0.74 at 3 and 1.23 at 4, where the soma is gone (none of its 67 soma discs inside the surface). So the box stops at 2.5; a value up to 4 is still accepted from the API and from a page that was open before 2.7.1."
     ),
@@ -541,6 +548,17 @@ FIELDS: tuple[Field, ...] = (
         ids=_ids("exact-tube-field", "exact-tube"),
         inert=_NO_PATHWAY,
     ),
+    # 2026-11-24: the user's c1178 report (Hybrid ballooned a fat slanted process,
+    # Closed curve flattened the shallow ones).  Off by default in every method.
+    Field(
+        "tube_depth_um", "float", "Tube depth µm", 0.0, help=_HELP["tube_depth_um"],
+        min=0, max=5, step=0.1, slot="strip", tune=True, wire=_GEOMETRY,
+        ids=_ids("tube-depth-field", "tube-depth"),
+        inert=({"when": {"method": ("cylinder", "curvemesh", "hybrid"),
+                         "pathway": ("original", "adaptive_taubin", "voxel", "wrap", "convolution")},
+                "why": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; "
+                       "this pathway ignores it."},),
+    ),
     Field(
         "conv_support", "float", "Kernel R/d", 2.0, help=_HELP["conv_support"],
         # The panel stops where a soma still holds (2.7.1; convolution.py's notes);
@@ -717,7 +735,7 @@ PANEL_SLOTS: dict[str, tuple[str, ...]] = {
         "method", "pathway", "smooth_iterations", "reduce_fraction", "pixel_size_um",
         "curve_avg_discs", "curve_avg_paths", "surface_smooth_um", "curve_links_um", "curve_tie_um",
         "voxel_smooth_um", "tie_um", "voxel2_um", "voxel2_faces", "voxel2_blend_um", "exact_tube_deg",
-        "conv_support", "ultra_soma", "ultra_smooth", "ultra_lambda", "ultra_inflate",
+        "tube_depth_um", "conv_support", "ultra_soma", "ultra_smooth", "ultra_lambda", "ultra_inflate",
         "ring_arc_um", "wrap_spacing_um", "wrap_blend",
     ),
     "more": (

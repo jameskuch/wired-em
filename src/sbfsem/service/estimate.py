@@ -833,7 +833,8 @@ CAP_STEP = 10_000
 #: sizes the grid they are contoured on.
 FIELD_PIECE_KEYS = ("pathway", "voxel_detail", "voxel_smooth_um", "ring_arc_um",
                     "wrap_spacing_um", "wrap_blend", "wrap_reject_sigma", "wrap_passes",
-                    "ultra_soma", "exact_tube_deg", "conv_support", "curve_avg_discs")
+                    "ultra_soma", "exact_tube_deg", "tube_depth_um", "conv_support",
+                    "curve_avg_discs")
 #: And what decides a Hybrid's outline half in the field: the raster's pixel and
 #: the reach of its bridges across skipped sections.
 OUTLINE_PIECE_KEYS = ("pixel_size_um", "curve_bridge_um", "curve_link_bridge_um")
@@ -1117,6 +1118,8 @@ class FieldPlanner:
         bodies, thin = field_bodies(items, mode=mode, lens_h=STRAND_COIN_HALF_UM,
                                     support=float(options.get("conv_support", 2.0)),
                                     hull_tilt_deg=(float(options.get("exact_tube_deg", 0.0) or 0.0)
+                                                   if mode != "sum" else 0.0),
+                                    tube_depth_um=(float(options.get("tube_depth_um", 0.0) or 0.0)
                                                    if mode != "sum" else 0.0))
         made = (bodies, thin, int(extra))
         with self._lock:

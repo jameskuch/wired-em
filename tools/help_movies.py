@@ -115,6 +115,10 @@ VIEWS = {
     # puts a 0.05 um move under a pixel).
     "c1178-wall": View(1178, INFERIOR, (46.0, 178.2, 105.9), (-0.99, -0.16, -0.3), 3.0,
                        "Inferior c1178, 3 µm of the soma's traced wall, close up"),
+    # Thin processes climbing at a shallow angle, from the side: Closed curve draws each
+    # link on its own two sections, a ribbon (Tube depth µm, 2.49.0).
+    "c1178-level": View(1178, INFERIOR, (100.0, 195.0, 86.0), (0.0, 1.0, -0.12), 16.0,
+                        "Inferior c1178, thin processes climbing at a shallow angle, from the side"),
     # The one gap Tie gaps closes on c1178 under Hybrid (0.7 um).
     "c1178-tie": View(1178, INFERIOR, (28.5, 206.9, 99.4), (0.0, 1.0, -0.2), 7.0,
                       "Inferior c1178, the gap between two pieces Viking never linked"),
@@ -219,6 +223,12 @@ MOVIES: tuple[Movie, ...] = (
     Movie("exact_tube_deg", "c118-fork", (0.0, 35.0, 50.0), V2, labels=("0 (round cones)", "35°", "50°"),
           less="round cones: the outer edge of every wobble",
           more="steep stretches exact to each disc, with a ring at each section"),
+    Movie("tube_depth_um", "c1178-left", (0.2, 0.4, 0.8, 0.0), HY,
+          labels=("0.2", "0.4", "0.8", "0 (round)"),
+          less="the tubes near their stacked discs", more="off: round tubes, a radius above and below"),
+    Movie("tube_depth_um", "c1178-level", (0.0, 0.2, 0.4, 0.8), {**CC, "pixel_size_um": 0.1},
+          variant="closedcurve", labels=("0 (off)", "0.2", "0.4", "0.8"),
+          less="each link on its own two sections: a ribbon", more="round tubes as deep as they are wide"),
     Movie("conv_support", "c118-soma", (1.2, 1.6, 2.0, 2.5), {"method": "cylinder", "pathway": "convolution"},
           less="crisp, close to the annotations", more="blended junctions; the soma shrinks"),
     Movie("ultra_soma", "c118-soma", ("discs", "sphere"), {"method": "cylinder", "pathway": "ultraliser"},

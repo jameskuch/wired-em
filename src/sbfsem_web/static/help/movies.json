@@ -811,6 +811,92 @@
   "more": "gaps up to this wide are tied",
   "technique": "Hybrid, Voxel remesh"
  },
+ "tube_depth_um": {
+  "key": "tube_depth_um",
+  "variant": null,
+  "image": "tube_depth_um.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, the process leaving the soma's left end",
+  "label": "Tube depth µm",
+  "values": [
+   0.2,
+   0.4,
+   0.8,
+   0.0
+  ],
+  "labels": [
+   "0.2",
+   "0.4",
+   "0.8",
+   "0 (round)"
+  ],
+  "faces": [
+   854116,
+   854116,
+   854115,
+   854115
+  ],
+  "seconds": [
+   6.4,
+   6.4,
+   6.4,
+   6.4
+  ],
+  "deviation_um": [
+   0.083,
+   0.097,
+   0.116,
+   0.127
+  ],
+  "less": "the tubes near their stacked discs",
+  "more": "off: round tubes, a radius above and below",
+  "technique": "Hybrid, Voxel remesh"
+ },
+ "tube_depth_um@closedcurve": {
+  "key": "tube_depth_um",
+  "variant": "closedcurve",
+  "image": "tube_depth_um_closedcurve.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, thin processes climbing at a shallow angle, from the side",
+  "label": "Tube depth µm",
+  "values": [
+   0.0,
+   0.2,
+   0.4,
+   0.8
+  ],
+  "labels": [
+   "0 (off)",
+   "0.2",
+   "0.4",
+   "0.8"
+  ],
+  "faces": [
+   1107328,
+   1140752,
+   1233668,
+   1342668
+  ],
+  "seconds": [
+   4.3,
+   5.7,
+   6.8,
+   8.3
+  ],
+  "deviation_um": [
+   0.07,
+   0.072,
+   0.087,
+   0.115
+  ],
+  "less": "each link on its own two sections: a ribbon",
+  "more": "round tubes as deep as they are wide",
+  "technique": "Closed curve"
+ },
  "ultra_inflate": {
   "key": "ultra_inflate",
   "variant": null,

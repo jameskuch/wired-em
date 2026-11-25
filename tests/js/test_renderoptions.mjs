@@ -31,7 +31,8 @@ const test = (name, fn) => cases.push([name, fn]);
 const BASELINE_KEYS = [
   'method', 'pathway', 'smooth_iterations', 'post_order', 'voxel_detail', 'voxel_smooth_um',
   'tie_um', 'ring_arc_um', 'wrap_spacing_um', 'wrap_blend', 'wrap_reject_sigma', 'wrap_passes',
-  'voxel2_um', 'voxel2_faces', 'voxel2_blend_um', 'exact_tube_deg', 'conv_support', 'ultra_soma', 'ultra_smooth',
+  'voxel2_um', 'voxel2_faces', 'voxel2_blend_um', 'exact_tube_deg', 'tube_depth_um', 'conv_support', 'ultra_soma',
+  'ultra_smooth',
   'ultra_lambda', 'ultra_inflate', 'meshlab', 'meshlab_edge_um', 'meshlab_fraction',
   'meshlab_depth', 'reduce_fraction', 'pixel_size_um', 'curve_avg_discs', 'curve_avg_paths',
   'surface_smooth_um', 'curve_links_um', 'curve_tie_um', 'curve_bridge_um', 'curve_link_bridge_um',
@@ -48,8 +49,9 @@ const BASELINE_KEYS = [
 // to 0.005 um (a typed size: fa5dd918...), and when the viewer's Join bodies default
 // became 5 um (2.6.2), when Kernel R/d's box stopped at 2.5 (2.7.1: b3220d8c...;
 // a wider kernel loses the soma, convolution.MAX_PANEL_SUPPORT), and when Smooth surface
-// joined the keys (2.9.0: d6b841e4..., then 902aab8c...), and Exact tubes after it.
-const GOLDEN = 'cf4ebfd026021639db2f9d558e92b69c831d623358029e9f282575d2b98bad0f';
+// joined the keys (2.9.0: d6b841e4..., then 902aab8c...), and Exact tubes after it
+// (cf4ebfd0...), and Tube depth after that (2.49.0).
+const GOLDEN = '855d755992d1f97f04394fc52e4ddfc7f65c5ec41eddd7a3dd4429d032a4b32e';
 
 function mulberry32(a) {
   return () => {
@@ -99,7 +101,7 @@ test('DEFAULT_RENDER has the old 29 keys in the old order with the six closed-cu
   assert.ok(Object.isFrozen(DEFAULT_RENDER));
   // A blank Clip IPL is `undefined`, and the key is there (the signature lists it).
   assert.ok('clip_ipl' in DEFAULT_RENDER && DEFAULT_RENDER.clip_ipl === undefined);
-  assert.equal(Object.keys(normalizeRender({})).length, 37);
+  assert.equal(Object.keys(normalizeRender({})).length, 38);
   // The averaging and the curved links are off until asked for, the viewer joins a Closed
   // curve surface's bodies up to 5 um apart (2.6.2; the API joins none), and the bridges
   // reach as far as they did when they were constants.
@@ -151,7 +153,8 @@ test('the bounds are the old twenty-one and the six closed-curve ones, with the 
     voxel_smooth_um: [0, 2], tie_um: [0, 100], ring_arc_um: [0.1, 1.5],
     wrap_spacing_um: [0.15, 2], wrap_blend: [1.2, 6], wrap_reject_sigma: [0.5, 6],
     wrap_passes: [0, 6, true], voxel2_um: [0, 0.3], voxel2_faces: [0, 5000000, true],
-    voxel2_blend_um: [0, 1], exact_tube_deg: [0, 60], conv_support: [1.2, 2.5], ultra_smooth: [0, 100, true],
+    voxel2_blend_um: [0, 1], exact_tube_deg: [0, 60], tube_depth_um: [0, 5], conv_support: [1.2, 2.5],
+    ultra_smooth: [0, 100, true],
     ultra_lambda: [0, 1], ultra_inflate: [0, 1], meshlab_edge_um: [0.05, 2],
     meshlab_fraction: [0.02, 1], meshlab_depth: [5, 11, true], pixel_size_um: [0.005, 1],
     curve_avg_discs: [0, 3], curve_avg_paths: [0, 2], curve_links_um: [0, 20],
@@ -164,10 +167,10 @@ test('the bounds are the old twenty-one and the six closed-curve ones, with the 
 });
 
 test('the key lists the app uses are derived from the schema', () => {
-  assert.equal(ro.TECH_KNOBS.length, 31);
+  assert.equal(ro.TECH_KNOBS.length, 32);
   assert.equal(ro.TECH_KNOBS[0], 'smooth_iterations');
   assert.equal(ro.TECH_KNOBS.at(-1), 'curve_link_bridge_um');
-  assert.equal(ro.MESH_OPTION_KEYS.length, 34);
+  assert.equal(ro.MESH_OPTION_KEYS.length, 35);
   assert.ok(ro.MESH_OPTION_KEYS.includes('method') && !ro.MESH_OPTION_KEYS.includes('clip_ipl'));
   assert.deepEqual(ro.EXPORT_KEYS, ro.MESH_OPTION_KEYS);
   assert.ok(ro.EXPORT_KEYS.includes('pixel_size_um'));
@@ -289,6 +292,11 @@ test('knobSummary names the parameters of the technique in use, and only those',
   assert.deepEqual(knobSummary({ pathway: 'voxel2' }), [
     'Envelope σ 0.5', 'Tie gaps ≤ 20', 'Fine voxel auto', 'Face cap 400000', 'Junction fillet 0']);
   assert.deepEqual(knobSummary({ pathway: 'voxel2', exact_tube_deg: 35 }).at(-1), 'Exact tubes ° 35');
+  // Tube depth only when it is on, under any method that reads it.
+  assert.deepEqual(knobSummary({ pathway: 'voxel2', tube_depth_um: 0.6 }).at(-1), 'Tube depth µm 0.6');
+  assert.ok(!knobSummary({ pathway: 'voxel2' }).some((p) => p.startsWith('Tube depth')));
+  assert.ok(knobSummary({ method: 'closedcurve', tube_depth_um: 0.6 }).includes('Tube depth µm 0.6'));
+  assert.deepEqual(knobSummary({ pathway: 'voxel', tube_depth_um: 0.6 }), ['Envelope σ 0.5', 'Tie gaps ≤ 20']);
   assert.deepEqual(knobSummary({ pathway: 'wrap', wrap_spacing_um: 0.6 }), [
     'Envelope σ 0.5', 'Tie gaps ≤ 20', 'Ring detail 0.35', 'Cube size 0.6', 'Blend 2', 'Reject σ 2', 'Refits 2']);
   assert.deepEqual(knobSummary({ pathway: 'ultraliser', voxel2_um: 0.2 }).slice(-4),
@@ -340,15 +348,15 @@ test('visibleKeys lists the controls a state shows, in schema order', () => {
 // -- the form builder's pure decisions (renderform.js) ----------------------------
 const form = await load('renderform.js');
 
-test('describeControls: what each of the 34 fields is made of', () => {
+test('describeControls: what each of the 35 fields is made of', () => {
   const ui = RENDER_FIELDS.filter((f) => f.ui);
-  assert.equal(ui.length, 34);
+  assert.equal(ui.length, 35);
   const spec = (key) => form.describeControls(ui.find((f) => f.key === key));
   const tags = ui.map((f) => form.describeControls(f).map((s) => s.tag).join('+'));
   assert.equal(tags.filter((t) => t === 'select').length, 5);          // the enums
   assert.equal(tags.filter((t) => t === 'input+output').length, 1);    // Decimate
   assert.equal(tags.filter((t) => t === 'input+select').length, 2);    // Clip IPL, the Voxel size
-  assert.equal(tags.filter((t) => t === 'input').length, 26);
+  assert.equal(tags.filter((t) => t === 'input').length, 27);
   for (const f of ui) {
     assert.equal(form.describeControls(f)[0].role, 'control', f.key);
   }

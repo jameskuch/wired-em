@@ -332,6 +332,14 @@ alone, after the technique's build and before MeshLab), and `exact_tube_deg` dra
 thin stretch's steep pairs of discs as the hull of the two discs
 (`unify.DiscHull`, chosen by `unify.hull_pairs`; `unified_mesh(hull_tilt_deg=...)`)
 under `voxel2` and `ultraliser`. Both 0 by default and left out of the cache key at 0.
+`tube_depth_um` (2.49.0) caps how far a disc link's tube reaches above and below its
+axis: under `voxel2` and `ultraliser` a round cone wider than the cap is squashed along Z
+(`remesh.depth_scale`, `remesh._flat_tube_distance`; `unify.FlatCapsule` for the thin
+stretches, the same squash inside `remesh._cluster_field` for the fat runs it reads as
+tubes), and under Closed curve each disc link is also drawn as that tube, sliced at every
+section it reaches (`closed_curve.annotations_from_discs(depth_um=...)`). The squashed
+cone holds every disc between its two, so nothing annotated is cut. 0 by default and
+left out of the cache key at 0.
 
 **Hybrid as one field (2.7.0).** Under `voxel2` and `ultraliser` a Hybrid build hands
 its outline raster to the whole-cell grid as one more piece,

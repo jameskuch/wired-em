@@ -30,7 +30,9 @@ Deviations (see DEVIATIONS.md):
 * MATLAB refused a structure with no closed curves.  A cell traced with
   discs has its discs stand in here (:func:`annotations_from_discs`): each
   disc's circle on its own section, plus the stretch of each link that
-  passes through each section between its two discs.
+  passes through each section between its two discs.  Tube depth µm adds,
+  on every section a link's tube reaches, its slice of the round tube from
+  one disc to the other, at most that deep (:func:`annotations_from_discs`).
 """
 
 from __future__ import annotations
@@ -90,6 +92,12 @@ MAX_SURFACE = 10_000_000
 #: Points on a disc's circle where it stands in for a traced outline.  A
 #: 5 um soma disc's polygon then strays 6 nm from the circle, under any pixel.
 DISC_RING_POINTS = 64
+
+#: Steps along a link its tube's slices are taken from (Tube depth µm), at the
+#: least and the most; in between, a step for every section the link climbs and
+#: every quarter of its narrower radius it moves sideways.
+DEPTH_MIN_STEPS = 9
+DEPTH_MAX_STEPS = 129
 
 #: What a labelled raster remembers of the annotation that drew a voxel: one
 #: byte, the radius of the process it belongs to on a logarithmic scale (the
@@ -228,6 +236,7 @@ def annotations_from_discs(
     points: int = DISC_RING_POINTS,
     average: float = 0.0,
     curve_um: float = 0.0,
+    depth_um: float = 0.0,
 ) -> list[ClosedCurveAnnotation]:
     """A disc-traced cell's annotations as outlines for :func:`build_curve_volume`.
 
@@ -272,6 +281,18 @@ def annotations_from_discs(
     sets (straight at a chain's end, a branch, a hairpin, a vertical stack;
     no bend tighter than the process's radius; within a quarter of the chord
     of it).  A link it leaves straight is drawn exactly as without it.
+
+    ``depth_um`` (0: only the runs above) also draws each of those links as a
+    tube: the round cone from one disc to the other, squashed along Z so it
+    reaches at most ``depth_um`` above and below its axis
+    (:func:`~sbfsem.geometry.remesh.depth_scale`, as Voxel remesh's Tube depth
+    squashes its cones), sliced at every section it reaches, above and below its
+    own two sections too.  A disc says how wide a process is, not how deep, and
+    the runs alone make a process that crosses the sections at a slant a ribbon
+    two sections tall: Inferior c1178's thin links climbing under 20 degrees
+    came out 0.44 of their discs' width tall, 0.89 with a depth of 0.6 um.  A
+    process no wider than ``depth_um`` is round; a wider one is that deep, and
+    never thinner than its runs.
     """
     if nodes is None or not len(nodes):
         return []
@@ -335,6 +356,9 @@ def annotations_from_discs(
 
         curves = link_curves(xy, z_um, radius, [(row[a], row[b]) for a, b in seen],
                              min_step_um=float(curve_um), drawn=drawn)
+    if depth_um > 0:
+        out.extend(_depth_slices(drawn, curves, xy, z_um, sections, parents, radius,
+                                 float(depth_um), float(volume_scale[2]) / 1e3, unit))
     for lo, hi in drawn:
         span = int(sections[hi] - sections[lo])
         if (lo, hi) in curves:
@@ -356,6 +380,80 @@ def annotations_from_discs(
                 is_path=False,
                 owner_um=float(max(radius[lo], radius[hi])),
             ))
+    return out
+
+
+def _depth_slices(drawn, curves, xy, z_um, sections, parents, radius, depth_um: float,
+                  section_um: float, unit) -> list[ClosedCurveAnnotation]:
+    """Tube depth µm for :func:`annotations_from_discs`: each drawn link's squashed
+    round cone (a curved link's along its curve), sliced at every section it reaches.
+
+    The cone is the union, along the link, of ellipsoids as wide as the radius
+    there and :func:`~sbfsem.geometry.remesh.depth_scale` times as tall.  Its
+    slice at a section's plane is the union of the circles those ellipsoids cut
+    there, drawn as the convex polygon through each circle's farthest point in
+    each of the ``unit`` directions (exact for a straight link, whose slice is
+    convex; a curved link is sliced a quarter of it at a time).  The sections a
+    link reaches are numbered from its own two, a section's height read off the
+    link's own rise (``section_um`` when it has none)."""
+    from .remesh import depth_scale
+
+    out: list[ClosedCurveAnnotation] = []
+    for lo, hi in drawn:
+        span = int(sections[hi] - sections[lo])
+        r_lo, r_hi = float(radius[lo]), float(radius[hi])
+        scale = depth_scale(r_lo, r_hi, depth_um)
+        reach = scale * max(r_lo, r_hi)
+        per_section = (float(z_um[hi]) - float(z_um[lo])) / span if span > 0 else 0.0
+        if not per_section > 0:
+            per_section = section_um
+        if not (reach > 0 and per_section > 0):
+            continue
+        sideways = float(np.hypot(*(xy[hi] - xy[lo])))
+        steps = int(np.clip(max(2 * span + 1, np.ceil(4.0 * sideways / max(min(r_lo, r_hi), 1e-3))),
+                            DEPTH_MIN_STEPS, DEPTH_MAX_STEPS))
+        t = np.linspace(0.0, 1.0, steps)
+        curve = curves.get((lo, hi))
+        if curve is not None:
+            axis = curve.points(t)
+        else:
+            a = np.array([xy[lo][0], xy[lo][1], z_um[lo]], dtype=float)
+            b = np.array([xy[hi][0], xy[hi][1], z_um[hi]], dtype=float)
+            axis = a + t[:, None] * (b - a)
+        rad = r_lo + t * (r_hi - r_lo)
+        tall = scale * rad
+        k = int(np.ceil(reach / per_section))
+        planes = np.arange(int(sections[lo]) - k, int(sections[hi]) + k + 1)
+        heights = float(z_um[lo]) + (planes - int(sections[lo])) * per_section
+        pieces = [np.arange(steps)] if curve is None else \
+            [c for c in np.array_split(np.arange(steps), 4) if len(c)]
+        for piece in pieces:
+            if curve is not None and piece[0] > 0:
+                piece = np.concatenate([[piece[0] - 1], piece])   # pieces overlap by a step
+            ctr, rr, hh = axis[piece], rad[piece], tall[piece]
+            # (planes, steps): what each ellipsoid cuts at each plane.
+            q = 1.0 - ((heights[:, None] - ctr[None, :, 2]) / hh[None, :]) ** 2
+            cut = np.where(q > 0.0, rr[None, :] * np.sqrt(np.clip(q, 0.0, None)), -np.inf)
+            reached = np.isfinite(cut).any(axis=1)
+            if not reached.any():
+                continue
+            # The farthest point in each direction: (planes, steps, directions).
+            reach_out = (ctr[:, :2] @ unit.T)[None, :, :] + cut[:, :, None]
+            best = np.argmax(reach_out, axis=1)                       # (planes, directions)
+            rows = np.arange(len(planes))[:, None]
+            # A plane nothing reaches is skipped below; its -inf must not reach the sums.
+            size = np.where(np.isfinite(cut), cut, 0.0)[rows, best]
+            rings = ctr[best, :2] + size[..., None] * unit[None, :, :]
+            for p in np.nonzero(reached)[0]:
+                out.append(ClosedCurveAnnotation(
+                    outline=rings[p],
+                    z_section=int(planes[p]),
+                    z_um=float(heights[p]),
+                    parent_id=int(parents[lo]),
+                    registered=True,
+                    is_path=False,
+                    owner_um=float(max(r_lo, r_hi)),
+                ))
     return out
 
 

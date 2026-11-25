@@ -181,6 +181,41 @@ def _tube_distance(grid: np.ndarray, a: np.ndarray, b: np.ndarray,
     return _capsule_distance(grid, a, b, ra, rb)
 
 
+def depth_scale(ra: float, rb: float, depth_um: float) -> float:
+    """How much a round cone from ``ra`` to ``rb`` is squashed along Z to reach no
+    more than ``depth_um`` above or below its axis (Tube depth µm): 1 when the
+    cap is off (``depth_um`` <= 0) or no narrower than the cone, else the cap
+    over the cone's wider radius."""
+    r = max(float(ra), float(rb))
+    if depth_um <= 0.0 or r <= depth_um:
+        return 1.0
+    return float(depth_um) / r
+
+
+def _flat_tube_distance(grid: np.ndarray, a: np.ndarray, b: np.ndarray,
+                        ra: float, rb: float, scale: float) -> np.ndarray:
+    """:func:`_tube_distance` to a round cone squashed along Z by ``scale``
+    (:func:`depth_scale`; 1 is the round cone itself).
+
+    The squashed cone is the union, along the axis from ``a`` to ``b``, of
+    ellipsoids as wide as the radius there and ``scale`` times as tall: each disc
+    is still its full width in its own section plane, and the cone contains every
+    disc interpolated between the two (a :class:`~sbfsem.geometry.unify.DiscHull`),
+    so a cap never cuts into what was annotated.  The value is the round cone's
+    distance in Z stretched by ``1 / scale``, times ``scale``: its zero set is the
+    squashed cone exactly, and it is still 1-Lipschitz (an underestimate of the
+    distance off the surface), which the whole-cell grid's block skipping needs.
+    """
+    if scale >= 1.0:
+        return _tube_distance(grid, a, b, ra, rb)
+    z0 = float(a[2])
+    stretched = np.array(grid, dtype=float, copy=True)
+    stretched[:, 2] = z0 + (stretched[:, 2] - z0) / scale
+    b2 = np.array(b, dtype=float, copy=True)
+    b2[2] = z0 + (b2[2] - z0) / scale
+    return scale * _tube_distance(stretched, np.asarray(a, dtype=float), b2, ra, rb)
+
+
 def _disc_at(z: float, a: np.ndarray, b: np.ndarray,
              ra: float, rb: float) -> tuple[float, float, float]:
     """Center and radius of the lofted cross-section at height ``z``.
@@ -318,6 +353,7 @@ def _cluster_field(
     surface_smooth_um: float,
     lens_h_default: float | None,
     travel_as_tube: bool = False,
+    tube_depth_um: float = 0.0,
 ) -> tuple[SampledField | None, np.ndarray]:
     """The distance field of one fat cluster, blurred and volume compensated.
 
@@ -335,7 +371,10 @@ def _cluster_field(
     losing them.
 
     ``travel_as_tube`` demotes runs of stacked discs that travel sideways
-    (``TRAVEL_HEIGHT_RATIO``) to round-cone pairs.
+    (``TRAVEL_HEIGHT_RATIO``) to round-cone pairs.  ``tube_depth_um`` > 0 (Tube
+    depth µm) squashes those round cones, and every other tube pair but a
+    same-section branch link, along Z so none reaches more than that far above or
+    below its axis (:func:`_flat_tube_distance`); lofts and lenses are as they were.
     """
     scale = max(float(detail), 1e-3)
     mrad = R[members]
@@ -496,14 +535,19 @@ def _cluster_field(
         if in_run[pair_idx[p, 1]]:
             r_b_eff[p] = thin
     r_reach = np.maximum(r_a_eff, r_b_eff) if len(pair_idx) else np.zeros(0)
+    # Tube depth: each tube pair's squash along Z (1, a round cone, unless capped;
+    # a same-section branch link is a connector at attachment scale and stays round).
+    squash = np.array([1.0 if pair_link[p] else depth_scale(r_a_eff[p], r_b_eff[p], tube_depth_um)
+                       for p in range(len(pair_idx))]) if len(pair_idx) else np.zeros(0)
+    z_reach = r_reach * squash
 
     # A capsule reaches a full radius past its endpoints and needs the pad for
     # a clean gradient there.  A slab must be confined to *exactly* its own
     # z-interval: its interior field has no z term, so evaluating it even one
     # slice beyond the run extrudes the end disc that far past the cap.
     if len(pair_idx):
-        win_lo = np.where(pair_slab, z_pair[:, 0], z_pair[:, 0] - r_reach - pad)
-        win_hi = np.where(pair_slab, z_pair[:, 1], z_pair[:, 1] + r_reach + pad)
+        win_lo = np.where(pair_slab, z_pair[:, 0], z_pair[:, 0] - z_reach - pad)
+        win_hi = np.where(pair_slab, z_pair[:, 1], z_pair[:, 1] + z_reach + pad)
     else:
         win_lo = np.zeros(0)
         win_hi = np.zeros(0)
@@ -531,8 +575,8 @@ def _cluster_field(
                                    float(Ra[p]), float(Rb[p]),
                                    float(run_lo[p]), float(run_hi[p]))
             else:
-                d = _tube_distance(grid3, A[p], B[p],
-                                   float(r_a_eff[p]), float(r_b_eff[p]))
+                d = _flat_tube_distance(grid3, A[p], B[p],
+                                        float(r_a_eff[p]), float(r_b_eff[p]), float(squash[p]))
             np.minimum(best, d, out=best)
         for cx, cy, r_l, z0, h in lens:
             if z0 - h - pad <= z <= z0 + h + pad:
@@ -707,6 +751,7 @@ def _remesh_cell(
     *,
     as_fields: bool,
     travel_as_tube: bool = False,
+    tube_depth_um: float = 0.0,
     voxels_per_radius: float = VOXELS_PER_RADIUS,
     max_voxels: int = MAX_VOXELS,
     detail: float = 1.0,
@@ -805,6 +850,7 @@ def _remesh_cell(
                 voxels_per_radius=voxels_per_radius, max_voxels=max_voxels,
                 detail=detail, surface_smooth_um=surface_smooth_um,
                 lens_h_default=lens_h_default, travel_as_tube=travel_as_tube,
+                tube_depth_um=tube_depth_um,
             )
             if sampled is None:
                 continue
@@ -873,14 +919,16 @@ def voxel_remesh_cell_fields(
     surface_smooth_um: float = SURFACE_SMOOTH_UM,
     min_radius_um: float = SLAB_MIN_RADIUS_UM,
     travel_as_tube: bool = True,
+    tube_depth_um: float = 0.0,
 ) -> tuple[list[SampledField], list[np.ndarray]]:
     """:func:`voxel_remesh_cell` without the marching cubes: the clusters'
     fields themselves, for a caller that will contour them together with
     everything else (the ``voxel2`` pathway).  Same ``covered`` semantics;
     ``travel_as_tube`` (default on here) reads sideways-travelling disc runs
-    as round cones -- see ``TRAVEL_HEIGHT_RATIO``."""
+    as round cones -- see ``TRAVEL_HEIGHT_RATIO``; ``tube_depth_um`` > 0 caps
+    how far those cones reach above and below their axis (:func:`_cluster_field`)."""
     return _remesh_cell(
-        polylines, as_fields=True, travel_as_tube=travel_as_tube,
+        polylines, as_fields=True, travel_as_tube=travel_as_tube, tube_depth_um=tube_depth_um,
         voxels_per_radius=voxels_per_radius,
         max_voxels=max_voxels, detail=detail, surface_smooth_um=surface_smooth_um,
         min_radius_um=min_radius_um,

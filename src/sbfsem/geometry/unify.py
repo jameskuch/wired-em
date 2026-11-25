@@ -66,7 +66,7 @@ from .convolution import (
 )
 from .cylinder import TIE_RADIUS_UM, _tie_segments
 from .mesh import EMPTY_MESH, Mesh
-from .remesh import SampledField, _tube_distance
+from .remesh import SampledField, _flat_tube_distance, _tube_distance, depth_scale
 
 __all__ = [
     "BLOCK",
@@ -74,6 +74,7 @@ __all__ = [
     "MODES",
     "Capsule",
     "DiscHull",
+    "FlatCapsule",
     "Lens",
     "MAX_RAW_FACES",
     "MAX_WORK_VOXELS",
@@ -268,6 +269,33 @@ class Capsule:
 
     def distance(self, pts: np.ndarray) -> np.ndarray:
         return _tube_distance(pts, self.a, self.b, self.ra, self.rb)
+
+
+@dataclass
+class FlatCapsule:
+    """A round cone from ``(a, ra)`` to ``(b, rb)`` squashed along Z by ``scale``
+    (Tube depth µm, :func:`~sbfsem.geometry.remesh.depth_scale`): as wide as the
+    round cone, at most the cap above and below its axis, and never less than the
+    two discs and the discs between them (:class:`DiscHull`), which it contains.
+
+    A disc says how wide a process is, never how deep: a round cone reads the depth
+    as the width, so a fat process crossing the sections at a slant rises a full
+    radius above and below its stacked discs, and a squashed one stays near them.
+    """
+
+    a: np.ndarray
+    b: np.ndarray
+    ra: float
+    rb: float
+    scale: float
+
+    def bounds(self) -> tuple[np.ndarray, np.ndarray]:
+        r = max(self.ra, self.rb)
+        pad = np.array([r, r, r * self.scale])
+        return np.minimum(self.a, self.b) - pad, np.maximum(self.a, self.b) + pad
+
+    def distance(self, pts: np.ndarray) -> np.ndarray:
+        return _flat_tube_distance(pts, self.a, self.b, self.ra, self.rb, self.scale)
 
 
 @dataclass
@@ -1443,8 +1471,13 @@ def auto_voxel_um(thin_radii, area_um2: float, *,
 
 def _bodies_from_items(items, *, lens_h: float, mode: str = "min",
                        support: float = SUPPORT_FACTOR,
-                       hull_tilt_deg: float = 0.0) -> tuple[list[_Body], list[float]]:
+                       hull_tilt_deg: float = 0.0,
+                       tube_depth_um: float = 0.0) -> tuple[list[_Body], list[float]]:
     """Turn the pathway's ordered pieces into bodies; also the thin radii.
+
+    ``tube_depth_um`` > 0 (Tube depth µm) draws a stretch's round cones wider than
+    it as :class:`FlatCapsule`, squashed along Z to reach at most that far above
+    and below their axis; links, coins and ties are as they were.
 
     In ``sum`` mode every piece becomes convolution kernels: a stretch is one
     :class:`SegmentKernel` per consecutive pair, a link one segment at the
@@ -1491,7 +1524,11 @@ def _bodies_from_items(items, *, lens_h: float, mode: str = "min",
                 elif hulls[i]:
                     leaves.append(DiscHull(pts[i], pts[i + 1], float(rad[i]), float(rad[i + 1])))
                 else:
-                    leaves.append(Capsule(pts[i], pts[i + 1], float(rad[i]), float(rad[i + 1])))
+                    squash = depth_scale(float(rad[i]), float(rad[i + 1]), tube_depth_um)
+                    leaves.append(
+                        Capsule(pts[i], pts[i + 1], float(rad[i]), float(rad[i + 1]))
+                        if squash >= 1.0 else
+                        FlatCapsule(pts[i], pts[i + 1], float(rad[i]), float(rad[i + 1]), squash))
                 area += _capsule_area(pts[i], pts[i + 1], float(rad[i]), float(rad[i + 1]))
             if not kernels:
                 thin.extend(float(r) for r in rad if np.isfinite(r) and r > 0)
@@ -1637,13 +1674,15 @@ def _fit_work(build: Callable[[float], _BlockGrid], grid: _BlockGrid, voxel: flo
 
 def field_bodies(items, *, mode: str = "min", lens_h: float = 0.1,
                  support: float = SUPPORT_FACTOR,
-                 hull_tilt_deg: float = 0.0) -> tuple[list[_Body], list[float]]:
+                 hull_tilt_deg: float = 0.0,
+                 tube_depth_um: float = 0.0) -> tuple[list[_Body], list[float]]:
     """The bodies and thin radii :func:`unified_mesh` would make of ``items``,
     for :func:`plan_voxel` to size more than one Fine voxel and Face cap from."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}; got {mode!r}")
     return _bodies_from_items(items, lens_h=lens_h, mode=mode, support=support,
-                              hull_tilt_deg=float(hull_tilt_deg))
+                              hull_tilt_deg=float(hull_tilt_deg),
+                              tube_depth_um=float(tube_depth_um))
 
 
 def plan_voxel(bodies: list[_Body], thin: list[float], *, voxel_um: float = 0.0,
@@ -1684,6 +1723,7 @@ def unified_mesh(
     max_auto_um: float | None = None,
     curve_raw_faces: int = 0,
     hull_tilt_deg: float = 0.0,
+    tube_depth_um: float = 0.0,
 ) -> Mesh:
     """Contour the union of a cell's pieces as one surface.
 
@@ -1705,7 +1745,10 @@ def unified_mesh(
     > 0 draws a thin stretch's pairs of discs where the process runs within
     that many degrees of vertical as :class:`DiscHull` (Exact tubes °,
     :func:`hull_pairs`), so each disc is the tube's slice at its section; it
-    does nothing in ``sum`` mode, whose stretches are kernels.
+    does nothing in ``sum`` mode, whose stretches are kernels.  ``tube_depth_um``
+    > 0 squashes a stretch's round cones along Z to reach at most that far above
+    and below their axis (:class:`FlatCapsule`, Tube depth µm); the cluster fields
+    in ``items`` were squashed when they were built.  Nothing in ``sum`` mode.
 
     The returned mesh carries ``meta['voxel2_um']`` (the voxel actually used),
     ``meta['voxel2_asked']`` (the one typed, or the annotations' own when
@@ -1727,7 +1770,8 @@ def unified_mesh(
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}; got {mode!r}")
     bodies, thin = _bodies_from_items(items, lens_h=lens_h, mode=mode, support=support,
-                                      hull_tilt_deg=float(hull_tilt_deg))
+                                      hull_tilt_deg=float(hull_tilt_deg),
+                                      tube_depth_um=float(tube_depth_um))
     if not bodies:
         return EMPTY_MESH
     size = _size_voxel(bodies, thin, voxel_um=voxel_um, max_raw_faces=max_raw_faces,

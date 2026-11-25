@@ -1739,14 +1739,16 @@ class SbfsemService:
                 if outline_voxels is not None:
                     voxels = float(outline_voxels)
                 else:
-                    # The bridges decide which skipped sections are filled, so the
-                    # raster is counted with them; the curving of disc links and the
-                    # ties do not change what it holds (ties are a few tiles).
+                    # The bridges decide which skipped sections are filled, and Tube
+                    # depth how many sections a disc link reaches, so the raster is
+                    # counted with them; the curving of disc links and the ties do
+                    # not change what it holds (ties are a few tiles).
                     o = curve_options or {}
                     annotations, how = _curve_outlines(
                         neuron, discs=curves,
                         bridge_um=float(o.get("curve_bridge_um", BRIDGE_UM)),
-                        link_bridge_um=float(o.get("curve_link_bridge_um", LINK_BRIDGE_UM)))
+                        link_bridge_um=float(o.get("curve_link_bridge_um", LINK_BRIDGE_UM)),
+                        depth_um=float(o.get("tube_depth_um", 0.0) or 0.0))
                     voxels = float(curve_grid_voxels(
                         annotations,
                         volume_scale=neuron.volume_scale,
@@ -1904,7 +1906,8 @@ class SbfsemService:
             voxel_detail=options["voxel_detail"], voxel_smooth_um=options["voxel_smooth_um"],
             target_arc_um=options["ring_arc_um"], wrap_spacing_um=options["wrap_spacing_um"],
             wrap_blend=options["wrap_blend"], wrap_reject_sigma=options["wrap_reject_sigma"],
-            wrap_passes=int(options["wrap_passes"]), ultra_soma=str(options["ultra_soma"]))
+            wrap_passes=int(options["wrap_passes"]), ultra_soma=str(options["ultra_soma"]),
+            tube_depth_um=float(options.get("tube_depth_um", 0.0) or 0.0))
 
     def _disc_half_peak_mb(self, neuron: Neuron, options: dict) -> float:
         """The memory a Hybrid's disc half builds in (``estimate_peak_mb`` of the discs alone)."""
@@ -2548,6 +2551,7 @@ class SbfsemService:
         voxel2_faces: int = 400_000,
         voxel2_blend_um: float = 0.0,
         exact_tube_deg: float = 0.0,
+        tube_depth_um: float = 0.0,
         conv_support: float = 2.0,
         ultra_soma: str = "discs",
         ultra_smooth: int = 15,
@@ -2582,8 +2586,8 @@ class SbfsemService:
             wrap_blend=wrap_blend, wrap_reject_sigma=wrap_reject_sigma,
             wrap_passes=wrap_passes, voxel2_um=voxel2_um,
             voxel2_faces=voxel2_faces, voxel2_blend_um=voxel2_blend_um,
-            exact_tube_deg=exact_tube_deg, conv_support=conv_support, ultra_soma=ultra_soma,
-            ultra_smooth=ultra_smooth, ultra_lambda=ultra_lambda,
+            exact_tube_deg=exact_tube_deg, tube_depth_um=tube_depth_um,
+            conv_support=conv_support, ultra_soma=ultra_soma, ultra_smooth=ultra_smooth, ultra_lambda=ultra_lambda,
             ultra_inflate=ultra_inflate, meshlab=meshlab,
             meshlab_edge_um=meshlab_edge_um, meshlab_fraction=meshlab_fraction,
             meshlab_depth=meshlab_depth, curve_avg_discs=curve_avg_discs,
@@ -2689,6 +2693,11 @@ class SbfsemService:
         # many degrees of vertical drawn as the hull of the two discs, exact at
         # both sections, rather than a round cone (unify.DiscHull); 0 is off.
         "exact_tube_deg": 0.0,
+        # Tube depth: every disc link's round cone, under Voxel remesh, Ultraliser
+        # and Closed curve, reaching at most this far above and below its axis
+        # (um; remesh.depth_scale).  0 is off: Voxel remesh's round cones as they
+        # were, and Closed curve's links drawn on their own sections alone.
+        "tube_depth_um": 0.0,
         # Convolution surface: kernel radius per neurite radius (the paper's 2).
         "conv_support": 2.0,
         # Ultraliser: soma proxy, smoothing iterations, smoothing value, inflate.
@@ -2735,7 +2744,7 @@ class SbfsemService:
     UNKEYED_AT_OFF: dict[str, float] = {
         "curve_avg_discs": 0.0, "curve_avg_paths": 0.0, "curve_links_um": 0.0,
         "curve_bridge_um": BRIDGE_UM, "curve_link_bridge_um": LINK_BRIDGE_UM, "curve_tie_um": 0.0,
-        "surface_smooth_um": 0.0, "exact_tube_deg": 0.0,
+        "surface_smooth_um": 0.0, "exact_tube_deg": 0.0, "tube_depth_um": 0.0,
     }
 
     @classmethod
@@ -2756,6 +2765,8 @@ class SbfsemService:
         "curve_bridge_um": ("closedcurve", "hybrid"), "curve_link_bridge_um": ("closedcurve", "hybrid"),
         # Exact tubes: the tubes of the disc methods (2.9.0).
         "exact_tube_deg": ("cylinder", "curvemesh", "hybrid"),
+        # Tube depth: the same tubes, and Closed curve's disc links (2.49.0).
+        "tube_depth_um": ("closedcurve", "cylinder", "curvemesh", "hybrid"),
     }
 
     @classmethod
@@ -2970,7 +2981,8 @@ class SbfsemService:
             mesh = self._curve_mesh(neuron, pixel_size_um, avg_discs=avg_discs,
                                     avg_paths=avg_paths, curve_um=float(opts["curve_links_um"]),
                                     tie_um=float(opts["curve_tie_um"]), bridge_um=bridge_um,
-                                    link_bridge_um=link_bridge_um)
+                                    link_bridge_um=link_bridge_um,
+                                    depth_um=float(opts["tube_depth_um"]))
             if mesh.is_empty:
                 log.warning("c%s left nothing in its closed-curve volume", neuron.id)
             return mesh
@@ -3050,6 +3062,7 @@ class SbfsemService:
                       avg_paths: float = 0.0, curve_um: float = 0.0,
                       bridge_um: float = BRIDGE_UM,
                       link_bridge_um: float = LINK_BRIDGE_UM,
+                      depth_um: float = 0.0,
                       limits: Mapping[str, int] | None = None) -> CurveVolume | None:
         """The rasterized closed-curve outlines, or ``None`` without any.
 
@@ -3057,14 +3070,14 @@ class SbfsemService:
         instead (:func:`_curve_outlines`).  ``avg_discs`` and ``avg_paths``
         average the annotations along their chains first (and make the raster
         remember which annotation drew each voxel, for the surface's averaging
-        after the contour); ``curve_um``, ``bridge_um`` and ``link_bridge_um``
-        are :func:`_curve_outlines`'.  ``limits`` (``max_voxels``,
+        after the contour); ``curve_um``, ``bridge_um``, ``link_bridge_um`` and
+        ``depth_um`` are :func:`_curve_outlines`'.  ``limits`` (``max_voxels``,
         ``max_surface``) are :func:`build_curve_volume`'s, which refuses past
         them with a ``ValueError``."""
         annotations, how = _curve_outlines(
             neuron, discs=discs, avg_discs=avg_discs, avg_paths=avg_paths,
             pixel_size_um=pixel_size_um, curve_um=curve_um, bridge_um=bridge_um,
-            link_bridge_um=link_bridge_um)
+            link_bridge_um=link_bridge_um, depth_um=depth_um)
         if not annotations:
             return None
         progress.report("rasterizing outlines")
@@ -3129,16 +3142,22 @@ class SbfsemService:
     def _curve_mesh(self, neuron: Neuron, pixel_size_um: float, *,
                     avg_discs: float = 0.0, avg_paths: float = 0.0, curve_um: float = 0.0,
                     bridge_um: float = BRIDGE_UM, link_bridge_um: float = LINK_BRIDGE_UM,
-                    tie_um: float = 0.0) -> Mesh:
+                    tie_um: float = 0.0, depth_um: float = 0.0) -> Mesh:
         # Hybrid's disc half is the disc build, so only Closed curve itself
         # stands a disc-traced cell's circles in for outlines.
         volume = self._curve_volume(neuron, pixel_size_um, discs=True, avg_discs=avg_discs,
                                     avg_paths=avg_paths, curve_um=curve_um, bridge_um=bridge_um,
-                                    link_bridge_um=link_bridge_um)
+                                    link_bridge_um=link_bridge_um, depth_um=depth_um)
         if volume is None:
             return EMPTY_MESH
         progress.report("contouring outlines")
-        return self._contour_curve(volume, avg_discs, avg_paths, tie_um)
+        mesh = self._contour_curve(volume, avg_discs, avg_paths, tie_um)
+        if depth_um > 0:
+            # The render estimate counts a cell's raster without Tube depth (its
+            # outlines are made once per cell, not per setting): a raster with the
+            # tubes' slices in it would make its next answer for the cell too big.
+            mesh.meta.pop(CURVE_RASTER_META, None)
+        return mesh
 
     def _cylinder_mesh(
         self, neuron: Neuron, method: str, smooth_iterations: int,
@@ -3176,6 +3195,7 @@ class SbfsemService:
             voxel2_faces=int(opts["voxel2_faces"]),
             voxel2_blend_um=float(opts["voxel2_blend_um"]),
             exact_tube_deg=float(opts["exact_tube_deg"]),
+            tube_depth_um=float(opts["tube_depth_um"]),
             conv_support=float(opts["conv_support"]),
             ultra_soma=str(opts["ultra_soma"]),
             ultra_smooth=int(opts["ultra_smooth"]),
@@ -5339,7 +5359,8 @@ def _location_links(neuron: Neuron) -> list[tuple[int, int]]:
 def _curve_outlines(neuron: Neuron, *, discs: bool = False, avg_discs: float = 0.0,
                     avg_paths: float = 0.0, pixel_size_um: float = 0.05,
                     curve_um: float = 0.0, bridge_um: float = BRIDGE_UM,
-                    link_bridge_um: float = LINK_BRIDGE_UM) -> tuple[list, dict]:
+                    link_bridge_um: float = LINK_BRIDGE_UM,
+                    depth_um: float = 0.0) -> tuple[list, dict]:
     """The outlines a cell's closed-curve volume is rasterized from, and the
     keywords :func:`~sbfsem.geometry.closed_curve.build_curve_volume` takes
     them with.
@@ -5375,7 +5396,9 @@ def _curve_outlines(neuron: Neuron, *, discs: bool = False, avg_discs: float = 0
     or a traced outline's interpolation; at their defaults the keywords are
     left out, so the build is the one they were constants of.  A cell traced
     with discs alone has nothing to interpolate whole sections between: its
-    links are drawn as runs, so ``bridge_um`` does not reach it.
+    links are drawn as runs, so ``bridge_um`` does not reach it.  ``depth_um``
+    (Tube depth µm; 0: off) also draws each disc link as its tube, at most that
+    deep, on every section the tube reaches.
     """
     annotations = annotations_from_geometries(getattr(neuron, "geometries", None))
     links = _location_links(neuron)
@@ -5392,7 +5415,7 @@ def _curve_outlines(neuron: Neuron, *, discs: bool = False, avg_discs: float = 0
     stand_ins = annotations_from_discs(neuron.get_cell_nodes(), links,
                                        volume_scale=neuron.volume_scale, average=avg_discs,
                                        link_bridge_um=float(link_bridge_um),
-                                       curve_um=float(curve_um))
+                                       curve_um=float(curve_um), depth_um=float(depth_um))
     if not annotations:
         # The links are drawn as runs already (``link_bridge_um`` went to them).
         return stand_ins, {"links": None, "bridge_um": 0.0}

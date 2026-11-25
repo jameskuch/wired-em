@@ -1304,7 +1304,7 @@ test('the panel has the same controls as the 3D render, minus Clip IPL', () => {
   const { view } = makeOptionsView(2);
   view.panes[0].optsButton.click();
   const keys = ro.RENDER_FIELDS.filter((f) => f.ui && f.scope === 'geometry').map((f) => f.key);
-  assert.equal(keys.length, 33);   // Smooth surface µm and Exact tubes ° joined them (2.9.0)
+  assert.equal(keys.length, 34);   // Smooth surface µm and Exact tubes ° joined them (2.9.0), Tube depth µm 2.49.0
   for (const key of keys) assert.ok(control(view, key), `${key} has a control`);
   assert.equal(control(view, 'clip_ipl'), null);
   // Same label and help as the schema gives the main panel.

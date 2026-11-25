@@ -141,7 +141,8 @@ def test_the_disk_key_carries_the_version_and_every_option(tmp_path, monkeypatch
     # stored before it was built with: off, or the constant's own value.
     assert set(SbfsemService.UNKEYED_AT_OFF) == {
         "curve_avg_discs", "curve_avg_paths", "curve_links_um", "curve_tie_um",
-        "curve_bridge_um", "curve_link_bridge_um", "surface_smooth_um", "exact_tube_deg"}
+        "curve_bridge_um", "curve_link_bridge_um", "surface_smooth_um", "exact_tube_deg",
+        "tube_depth_um"}
     assert all(SbfsemService.MESH_OPTION_DEFAULTS[k] == v
                for k, v in SbfsemService.UNKEYED_AT_OFF.items())
     assert SbfsemService.UNKEYED_AT_OFF["curve_bridge_um"] == closed_curve.BRIDGE_UM == 1.0

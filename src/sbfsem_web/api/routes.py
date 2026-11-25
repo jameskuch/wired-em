@@ -881,6 +881,7 @@ def mesh_params(
     voxel2_faces: int = Query(400_000, ge=0, le=5_000_000),
     voxel2_blend_um: float = Query(0.0, ge=0, le=1.0),
     exact_tube_deg: float = Query(0.0, ge=0, le=60),
+    tube_depth_um: float = Query(0.0, ge=0, le=5),
     conv_support: float = Query(2.0, ge=1.2, le=4.0),
     ultra_soma: str = Query("discs", pattern="^(discs|sphere)$"),
     ultra_smooth: int = Query(15, ge=0, le=100),
@@ -938,6 +939,7 @@ def mesh_params(
         "voxel2_faces": voxel2_faces,
         "voxel2_blend_um": voxel2_blend_um,
         "exact_tube_deg": exact_tube_deg,
+        "tube_depth_um": tube_depth_um,
         "conv_support": conv_support,
         "ultra_soma": ultra_soma,
         "ultra_smooth": ultra_smooth,
@@ -1335,6 +1337,7 @@ class MeshOptionsBody(BaseModel):
     voxel2_faces: int = Field(default=400_000, ge=0, le=5_000_000)
     voxel2_blend_um: float = Field(default=0.0, ge=0, le=1.0)
     exact_tube_deg: float = Field(default=0.0, ge=0, le=60)
+    tube_depth_um: float = Field(default=0.0, ge=0, le=5)
     conv_support: float = Field(default=2.0, ge=1.2, le=4.0)
     ultra_soma: str = Field(default="discs", pattern="^(discs|sphere)$")
     ultra_smooth: int = Field(default=15, ge=0, le=100)
@@ -2217,6 +2220,7 @@ def _geometry_options(
     voxel2_faces: int = Query(400_000, ge=0, le=5_000_000),
     voxel2_blend_um: float = Query(0.0, ge=0, le=1.0),
     exact_tube_deg: float = Query(0.0, ge=0, le=60),
+    tube_depth_um: float = Query(0.0, ge=0, le=5),
     conv_support: float = Query(2.0, ge=1.2, le=4.0),
     ultra_soma: str = Query("discs", pattern="^(discs|sphere)$"),
     ultra_smooth: int = Query(15, ge=0, le=100),
@@ -2251,7 +2255,7 @@ def _geometry_options(
         "wrap_reject_sigma": wrap_reject_sigma, "wrap_passes": wrap_passes,
         "voxel2_um": voxel2_um, "voxel2_faces": voxel2_faces,
         "voxel2_blend_um": voxel2_blend_um, "exact_tube_deg": exact_tube_deg,
-        "conv_support": conv_support,
+        "tube_depth_um": tube_depth_um, "conv_support": conv_support,
         "ultra_soma": ultra_soma, "ultra_smooth": ultra_smooth,
         "ultra_lambda": ultra_lambda, "ultra_inflate": ultra_inflate,
         "meshlab": meshlab, "meshlab_edge_um": meshlab_edge_um,

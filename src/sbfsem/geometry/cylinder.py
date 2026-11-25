@@ -850,6 +850,7 @@ def _assemble_pieces(
     wrap_blend: float,
     wrap_reject_sigma: float,
     wrap_passes: int,
+    tube_depth_um: float = 0.0,
 ) -> list[tuple]:
     """Decide what every annotation of a cell renders as, on the remesh pathways.
 
@@ -884,7 +885,7 @@ def _assemble_pieces(
         if as_fields:
             return voxel_remesh_cell_fields(
                 rows, detail=voxel_detail, surface_smooth_um=voxel_smooth_um,
-                min_radius_um=min_radius,
+                min_radius_um=min_radius, tube_depth_um=tube_depth_um,
             )
         return voxel_remesh_cell(
             rows, detail=voxel_detail, surface_smooth_um=voxel_smooth_um,
@@ -1026,7 +1027,7 @@ FIELD_PATHWAYS = ("voxel2", "convolution", "ultraliser")
 def _remesh_items(rows, use_remesh: str, *, voxel_detail: float, voxel_smooth_um: float,
                   voxel_min_radius_um: float, target_arc_um: float, wrap_spacing_um: float,
                   wrap_blend: float, wrap_reject_sigma: float, wrap_passes: int,
-                  ultra_soma: str) -> list:
+                  ultra_soma: str, tube_depth_um: float = 0.0) -> list:
     """The pieces a remeshing pathway builds a cell from (the segmentation's
     ``rows``): what :func:`cylinder_render` meshes or, for a field pathway,
     contours as one field, and what :func:`field_pieces` hands an estimate."""
@@ -1048,6 +1049,9 @@ def _remesh_items(rows, use_remesh: str, *, voxel_detail: float, voxel_smooth_um
             target_arc_um=target_arc_um, wrap_spacing_um=wrap_spacing_um,
             wrap_blend=wrap_blend, wrap_reject_sigma=wrap_reject_sigma,
             wrap_passes=wrap_passes,
+            # Only the field pathways' cluster fields take the cap: Voxel remesh
+            # orig keeps the surface it always made.
+            tube_depth_um=tube_depth_um if use_remesh in FIELD_PATHWAYS else 0.0,
         )
     if use_remesh == "ultraliser" and ultra_soma == "sphere":
         # Ultraliser's soma starts as an icosphere of the soma's mean
@@ -1082,6 +1086,7 @@ def field_pieces(
     wrap_reject_sigma: float = WRAP_REJECT_SIGMA,
     wrap_passes: int = WRAP_PASSES,
     ultra_soma: str = "discs",
+    tube_depth_um: float = 0.0,
 ) -> list:
     """The pieces a field pathway (``voxel2``, ``convolution``, ``ultraliser``)
     contours ``neuron`` from, as :func:`cylinder_render` makes them, for sizing
@@ -1095,7 +1100,8 @@ def field_pieces(
         list(result.table.itertuples()), pathway, voxel_detail=voxel_detail,
         voxel_smooth_um=voxel_smooth_um, voxel_min_radius_um=voxel_min_radius_um,
         target_arc_um=target_arc_um, wrap_spacing_um=wrap_spacing_um, wrap_blend=wrap_blend,
-        wrap_reject_sigma=wrap_reject_sigma, wrap_passes=wrap_passes, ultra_soma=ultra_soma)
+        wrap_reject_sigma=wrap_reject_sigma, wrap_passes=wrap_passes, ultra_soma=ultra_soma,
+        tube_depth_um=tube_depth_um)
 
 
 def cylinder_render(
@@ -1124,6 +1130,7 @@ def cylinder_render(
     voxel2_faces: int = 400_000,
     voxel2_blend_um: float = 0.0,
     exact_tube_deg: float = 0.0,
+    tube_depth_um: float = 0.0,
     conv_support: float = 2.0,
     ultra_soma: str = "discs",
     ultra_smooth: int = 15,
@@ -1184,6 +1191,10 @@ def cylinder_render(
     ``exact_tube_deg`` > 0 (``voxel2`` and ``ultraliser``) draws a thin
     stretch's pairs of discs within that many degrees of vertical as the hull
     of the two discs rather than a round cone (:class:`~sbfsem.geometry.unify.DiscHull`).
+    ``tube_depth_um`` > 0 (``voxel2`` and ``ultraliser``) squashes every round
+    cone wider than it along Z, the cluster fields' and the thin stretches', so
+    none reaches more than that far above or below its axis
+    (:class:`~sbfsem.geometry.unify.FlatCapsule`); every disc keeps its width.
     Explicit options override the preset.
     """
     from .segmentation import dendrite_segmentation
@@ -1224,7 +1235,8 @@ def cylinder_render(
             rows, use_remesh, voxel_detail=voxel_detail, voxel_smooth_um=voxel_smooth_um,
             voxel_min_radius_um=voxel_min_radius_um, target_arc_um=target_arc_um,
             wrap_spacing_um=wrap_spacing_um, wrap_blend=wrap_blend,
-            wrap_reject_sigma=wrap_reject_sigma, wrap_passes=wrap_passes, ultra_soma=ultra_soma)
+            wrap_reject_sigma=wrap_reject_sigma, wrap_passes=wrap_passes, ultra_soma=ultra_soma,
+            tube_depth_um=tube_depth_um if use_remesh != "convolution" else 0.0)
         if use_remesh in FIELD_PATHWAYS:
             # Everything -- the cluster fields, the thin stretches as exact
             # round cones, links and coins -- is one field, contoured once
@@ -1250,6 +1262,7 @@ def cylinder_render(
                 max_auto_um=max_auto_um if extra_items else None,
                 curve_raw_faces=int(EXTRA_RAW_PER_FACE * extra_faces) if voxel2_faces > 0 else 0,
                 hull_tilt_deg=exact_tube_deg if use_remesh != "convolution" else 0.0,
+                tube_depth_um=tube_depth_um if use_remesh != "convolution" else 0.0,
             )
             # The field's blocks and their triangles, let go once welded, stay with
             # the process as glibc heap unless handed back: here, before the

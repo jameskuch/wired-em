@@ -175,7 +175,10 @@ export function knobSummary(options) {
   const parts = [];
   for (const f of RENDER_FIELDS) {
     if (!f.tune || state[f.key].hidden || state[f.key].inert) continue;
-    const own = Object.keys(f.show).length > 0 || (f.key === 'meshlab' && full.meshlab !== 'none');
+    // Tube depth (2.49.0) shows under every method that draws discs, so it is the
+    // technique's own only when it is on.
+    const own = Object.keys(f.show).length > 0 || (f.key === 'meshlab' && full.meshlab !== 'none')
+      || (f.key === 'tube_depth_um' && Boolean(full[f.key]));
     if (!own) continue;
     // Smooth discs reached the tubes in 2.7.0; off, it says nothing about a tube's
     // surface, so a Cylinder, Tube or Hybrid summary names it only when it is on.

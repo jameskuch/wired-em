@@ -520,6 +520,7 @@ same, vertex for vertex, with the option changed):
 | Smooth outlines µm | — | — | yes | yes: its traced outlines |
 | Smooth surface µm | yes | yes | yes | yes |
 | Exact tubes ° | under Voxel remesh and Ultraliser | under Voxel remesh and Ultraliser | **hidden**: no tubes | its discs, under Voxel remesh and Ultraliser |
+| Tube depth µm | under Voxel remesh and Ultraliser | under Voxel remesh and Ultraliser | yes: its disc links | its discs, under Voxel remesh and Ultraliser |
 | Curve links µm, Join bodies µm | — | — | yes | **hidden**: Hybrid's discs are the Cylinder build's, which ties its own pieces (Tie gaps) |
 | Bridge skips µm, Follow links µm (More menu) | — | — | yes | yes: its traced outlines and their links |
 | Pathway, its knobs and Order | yes | yes | **ignored**: no pathway is used | yes |
@@ -1285,6 +1286,44 @@ the reason in the first part above: the discs are drawn at a process's width, so
 exact to its discs is about 0.72 of a round process's traced cross-section, and the round
 cones' extra lands near the traced size on average. Exact tubes are closer to the
 annotations, not necessarily to the cell.
+
+**Tube depth µm** (0 to 5, under Voxel remesh, Ultraliser and Closed curve; off by
+default, since 2.49.0) sets how far a tube between two linked discs may reach above and
+below its own axis. A disc says how wide a process is, never how deep, and the methods
+read the depth two ways. Voxel remesh draws every tube round, as deep as it is wide, so
+a fat process that crosses the sections at a slant rises a full radius above and below
+its stacked discs: Inferior c1178's left process (discs 1.2 to 1.7 µm in radius on
+sections 1185 to 1252, running 8 µm sideways over 6 µm) looks ballooned beside its
+rings. Closed curve draws each link on its own two sections only, so a process that
+climbs at a shallow angle comes out a ribbon two sections tall. Above 0 both methods
+draw the same tube: as wide as its discs, at most this deep, and never thinner than the
+discs themselves. A process no wider than twice the depth stays round; a wider one keeps
+near its stacked discs. Under Hybrid it reaches the disc half (the traced outlines are
+drawn as traced). It reaches the fat runs Voxel remesh builds as one field (the left
+process is one), which Exact tubes does not.
+
+Measured on c1178 at Voxel 0.25 µm, the depth of the surface through the middle of each
+disc link, per width of its discs (a round tube is about 1):
+
+| | Closed curve | Closed curve, 0.6 µm | Hybrid (Voxel remesh) | Hybrid, 0.6 µm |
+|---|---|---|---|---|
+| thin links climbing under 20° (150) | 0.44 | 0.89 | 1.01 | 1.00 |
+| the left process (67 links) | 0.87 | 0.98 | 1.21 | 1.00 |
+
+With 0.6 µm, Closed curve comes apart less (c1178 42 → 32 separate bodies, Inferior
+c16137, traced with discs alone, 98 → 50) and has half the creases (c1178 1.19 → 0.57
+per µm²), and builds in 3.6 s instead of 1.7. Hybrid's mean distance from the
+annotations falls from 0.157 to 0.135 µm and it stays one body. That distance is
+measured to each disc in its own section plane, so it scores any depth as surface no
+annotation drew (Closed curve's rises from 0.097 to 0.140 µm): it cannot say which depth
+is right.
+
+What it cannot know: annotators draw a disc at a process's width, and a round process
+crossing the sections at a slant is longer in each section than it is wide. A depth
+under a process's radius draws it flatter than a round process would be. Beside c1178's
+left process its traced outlines (sections 1179 to 1184) measure 6.7 × 4.3 µm, the shape
+a round process 4.3 µm wide makes crossing the sections at about 40°; there the round
+tube is the closer of the two.
 
 ### Hover help that shows what a setting does
 

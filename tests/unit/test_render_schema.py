@@ -35,8 +35,8 @@ DEFAULT_RENDER_ORDER = [
     "method", "pathway", "smooth_iterations", "post_order", "voxel_detail",
     "voxel_smooth_um", "tie_um", "ring_arc_um", "wrap_spacing_um", "wrap_blend",
     "wrap_reject_sigma", "wrap_passes", "voxel2_um", "voxel2_faces", "voxel2_blend_um",
-    "exact_tube_deg", "conv_support", "ultra_soma", "ultra_smooth", "ultra_lambda", "ultra_inflate",
-    "meshlab", "meshlab_edge_um", "meshlab_fraction", "meshlab_depth",
+    "exact_tube_deg", "tube_depth_um", "conv_support", "ultra_soma", "ultra_smooth", "ultra_lambda",
+    "ultra_inflate", "meshlab", "meshlab_edge_um", "meshlab_fraction", "meshlab_depth",
     "reduce_fraction", "pixel_size_um", "curve_avg_discs", "curve_avg_paths",
     "surface_smooth_um", "curve_links_um", "curve_tie_um", "curve_bridge_um",
     "curve_link_bridge_um", "color_by_strata", "clip_ipl", "keep_above",
@@ -46,7 +46,7 @@ DEFAULT_RENDER_ORDER = [
 TECH_KNOBS = [
     "smooth_iterations", "post_order", "voxel_smooth_um", "tie_um", "ring_arc_um",
     "wrap_spacing_um", "wrap_blend", "wrap_reject_sigma", "wrap_passes",
-    "voxel2_um", "voxel2_faces", "voxel2_blend_um", "exact_tube_deg",
+    "voxel2_um", "voxel2_faces", "voxel2_blend_um", "exact_tube_deg", "tube_depth_um",
     "conv_support", "ultra_soma", "ultra_smooth", "ultra_lambda", "ultra_inflate",
     "meshlab", "meshlab_edge_um", "meshlab_fraction", "meshlab_depth",
     "reduce_fraction", "pixel_size_um", "curve_avg_discs", "curve_avg_paths",
@@ -155,7 +155,7 @@ def test_the_route_dependencies_return_what_they_declare():
 
 def test_field_keys_are_unique_and_in_default_render_order():
     keys = [f.key for f in schema.FIELDS]
-    assert len(keys) == len(set(keys)) == 40
+    assert len(keys) == len(set(keys)) == 41
     assert [f.key for f in schema.FIELDS if f.in_render] == DEFAULT_RENDER_ORDER
     # The page's one IPL depth method and its one flattened view are not a
     # cell's render options either.
@@ -176,7 +176,7 @@ def test_wire_and_scope_agree():
     explicit = {"method", "smooth_iterations", "reduce_fraction", "pixel_size_um"}
     assert {f.key for f in schema.FIELDS if "facade" in f.wire} == {
         f.key for f in schema.FIELDS if f.scope == "geometry"} - explicit
-    assert sum(1 for f in schema.FIELDS if f.scope == "geometry") == 34
+    assert sum(1 for f in schema.FIELDS if f.scope == "geometry") == 35
 
 
 # -- 2. the same defaults everywhere ------------------------------------------
@@ -343,7 +343,7 @@ def test_every_control_has_what_it_needs():
 
 def test_panel_slots_list_every_control_once_in_slot_order():
     listed = [k for keys in schema.PANEL_SLOTS.values() for k in keys]
-    assert len(listed) == len(set(listed)) == 34
+    assert len(listed) == len(set(listed)) == 35
     assert set(listed) == {f.key for f in schema.FIELDS if f.ui}
     for slot, keys in schema.PANEL_SLOTS.items():
         for key in keys:
@@ -351,7 +351,7 @@ def test_panel_slots_list_every_control_once_in_slot_order():
     ids = [i for f in schema.FIELDS for i in f.ids.values()]
     assert len(ids) == len(set(ids)), "an element id is claimed twice"
     # A wrapper and a control each, Decimate's readout, Clip IPL's side, the Voxel size's list.
-    assert len(ids) == 2 * 34 + 3
+    assert len(ids) == 2 * 35 + 3
     assert [f.key for f in schema.FIELDS if f.companion] == ["clip_ipl"]
     assert BY_KEY["clip_ipl"].companion == "keep_above"
 
@@ -455,7 +455,7 @@ def test_the_inert_and_hidden_rules_are_the_measured_ones():
     ]
     assert [f.key for f in schema.FIELDS if f.inert] == [
         "pathway", "smooth_iterations", "post_order", "voxel_detail",
-        *pathway_knobs[3:], "reduce_fraction",
+        *pathway_knobs[3:14], "tube_depth_um", *pathway_knobs[14:], "reduce_fraction",
     ]
     assert [f.key for f in schema.FIELDS if "method" in f.show] == [
         "pixel_size_um", "curve_avg_discs", "curve_avg_paths", "curve_links_um", "curve_tie_um",
@@ -487,6 +487,27 @@ def test_the_inert_and_hidden_rules_are_the_measured_ones():
     off = schema.field_state({}, {"meshlabOff": True})
     assert off["meshlab"].disabled and "pymeshlab" in off["meshlab"].title
     assert not schema.field_state({}, {})["meshlab"].disabled
+
+
+def test_tube_depth_is_live_where_a_build_reads_it():
+    """Tube depth µm (2.49.0) reaches Closed curve's disc links under any pathway the
+    form holds (the method has none), and the tubes of Voxel remesh and Ultraliser;
+    the other pathways build their tubes without it, so it greys out there."""
+    def depth(**options):
+        return schema.field_state(options)["tube_depth_um"]
+
+    for pathway in ("original", "voxel", "voxel2", "wrap"):
+        assert not depth(method="closedcurve", pathway=pathway).inert, pathway
+    for method in ("cylinder", "curvemesh", "hybrid"):
+        for pathway in ("voxel2", "ultraliser"):
+            assert not depth(method=method, pathway=pathway).inert, (method, pathway)
+        for pathway in ("original", "adaptive_taubin", "voxel", "wrap", "convolution"):
+            state = depth(method=method, pathway=pathway)
+            assert state.inert and "ignores it" in state.why, (method, pathway)
+    assert not any(depth(method=m).hidden for m in ("cylinder", "curvemesh", "closedcurve", "hybrid"))
+    f = BY_KEY["tube_depth_um"]
+    assert (f.default, f.app_value(), f.min, f.max) == (0.0, 0.0, 0, 5)
+    assert "TUBE_DEPTH_NUMBERS" not in f.help
 
 
 def test_ultraliser_smooths_itself_and_wrap_uses_the_envelope():
