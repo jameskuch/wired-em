@@ -35,6 +35,13 @@
 - README (Wired, how to deploy without naming the server, contributing), LICENSE.txt (the port's notice beside the original), CONTRIBUTING.md and CITATION.cff (GitHub's *Cite this repository*). CI (`.github/workflows/ci.yml`) now runs on the public copy: Ubuntu with Python 3.11 to 3.13 and macOS with 3.13; Windows joins once the suite has been run there. Tests: `tests/unit/test_publish_public.py` (new, 6: what is left out and replaced, every refusal, and a publish from a real repository and clone that carries only the committed tree).
 - **The first public CI run found that skimage on Apple Silicon draws knife-edge pixels differently.** Its arm64 build fuses `x0*y1 - x1*y0` into one multiply-add (rounding `x1*y0` alone), so on GitHub's macOS runner two of the random-polygon cases came out 11 and 1 pixels away from the fill; `math.fma` reproduces exactly those pixels, and the x86_64 builds (this Mac's Python, the Ubuntu runners, production) match the fill bit for bit. The fill is numpy, which never fuses, so it gives one answer everywhere; where skimage fuses, `tests/unit/test_rasterize.py` now holds it to skimage's rule with each product rounded on its own (`unfused_mask`), and checks that rule against skimage itself wherever skimage does not fuse (+12 tests, all 3,600 random polygons). Rings the library hands to skimage itself (small, not finite, or too large) are still compared with skimage on every platform.
 
+## 2.50.1 — 2026-12-08
+
+### Organization and MATLAB short name, as James Anderson asked
+
+- **The Volumes card's *Lab* column is now *Organization*, and the parameter list's *Abbreviation* is now *MATLAB short name*.** James Anderson asked for both in the per-volume defaults thread, after reading 2.50.0's parameter list: Viking's Identity Server calls the owner of a resource its organization, and he did not know what Abbreviation meant here. It is the one-letter source name MATLAB's SBFSEM-tools accepted (`i`, `n`, `t`, `c`, `r`, `d`), which this library still takes. A volume's hover in the card now says “`i` is its MATLAB short name”.
+- **Only the labels changed; the keys did not.** `lab` and `abbrev` stay in `/api/volumes`, the settings payload and `/api/volumes/parameters`, so nothing that reads them breaks, and the value is still the one typed in this server's volume table (Neitz, Marc), which sets the Neitz volumes' default section correction. Reading the organization from the Identity Server's volume tree instead waits on James Anderson's answer about its unit names. Tests: `tests/js/test_settings.mjs` (the column and the hover).
+
 ## 2.50.0 — 2026-12-08
 
 ### A Reviewer may change a volume's defaults for everyone, and the volume parameters are listed for Viking

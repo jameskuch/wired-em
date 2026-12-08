@@ -586,7 +586,7 @@ export function cellPullsView(answer) {
 export const VOLUME_COLUMNS = Object.freeze([
   ['Volume', 'What the page calls it; hover a name for the name the API and saved files use, and its OData address'],
   ['Viking', 'What Viking and its Identity Server call it: Open in Viking and /open links use this name'],
-  ['Lab', 'Whose volume it is, and the animal'],
+  ['Organization', 'Who owns the volume, and the animal'],
   ['Pixel nm', 'Nanometers per pixel in X and Y, as a load reads them'],
   ['Section nm', 'Section thickness in nanometers: Z in µm is the section number times this, over 1000'],
   ['Sections', 'How many sections the volume has, where this server’s volume table knows it'],
@@ -748,7 +748,7 @@ export function volumeRows(volumes, { facts = {}, ipl = {}, settings = null } = 
       name: v.name,
       cells: [
         { text: v.display_name,
-          title: `${v.name} in the API and saved files${v.abbrev ? `; “${v.abbrev}” for short` : ''}`
+          title: `${v.name} in the API and saved files${v.abbrev ? `; “${v.abbrev}” is its MATLAB short name` : ''}`
             + `${v.service_root ? `\n${v.service_root}` : ''}` },
         { text: v.viking_name || '—', title: v.viking_name ? null : 'Not a volume Viking’s Identity Server knows' },
         { text: [v.lab, v.animal].filter(Boolean).join(' · ') || '—' },

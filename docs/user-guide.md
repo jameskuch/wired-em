@@ -3900,7 +3900,7 @@ looks wrong rather than for the work itself.
   (*Stratification*). Switching it measures again at once: the chart, and every cell
   colored or clipped by depth. Kept in this browser.
 - **Volumes** (since 2.45.0) has a row for each volume you may open: what Viking calls it,
-  the lab and animal, the pixel size and section thickness in nm (Viking's *Scale*, as a
+  who owns it (*Organization*) and the animal, the pixel size and section thickness in nm (Viking's *Scale*, as a
   load reads it; hover says when the stored one stands in), the section count where it is
   known, whether its current section transforms are read here and on by default, the
   section correction a load gets, its damaged sections (how many and the first runs; hover

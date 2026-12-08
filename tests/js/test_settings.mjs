@@ -405,9 +405,9 @@ test('the Volumes card has a row per volume the page can open, a cell per column
   const [inf, nasal, rc1] = rows.map((r) => Object.fromEntries(VOLUME_COLUMNS.map(([n], i) => [n, r.cells[i]])));
   assert.ok(col('Damaged sections') > 0 && col('IPL') > 0);
   assert.equal(inf.Volume.text, 'Inferior Monkey');
-  assert.match(inf.Volume.title, /^NeitzInferiorMonkey in the API and saved files; “i” for short\nhttps:/);
+  assert.match(inf.Volume.title, /^NeitzInferiorMonkey in the API and saved files; “i” is its MATLAB short name\nhttps:/);
   assert.equal(nasal.Viking.text, 'NM');
-  assert.equal(rc1.Lab.text, 'Marc · rabbit');
+  assert.equal(rc1.Organization.text, 'Marc · rabbit');
   // Before Viking answers, the stored scale, and the title says so.
   assert.deepEqual([inf['Pixel nm'].text, inf['Section nm'].text], ['7.5', '90']);
   assert.equal(rc1['Pixel nm'].text, '2.176');

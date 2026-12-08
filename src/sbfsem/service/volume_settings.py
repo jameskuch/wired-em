@@ -120,9 +120,13 @@ PARAMETERS: tuple[VolumeParameter, ...] = (
     VolumeParameter("viking_name", "Viking name", "text",
                     "What Viking's Identity Server calls the volume: the name its permissions, "
                     "Open in Viking and /open links use", "volume table", "read-only", api=_VOLUMES),
-    VolumeParameter("abbrev", "Abbreviation", "text", "The one-letter name MATLAB's code accepts",
+    VolumeParameter("abbrev", "MATLAB short name", "text",
+                    "The one-letter source name MATLAB's SBFSEM-tools accepts, as in Neuron(201, 't'), "
+                    "and this library still does; RC2, RPC1 and RPC2 have none",
                     "volume table", "read-only", api=_VOLUMES),
-    VolumeParameter("lab", "Lab", "text", "Whose volume it is (Neitz, Marc)", "volume table",
+    VolumeParameter("lab", "Organization", "text",
+                    "Who owns the volume (Neitz, Marc), as this server's volume table names it; "
+                    "the Neitz volumes' default section correction is set by it", "volume table",
                     "read-only", api=_VOLUMES),
     VolumeParameter("animal", "Animal", "text", "The animal the volume was cut from", "volume table",
                     "read-only", api=_VOLUMES),
