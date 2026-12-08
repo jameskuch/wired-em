@@ -832,6 +832,13 @@ async function boot() {
     onIplMethodChange: () => iplMethodChanged(),
     // The Volumes card: the list this page has, and the IPL measured once between it and Stratification.
     volumes: () => state.volumes,
+    // A Reviewer changed a volume's defaults: ask for the list again, and show the
+    // new Flip Z on the volume in view where this browser has not set it by hand.
+    onVolumesChange: async (source, keys) => {
+      state.volumes = await api.volumes();
+      refreshVolumeNotes();
+      if (source === state.source && keys.includes('flip_z')) applyVolumeDisplay(source, ['flip_z']);
+    },
     iplThickness: (source, { ask = true } = {}) => (ask || iplThickness.has(source) ? askIplThickness(source) : null),
   });
 
@@ -844,6 +851,7 @@ async function boot() {
     select.replaceChildren(...volumes
       .filter((v) => v.is_odata)
       .map((v) => new Option(v.display_name, v.name)));
+    refreshVolumeNotes();
     // The saved session may name a volume this account can no longer open --
     // a grant withdrawn in Viking, or a link from someone with more access.
     // Falling back to the first volume we do have beats a picker showing a
@@ -9363,6 +9371,14 @@ function volumeName(source) {
 // -- Display settings kept per volume (volumedisplay.js) --------------------------
 // Flip Z: the volume table's default (on for RC2) until it is set by hand on
 // the volume, then what was set, in this browser.  The Volume menu decides.
+
+/** Each Volume menu entry's hover says its volume's note (Settings → Volumes), if it has one. */
+function refreshVolumeNotes() {
+  for (const option of $('volume')?.options || []) {
+    const note = state.volumes.find((v) => v.name === option.value)?.note;
+    option.title = note || '';
+  }
+}
 
 /** Show `source`'s own Flip Z (only `keys` of what is kept per volume). */
 function applyVolumeDisplay(source, keys = null) {

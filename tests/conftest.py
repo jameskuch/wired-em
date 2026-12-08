@@ -45,7 +45,8 @@ def _private_dirs(tmp_path_factory):
     shutil.copytree(CASSETTES, cache, dirs_exist_ok=True)
     patch.setenv("SBFSEM_CACHE_DIR", str(cache))
     for name, sub in (("SBFSEM_SAVE_DIR", "saves"), ("SBFSEM_CELL_RENDER_DIR", "cell-renders"),
-                      ("SBFSEM_LIBRARY_DIR", "library")):
+                      ("SBFSEM_LIBRARY_DIR", "library"),
+                      ("SBFSEM_VOLUME_SETTINGS_DIR", "volume-settings")):
         patch.setenv(name, str(tmp_path_factory.mktemp(sub)))
     yield
     patch.undo()

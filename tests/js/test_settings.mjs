@@ -23,7 +23,7 @@ const {
   EXPERT_RENDER_KEY, EXPERT_RENDER_HELP, expertRender, setExpertRender,
   STALE_RELOAD_KEY, fromBrowserCache, staleStart,
   IPL_METHOD_KEY, IPL_METHOD_CHOICES, IPL_METHOD_DEFAULT, IPL_METHOD_HELP, iplMethod, setIplMethod,
-  VOLUME_COLUMNS, volumeRows, damagedCell, iplCell,
+  VOLUME_COLUMNS, volumeRows, damagedCell, iplCell, VOLUME_EDITS, settingText, changedTitle, historyRows,
 } = await load('settings.js');
 
 const cases = [];
@@ -484,6 +484,80 @@ test('the Volumes card says which volumes start with Flip Z on', () => {
   assert.equal(inf.text, '—');
   assert.equal(old.text, '—', 'a server that lists no defaults: off');
   for (const row of volumeRows([inferior, rc2])) assert.equal(row.cells.length, VOLUME_COLUMNS.length);
+});
+
+const SETTINGS = {
+  volumes: {
+    NeitzInferiorMonkey: {
+      values: { flip_z: false, default_correction: 'off', default_registration: true, note: 'Cut 2019' },
+      builtin: { flip_z: false, default_correction: 'neighbor', default_registration: true, note: '' },
+      changed: {
+        default_correction: { value: 'off', by: 'reviewer', at: '2026-12-08T19:04:05Z' },
+        note: { value: 'Cut 2019', by: 'jkuchen', at: '2026-12-08T19:05:00Z' },
+      },
+      editable: true, right: 'Review', inert: {},
+    },
+    NeitzNasalMonkey: {
+      values: { flip_z: false, default_correction: 'neighbor', default_registration: true, note: '' },
+      builtin: { flip_z: false, default_correction: 'neighbor', default_registration: true, note: '' },
+      changed: {}, editable: true, right: 'site admin',
+      inert: { default_registration: 'Its section transforms are not read here' },
+    },
+    RC1: { values: {}, builtin: {}, changed: {}, editable: false, right: null, inert: {} },
+  },
+  history: [
+    { at: '2026-12-08T19:05:00Z', user: 'jkuchen', right: 'site admin', volume: 'NeitzInferiorMonkey',
+      key: 'note', old: '', new: 'Cut 2019' },
+    { at: '2026-12-08T19:04:05Z', user: 'reviewer', right: 'Review', volume: 'NeitzInferiorMonkey',
+      key: 'default_correction', old: 'neighbor', new: 'off' },
+  ],
+};
+
+test('every changeable column is a column, and a note has its own', () => {
+  const names = VOLUME_COLUMNS.map(([n]) => n);
+  for (const name of Object.keys(VOLUME_EDITS)) assert.ok(names.includes(name), name);
+  assert.deepEqual(Object.values(VOLUME_EDITS).map((e) => e.key).sort(),
+    ['default_correction', 'default_registration', 'flip_z', 'note']);
+  const col = names.indexOf('Note');
+  const [inf, nasal] = volumeRows([{ ...VOLUMES[0], note: 'Cut 2019' }, VOLUMES[1]]);
+  assert.deepEqual(inf.cells[col], { text: 'Cut 2019', class: 'settings-volume-note', title: 'Cut 2019' });
+  assert.deepEqual(nasal.cells[col], { text: '—' });
+});
+
+test('a changed default is marked with who set it and what is built in', () => {
+  const inferior = { ...VOLUMES[0], default_correction: 'off', note: 'Cut 2019' };
+  const [inf, nasal, rc1] = volumeRows([inferior, VOLUMES[1], VOLUMES[2]], { settings: SETTINGS });
+  const at = (row, name) => row.cells[VOLUME_COLUMNS.findIndex(([n]) => n === name)];
+  const correction = at(inf, 'Correction');
+  assert.equal(correction.text, 'None');
+  assert.equal(correction.class, 'settings-changed');
+  assert.match(correction.title, /\nSet by reviewer on 2026-12-08 19:04 UTC for everyone; built in: Residual field$/);
+  assert.equal(at(inf, 'Note').class, 'settings-volume-note settings-changed');
+  assert.ok(!at(inf, 'Flip Z').class, 'what was not changed is not marked');
+  // A Reviewer's rows say what each changeable column sets; a reader's do not.
+  assert.deepEqual([inf.editable, nasal.editable, rc1.editable], [true, true, false]);
+  assert.deepEqual({ ...correction.edit, choices: undefined }, {
+    ...VOLUME_EDITS.Correction, choices: undefined, value: 'off', changed: true, builtin: 'neighbor', inert: '' });
+  assert.equal(at(nasal, 'Transforms').edit.inert, 'Its section transforms are not read here');
+  assert.equal(at(nasal, 'Flip Z').edit.changed, false);
+  assert.ok(rc1.cells.every((c) => !c.edit));
+  // An older server sends no settings: the card is as it was.
+  assert.ok(volumeRows(VOLUMES).every((row) => !row.editable && row.cells.every((c) => !c.edit)));
+});
+
+test('a setting and the change history read in words', () => {
+  assert.deepEqual(
+    [settingText('flip_z', true), settingText('default_registration', false), settingText('default_correction', 'off'),
+      settingText('default_correction', 'neighbor'), settingText('note', ''), settingText('note', 'x')],
+    ['On', 'Off', 'None', 'Residual field', '(none)', '“x”']);
+  assert.equal(changedTitle('flip_z', null, false), '');
+  assert.deepEqual(historyRows(SETTINGS.history, { volumeName: (s) => (s === 'NeitzInferiorMonkey' ? 'Inferior Monkey' : s) }), [
+    { when: '2026-12-08 19:05 UTC', who: 'jkuchen', right: 'site admin', volume: 'Inferior Monkey', setting: 'Note',
+      from: '(none)', to: '“Cut 2019”' },
+    { when: '2026-12-08 19:04 UTC', who: 'reviewer', right: 'Review', volume: 'Inferior Monkey', setting: 'Correction',
+      from: 'Residual field', to: 'None' },
+  ]);
+  assert.deepEqual(historyRows(undefined), []);
 });
 
 let failed = 0;

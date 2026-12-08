@@ -191,6 +191,7 @@ from .dto import (
 )
 from .estimate import CURVE_RASTER_META, CostEstimator, FieldPlanner, OneField, raster_record
 from .meshcache import MeshDiskCache
+from .volume_settings import VolumeSettingsStore
 
 if TYPE_CHECKING:
     from ..export.bulk import SwcArchive
@@ -711,8 +712,13 @@ class SbfsemService:
                  build_recycle_mb: float | None = None,
                  untagged_psd: str = "assume", section_corrections: bool | str = False,
                  lab_corrections: Mapping[str, bool | str] | None = None,
-                 corrections_url: str | None = None, live_registration: bool = False):
+                 corrections_url: str | None = None, live_registration: bool = False,
+                 volume_settings: VolumeSettingsStore | None = None):
         self.offline = offline
+        # The defaults a Reviewer or a site admin changed per volume from the
+        # Settings tab (:mod:`.volume_settings`); ``None``, as in the library, is
+        # the volume table and the arguments here alone.
+        self.volume_settings = volume_settings
         # Viking's current section transforms (sbfsem.io.registration): what
         # a load that does not say gets.  Off here, as the library is (MATLAB
         # read the stored positions); the web app turns it on.
@@ -1189,6 +1195,7 @@ class SbfsemService:
 
     def volume_info(self, source) -> VolumeInfoDTO:
         volume = Volumes.from_str(source)
+        values = self.volume_settings_in_force(volume)
         return VolumeInfoDTO(
             name=volume.source,
             display_name=volume.display_name,
@@ -1204,10 +1211,32 @@ class SbfsemService:
             viking_name=volume.viking_name,
             has_transforms=volume.vikingxml_url is not None,
             lab=volume.lab,
-            default_correction=self.default_correction(volume),
-            default_registration=self.live_registration,
-            display_defaults={"flip_z": volume.flip_z},
+            default_correction=values["default_correction"],
+            default_registration=values["default_registration"],
+            display_defaults={"flip_z": values["flip_z"]},
+            note=values["note"],
         )
+
+    def builtin_volume_settings(self, source) -> dict[str, Any]:
+        """The defaults a volume has before anyone changes them: the volume table's
+        Flip Z, its lab's (else the service's) section correction, the service's live
+        registration, and no note."""
+        volume = Volumes.from_str(source)
+        return {
+            "flip_z": volume.flip_z,
+            "default_correction": self.lab_corrections.get(volume.lab or "", self.correction_mode),
+            "default_registration": self.live_registration,
+            "note": "",
+        }
+
+    def volume_settings_in_force(self, source) -> dict[str, Any]:
+        """A volume's defaults as they stand: :meth:`builtin_volume_settings` with the
+        changes made from the Settings tab over them."""
+        volume = Volumes.from_str(source)
+        builtin = self.builtin_volume_settings(volume)
+        if self.volume_settings is None:
+            return builtin
+        return self.volume_settings.effective(volume.source, builtin)
 
     # -- loading -----------------------------------------------------------
     def load_neuron(
@@ -1253,7 +1282,7 @@ class SbfsemService:
         key = _Key(volume.source, int(neuron_id))
         want = (self.default_correction(volume) if section_corrections is None
                 else correction_mode(section_corrections))
-        live = self.live_registration if live_registration is None else bool(live_registration)
+        live = self.default_registration(volume) if live_registration is None else bool(live_registration)
         tag = copy_tag(want, live)
         moves = normalize_moves(moves_under(manual_moves, tag))
         want_transform = Transforms.from_str(transform)
@@ -1435,9 +1464,16 @@ class SbfsemService:
 
     # -- Viking's section corrections --------------------------------------
     def default_correction(self, source) -> str:
-        """The correction mode a load of this volume gets when it names none:
-        its lab's (``lab_corrections``), else the service's."""
-        return self.lab_corrections.get(Volumes.from_str(source).lab or "", self.correction_mode)
+        """The correction mode a load of this volume gets when it names none: the
+        one set for it from the Settings tab, else its lab's (``lab_corrections``),
+        else the service's."""
+        return str(self.volume_settings_in_force(source)["default_correction"])
+
+    def default_registration(self, source) -> bool:
+        """Whether a load of this volume that does not say is drawn through its
+        current section transforms: as set for it from the Settings tab, else the
+        service's ``live_registration``."""
+        return bool(self.volume_settings_in_force(source)["default_registration"])
 
     def corrections(self) -> CorrectionsProvider:
         with self._lock:
@@ -4484,7 +4520,7 @@ class SbfsemService:
         client = self.client(volume)
         want = (self.default_correction(volume) if section_corrections is None
                 else correction_mode(section_corrections))
-        live = self.live_registration if live_registration is None else bool(live_registration)
+        live = self.default_registration(volume) if live_registration is None else bool(live_registration)
 
         def load(structure_id: int):
             key = _Key(volume.source, int(structure_id))

@@ -575,6 +575,12 @@ export function cellPullsView(answer) {
 // keeps both), and its IPL thickness, measured on a button (each fits the volume's
 // INL and GCL surfaces on the server, about a second) or shown at once when this page
 // has measured it already.
+//
+// Everyone sees the card.  A person Viking ranks Review on a volume, or a site admin,
+// may also change its defaults for everyone (Change defaults: Transforms, Correction,
+// Flip Z, Note; /api/volumes/settings); each change is kept on the server with who
+// made it and when, and listed under the card.  The parameter list behind the card
+// (/api/volumes/parameters, JSON or CSV) is open without a sign-in.
 
 /** The card's columns: `[header, help]`. */
 export const VOLUME_COLUMNS = Object.freeze([
@@ -595,7 +601,57 @@ export const VOLUME_COLUMNS = Object.freeze([
     + 'by hand on a volume, this browser keeps what you set for it'],
   ['Cones', 'Whether the volume has traced cone outlines (lmTRACE, sTRACE, uTRACE)'],
   ['Custom XY', 'Whether MATLAB’s Custom transform (stored per-section XY offsets) can be applied'],
+  ['Note', 'A note on the volume for everyone who opens it; a Reviewer on the volume in Viking, or a site '
+    + 'admin, may write one'],
 ]);
+
+/**
+ * The columns a Reviewer on the volume (or a site admin) may change, by header: the
+ * setting each one changes (`/api/volumes/settings`), and the values it takes.
+ */
+export const VOLUME_EDITS = Object.freeze({
+  Transforms: { key: 'default_registration', kind: 'bool', label: 'Live registration' },
+  Correction: { key: 'default_correction', kind: 'choice', label: 'Correction',
+    choices: Object.freeze([['neighbor', 'Residual field'], ['off', 'None']]) },
+  'Flip Z': { key: 'flip_z', kind: 'bool', label: 'Flip Z' },
+  Note: { key: 'note', kind: 'text', label: 'Note' },
+});
+
+const EDIT_BY_KEY = Object.fromEntries(Object.values(VOLUME_EDITS).map((e) => [e.key, e]));
+
+/** A setting's value in words: On, Off, Residual field, None, a note in quotes or (none). */
+export function settingText(key, value) {
+  const edit = EDIT_BY_KEY[key];
+  if (edit?.kind === 'bool' || typeof value === 'boolean') return value ? 'On' : 'Off';
+  if (edit?.kind === 'choice') return edit.choices.find(([v]) => v === value)?.[1] ?? String(value);
+  if (key === 'note') return value ? `“${value}”` : '(none)';
+  return value == null ? '—' : String(value);
+}
+
+/** What a changed value's title adds: who set it, when, and what is built in. */
+export function changedTitle(key, change, builtin) {
+  if (!change) return '';
+  return `Set by ${change.by || 'someone'} on ${utcMinute(change.at)} for everyone; `
+    + `built in: ${settingText(key, builtin)}`;
+}
+
+/**
+ * The change history under the card, newest first: `[{ when, who, volume, setting,
+ * from, to, right }]` from `/api/volumes/settings`' `history`.  `volumeName(source)`
+ * names a volume as the page does; the API name follows it (an ID or a setting
+ * always travels with its volume).
+ */
+export function historyRows(history, { volumeName = (s) => s } = {}) {
+  return (history || []).map((entry) => ({
+    when: utcMinute(entry.at),
+    who: entry.user || '—',
+    right: entry.right || '',
+    volume: volumeName(entry.volume),
+    setting: EDIT_BY_KEY[entry.key]?.label || entry.key,
+    from: settingText(entry.key, entry.old),
+    to: settingText(entry.key, entry.new),
+  }));
+}
 
 const SCALE_FROM = Object.freeze({
   viking: 'Viking’s Scale, as a load reads it',
@@ -671,9 +727,10 @@ export function iplCell(volume, state) {
  * `[{ name, cells: [{ text, title, class, measure }] }]`, a cell per VOLUME_COLUMNS
  * entry.  `facts` and `ipl` are keyed by the volume's wire name.
  */
-export function volumeRows(volumes, { facts = {}, ipl = {} } = {}) {
+export function volumeRows(volumes, { facts = {}, ipl = {}, settings = null } = {}) {
   return (volumes || []).filter((v) => v.is_odata).map((v) => {
     const f = facts[v.name] || null;
+    const mine = settings?.volumes?.[v.name] || null;
     const scale = f?.scale_nm || v.volume_scale || [];
     let scaleTitle = f ? SCALE_FROM[f.scale_from] || f.scale_from : 'The stored scale, while Viking is asked';
     if (f?.error) scaleTitle = `The stored scale: this server did not answer (${f.error})`;
@@ -687,7 +744,7 @@ export function volumeRows(volumes, { facts = {}, ipl = {} } = {}) {
         ? { text: 'Read, on', title: 'Read here; a load draws its cells where Viking draws them now' }
         : { text: 'Read, off', title: 'Read here; a load draws its cells at their stored positions unless asked' };
     }
-    return {
+    const row = {
       name: v.name,
       cells: [
         { text: v.display_name,
@@ -709,8 +766,29 @@ export function volumeRows(volumes, { facts = {}, ipl = {} } = {}) {
           : { text: '—', title: 'The 3D render starts this volume with Flip Z off, until you set it by hand on the volume' },
         { text: v.has_cones ? 'Yes' : '—' },
         { text: v.has_custom_transform ? 'Yes' : '—' },
+        v.note ? { text: v.note, class: 'settings-volume-note', title: v.note } : { text: '—' },
       ],
     };
+    // What was changed from the built-in value is marked, and says by whom; a Reviewer's
+    // row carries what each changeable column sets.
+    VOLUME_COLUMNS.forEach(([name], i) => {
+      const edit = VOLUME_EDITS[name];
+      if (!edit) return;
+      const cell = row.cells[i];
+      const change = mine?.changed?.[edit.key];
+      if (change) {
+        cell.class = [cell.class, 'settings-changed'].filter(Boolean).join(' ');
+        const said = changedTitle(edit.key, change, mine.builtin?.[edit.key]);
+        cell.title = cell.title ? `${cell.title}\n${said}` : said;
+      }
+      if (mine?.editable) {
+        const value = mine.values?.[edit.key];
+        cell.edit = { ...edit, value, changed: Boolean(change), builtin: mine.builtin?.[edit.key],
+          inert: mine.inert?.[edit.key] || '' };
+      }
+    });
+    row.editable = Boolean(mine?.editable);
+    return row;
   });
 }
 
@@ -764,6 +842,7 @@ export class SettingsPanel {
   constructor({
     root, api, assets, beforeReload = () => {}, stopSaving = () => {}, annotations = null, onRatioChange = null,
     onExpertChange = null, onIplMethodChange = null, volumes = () => [], iplThickness = null,
+    onVolumesChange = null,
   }) {
     this.root = root;
     this.api = api;
@@ -775,6 +854,12 @@ export class SettingsPanel {
     this.onExpertChange = onExpertChange;
     this.onIplMethodChange = onIplMethodChange;
     this.volumes = volumes;
+    // A volume's defaults were changed here: the page asks for /api/volumes again
+    // (and shows the new Flip Z where it was not set by hand); `(source, keys)`.
+    this.onVolumesChange = onVolumesChange;
+    // /api/volumes/settings: what was changed per volume, and what this account may change.
+    this.volumeSettings = null;
+    this.editingVolumes = false;
     this.iplThickness = iplThickness || ((source, { ask = true } = {}) => (ask ? api.iplThickness(source) : null));
     this.facts = {};
     this.ipl = {};
@@ -866,31 +951,143 @@ export class SettingsPanel {
     const numeric = new Set(['Pixel nm', 'Section nm', 'Sections']);
     const head = el('thead', {}, el('tr', {}, VOLUME_COLUMNS.map(([name, help]) => el('th', {
       text: name, title: help, class: numeric.has(name) ? 'num' : null }))));
+    this.volumeEditButton = el('button', { type: 'button', text: 'Change defaults', hidden: true,
+      title: 'Change the defaults of the volumes you review, for everyone who opens them',
+      onclick: () => this._toggleVolumeEditing() });
+    this.volumeEditNote = el('p', { class: 'settings-text', hidden: true, text: 'A change here is kept on the '
+      + 'server for everyone who opens the volume, at once, and listed below with your name. Flip Z changes '
+      + 'only for browsers that have not set it by hand on the volume. ↺ puts the built-in value back.' });
+    this.volumeHistoryCount = el('span');
+    this.volumeHistoryBody = el('tbody');
+    this.volumeHistory = el('details', { class: 'settings-volume-history', hidden: true }, [
+      el('summary', {}, this.volumeHistoryCount),
+      el('div', { class: 'settings-scroll' }, el('table', { class: 'settings-table settings-log-table' }, [
+        el('thead', {}, el('tr', {}, ['When', 'Who', 'Volume', 'Setting', 'From', 'To'].map((t) => el('th', { text: t })))),
+        this.volumeHistoryBody,
+      ])),
+    ]);
     this.root.append(el('section', { class: 'card settings-wide' }, [
       el('h3', { text: 'Volumes' }),
       el('p', { class: 'settings-text', text: 'Each volume you may open, as this server reads it. Hover a value for '
-        + 'where it comes from; the scale and damaged sections are Viking’s, asked each time this tab is shown.' }),
+        + 'where it comes from; the scale and damaged sections are Viking’s, asked each time this tab is shown. '
+        + 'A Reviewer on a volume in Viking, or a site admin, may change its defaults for everyone.' }),
+      this.volumeEditNote,
       el('div', { class: 'settings-scroll' }, el('table', { class: 'settings-table settings-volume-table' }, [head, this.volumeBody])),
       this.volumeStatus,
       el('div', { class: 'row settings-actions' }, [
         el('button', { type: 'button', text: 'Check again', onclick: () => this._refreshVolumes() }),
+        this.volumeEditButton,
+        el('span', { class: 'settings-text muted' }, [
+          'Every parameter: ',
+          el('a', { href: '/api/volumes/parameters', target: '_blank', rel: 'noopener', text: 'JSON',
+            title: 'Each parameter of a volume: its type, unit, meaning, where it comes from and whether it '
+              + 'may be changed here' }),
+          ' · ',
+          el('a', { href: '/api/volumes/parameters?format=csv', download: 'sbfsem-volume-parameters.csv',
+            text: 'CSV', title: 'The same list as a table' }),
+        ]),
       ]),
+      this.volumeHistory,
     ]));
   }
 
+  _toggleVolumeEditing() {
+    this.editingVolumes = !this.editingVolumes;
+    this._drawVolumes();
+  }
+
+  /** A changeable cell as its control, for a Reviewer while Change defaults is on. */
+  _volumeControl(row, cell) {
+    const edit = cell.edit;
+    const send = (value) => this._changeVolume(row.name, { [edit.key]: value });
+    let control;
+    if (edit.kind === 'bool') {
+      control = el('input', { type: 'checkbox', 'data-setting': edit.key, title: `${edit.label} on by default`,
+        onchange: (e) => send(e.target.checked) });
+      control.checked = Boolean(edit.value);
+    } else if (edit.kind === 'choice') {
+      control = el('select', { 'data-setting': edit.key, onchange: (e) => send(e.target.value) },
+        edit.choices.map(([value, label]) => el('option', { value, text: label })));
+      control.value = edit.value;
+    } else {
+      control = el('input', { type: 'text', 'data-setting': edit.key, class: 'settings-volume-note-input',
+        maxlength: this.volumeSettings?.note_max || 500, placeholder: 'A note for everyone',
+        onchange: (e) => send(e.target.value) });
+      control.value = edit.value || '';
+    }
+    const reset = edit.changed
+      ? el('button', { type: 'button', class: 'settings-reset', text: '↺',
+        title: `Back to the built-in value (${settingText(edit.key, edit.builtin)}) for everyone`,
+        onclick: () => send(null) })
+      : null;
+    return el('td', { class: cell.class?.includes('settings-changed') ? 'settings-changed' : null, title: cell.title },
+      [control, reset]);
+  }
+
+  /** Change `source`'s settings for everyone, then show the card and the page with them. */
+  async _changeVolume(source, changes) {
+    const name = (this.volumes() || []).find((v) => v.name === source)?.display_name || source;
+    this.volumeStatus.textContent = `Saving ${name}…`;
+    try {
+      const answer = await this.api.changeVolumeSettings(source, changes);
+      const { values, builtin, changed, editable, right, inert } = answer;
+      if (this.volumeSettings?.volumes) {
+        this.volumeSettings.volumes[source] = { values, builtin, changed, editable, right, inert };
+        this.volumeSettings.history = [...[...(answer.changes || [])].reverse(),
+          ...(this.volumeSettings.history || [])];
+      }
+      await this.onVolumesChange?.(source, Object.keys(changes));
+      const said = (answer.changes || []).map((c) => `${EDIT_BY_KEY[c.key]?.label || c.key} `
+        + `${settingText(c.key, c.new)} (was ${settingText(c.key, c.old)})`);
+      this.volumeStatus.textContent = said.length
+        ? `${name}: ${said.join(', ')}, for everyone.` : `${name}: nothing changed.`;
+    } catch (error) {
+      this.volumeStatus.textContent = `Not changed: ${error.detail || error.message || error}`;
+    }
+    this._drawVolumes();
+  }
+
+  _drawVolumeHistory() {
+    const rows = historyRows(this.volumeSettings?.history, {
+      volumeName: (source) => {
+        const v = (this.volumes() || []).find((x) => x.name === source);
+        return v ? v.display_name : source;
+      },
+    });
+    this.volumeHistory.hidden = !rows.length;
+    this.volumeHistoryCount.textContent = `Changes to the volumes’ defaults (${rows.length})`;
+    this.volumeHistoryBody.replaceChildren(...rows.map((r) => el('tr', {}, [
+      el('td', { text: r.when }),
+      el('td', { text: r.who, title: r.right ? `As ${r.right}` : null }),
+      el('td', { text: r.volume }),
+      el('td', { text: r.setting }),
+      el('td', { text: r.from }),
+      el('td', { text: r.to }),
+    ])));
+  }
+
   _drawVolumes() {
-    const rows = volumeRows(this.volumes(), { facts: this.facts, ipl: this.ipl });
+    const rows = volumeRows(this.volumes(), { facts: this.facts, ipl: this.ipl, settings: this.volumeSettings });
+    const mayEdit = rows.some((row) => row.editable);
+    if (!mayEdit) this.editingVolumes = false;
+    this.volumeEditButton.hidden = !mayEdit;
+    this.volumeEditButton.textContent = this.editingVolumes ? 'Done' : 'Change defaults';
+    this.volumeEditNote.hidden = !this.editingVolumes;
+    this._drawVolumeHistory();
     if (!rows.length) {
       this.volumeBody.replaceChildren(el('tr', {}, el('td', {
         class: 'muted', colspan: VOLUME_COLUMNS.length, text: 'The volume list has not arrived yet.' })));
       return;
     }
-    this.volumeBody.replaceChildren(...rows.map((row) => el('tr', { 'data-volume': row.name }, row.cells.map((cell) => (
-      cell.measure
-        ? el('td', {}, el('button', { type: 'button', class: 'settings-measure', text: cell.text, title: cell.title,
-          onclick: () => this._measureIpl(row.name) }))
-        : el('td', { class: cell.class, text: cell.text, title: cell.title })
-    )))));
+    this.volumeBody.replaceChildren(...rows.map((row) => el('tr', { 'data-volume': row.name }, row.cells.map((cell) => {
+      if (cell.measure) {
+        return el('td', {}, el('button', { type: 'button', class: 'settings-measure', text: cell.text, title: cell.title,
+          onclick: () => this._measureIpl(row.name) }));
+      }
+      // A setting that does nothing on this volume stays as text, with why in its title.
+      if (this.editingVolumes && row.editable && cell.edit && !cell.edit.inert) return this._volumeControl(row, cell);
+      return el('td', { class: cell.class, text: cell.text, title: cell.title });
+    }))));
   }
 
   async _refreshVolumes() {
@@ -905,7 +1102,12 @@ export class SettingsPanel {
         this._drawVolumes();
       }, () => {});
     }
+    const settings = this.api.volumeSettings?.().then((answer) => {
+      this.volumeSettings = answer;
+      this._drawVolumes();
+    }, () => {});  // An older server, or none: the card stays read-only.
     const asked = await Promise.allSettled(volumes.map((v) => this.api.volumeFacts(v.name)));
+    await settings;
     const failed = [];
     asked.forEach((result, i) => {
       if (result.status === 'fulfilled') this.facts[volumes[i].name] = result.value;

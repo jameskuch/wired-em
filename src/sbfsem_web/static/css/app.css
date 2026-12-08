@@ -619,6 +619,17 @@ tbody tr:hover { background: color-mix(in srgb, var(--accent) 10%, transparent);
 .settings-volume-table button.settings-measure {
   font: inherit; font-size: 11px; padding: 0 6px; line-height: 1.2;
 }
+/* A default changed from the built-in value (by a Reviewer, for everyone): accented,
+   with who and when in its title; ↺ beside its control puts the built-in back. */
+.settings-volume-table td.settings-changed { color: var(--accent); font-weight: 600; }
+.settings-volume-table td.settings-volume-note { max-width: 24em; overflow: hidden; text-overflow: ellipsis; }
+.settings-volume-table input.settings-volume-note-input { width: 16em; font: inherit; }
+.settings-volume-table select { font: inherit; }
+.settings-volume-table button.settings-reset {
+  font: inherit; font-size: 11px; padding: 0 4px; margin-left: 4px; line-height: 1.2;
+}
+.settings-volume-history { margin-top: 10px; }
+.settings-volume-history summary { cursor: pointer; font-size: 13px; }
 /* The outlines table's heading, and its "Show all" under a cell's first rows. */
 .settings-subhead { margin: 14px 0 4px; font-size: 13px; font-weight: 600; }
 .settings-log-table button.settings-more {

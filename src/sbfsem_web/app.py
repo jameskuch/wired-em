@@ -34,10 +34,12 @@ from starlette.requests import ClientDisconnect
 from sbfsem import __version__
 from sbfsem.io.cache import default_cache_dir
 from sbfsem.service.facade import SbfsemService
+from sbfsem.service.volume_settings import VolumeSettingsStore
 
 from .api.admin import finish_restart
 from .api.admin import router as admin_router
 from .api.routes import router
+from .api.volume_settings import router as volume_settings_router
 from .auth import COOKIE_NAME, MIN_PASSWORD_LENGTH, SESSION_TTL, AuthManager
 from .jobs import MeshJobStore
 from .saves import MAX_FILE_BYTES, CellRenderStore, LibraryStore, SaveStore
@@ -57,8 +59,11 @@ TEMPLATE_DIR = Path(__file__).parent / "templates"
 #: /api/build too: it names only the running version, and a tab whose login
 #: has expired must still learn that a new build is up, or its redeploy
 #: banner never appears (every poll was a silent redirect to the login page).
+#: /api/volumes/parameters names the parameters of a volume and no volume's
+#: values, for James Anderson's agent to read without a sign-in.
 AUTH_EXEMPT_PATHS = frozenset({
     "/login", "/logout", "/welcome", "/api/health", "/api/build",
+    "/api/volumes/parameters",
     "/auth/login", "/auth/callback", "/auth/logout",
 })
 
@@ -501,6 +506,13 @@ def _watch_stop(service: SbfsemService) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # The defaults a Reviewer or a site admin changed per volume, and the log of
+    # every change (Settings -> Volumes).  Its own directory: written by the
+    # service, so in the unit's ReadWritePaths= (CLAUDE.md ground rule 10).
+    volume_settings = VolumeSettingsStore(
+        os.environ.get("SBFSEM_VOLUME_SETTINGS_DIR") or Path.home() / ".sbfsem" / "volume-settings")
+    volume_settings.ensure_base()
+    log.info("volume settings directory: %s", volume_settings.base)
     app.state.service = SbfsemService(
         offline=os.environ.get("SBFSEM_OFFLINE", "").lower() in ("1", "true", "yes"),
         # Explicit, so the built-mesh cache lives beside the OData one even
@@ -539,6 +551,7 @@ async def lifespan(app: FastAPI):
         live_registration=os.environ.get("SBFSEM_LIVE_REGISTRATION", "1").lower()
         not in ("0", "false", "no", "off"),
         corrections_url=os.environ.get("SBFSEM_CORRECTIONS_URL") or None,
+        volume_settings=volume_settings,
     )
     # Identifies this process to already-open browsers.  A restart loses the
     # loaded-neuron table, so a client that sees a new instance id knows its
@@ -599,6 +612,9 @@ def create_app() -> FastAPI:
         # No default_response_class: one named here reaches every included route
         # and keeps FastAPI off pydantic's encoder (SafeJSONRouter).
     )
+    # Before ``router``: its /volumes/{source} would take "settings" and
+    # "parameters" for a volume's name.
+    app.include_router(volume_settings_router)
     app.include_router(router)
     app.include_router(admin_router)
     app.state.auth = AuthManager()

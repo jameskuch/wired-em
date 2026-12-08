@@ -1050,6 +1050,17 @@ export const api = {
   iplThickness: (source) => getJSON(`/api/volumes/${source}/ipl-thickness`, 'IPL thickness…'),
   /** What Viking says of a volume beyond /api/volumes: the scale a load uses, its damaged sections. */
   volumeFacts: (source) => getJSON(`/api/volumes/${source}/facts`),
+  /** Each volume's defaults as they stand, which were changed and by whom, and what this account may change. */
+  volumeSettings: () => getJSON('/api/volumes/settings'),
+  /**
+   * Change a volume's defaults for everyone (a Reviewer on it in Viking, or a site admin):
+   * `{ flip_z: true, note: '…' }`, null puts the built-in value back.
+   */
+  changeVolumeSettings: (source, changes) =>
+    request(`/api/volumes/${encodeURIComponent(source)}/settings`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ changes }),
+    }, 'saving…').then((r) => r.json()),
   stratification: (source, id, opts = {}) =>
     getJSON(`/api/neurons/${source}/${id}/stratification${q(opts)}`, 'stratification…'),
   synapseStratification: (source, id, type, opts = {}) =>

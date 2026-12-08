@@ -122,7 +122,23 @@ def test_bootstrap_closes_every_directory_the_service_owns():
     assert chowned and closed
     owned = set(re.findall(r'"\$(\w+)"', chowned.group(1)))
     assert owned == set(re.findall(r'"\$(\w+)"', closed.group(1)))
-    assert {"CACHE_DIR", "SAVE_DIR", "AUTH_DIR", "CELL_RENDER_DIR", "LIBRARY_DIR"} == owned
+    assert {"CACHE_DIR", "SAVE_DIR", "AUTH_DIR", "CELL_RENDER_DIR", "LIBRARY_DIR",
+            "VOLUME_SETTINGS_DIR"} == owned
+
+
+def test_every_directory_the_unit_names_is_writable_and_made_by_bootstrap():
+    """CLAUDE.md ground rule 10: a directory the service writes is three edits, the unit's
+    ``Environment=``, its ``ReadWritePaths=`` and ``bootstrap.sh``.  Missing the second took
+    the site down on 2026-09-09."""
+    unit = (DEPLOY / "sbfsem-web.service").read_text(encoding="utf-8")
+    script = (DEPLOY / "bootstrap.sh").read_text(encoding="utf-8")
+    named = dict(re.findall(r"^Environment=(SBFSEM_\w+_DIR)=(/srv/\S+)$", unit, re.M))
+    assert "SBFSEM_VOLUME_SETTINGS_DIR" in named
+    writable = set(re.search(r"^ReadWritePaths=(.*)$", unit, re.M).group(1).split())
+    made = set(re.findall(r'^(?:[A-Z_]+_DIR)=(/srv/sbfsem/[\w-]+)$', script, re.M))
+    for variable, directory in named.items():
+        assert directory in writable, f"{variable}: {directory} is not in ReadWritePaths="
+        assert directory in made, f"{variable}: bootstrap.sh does not make {directory}"
 
 
 def _install_stamp():

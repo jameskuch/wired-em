@@ -33,6 +33,9 @@ AUTH_DIR=/srv/sbfsem/auth
 #: Render settings attached to individual cells (the app's "Attach render").
 CELL_RENDER_DIR=/srv/sbfsem/cell-renders
 LIBRARY_DIR=/srv/sbfsem/library
+#: Per-volume defaults changed from Settings -> Volumes (overrides.json) and
+#: the log of every change (audit.jsonl).  Not a cache: never clear it.
+VOLUME_SETTINGS_DIR=/srv/sbfsem/volume-settings
 SERVICE_USER=sbfsem
 #: Which certificate to look for when deciding between the HTTP and TLS nginx
 #: configs.  Override for a different domain: SITE_DOMAIN=example.org sudo -E ...
@@ -174,7 +177,7 @@ PYCHECK
 
 echo "==> Creating service account and directories"
 id -u "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --home-dir /srv/sbfsem --shell /usr/sbin/nologin "$SERVICE_USER"
-mkdir -p "$CACHE_DIR" "$SAVE_DIR" "$AUTH_DIR" "$CELL_RENDER_DIR" "$LIBRARY_DIR"
+mkdir -p "$CACHE_DIR" "$SAVE_DIR" "$AUTH_DIR" "$CELL_RENDER_DIR" "$LIBRARY_DIR" "$VOLUME_SETTINGS_DIR"
 
 # Ownership, deliberately split:
 #   app/    stays with whoever deploys, so rsync keeps working; the service only
@@ -251,8 +254,8 @@ create_app()
 print(f"    sbfsem {sbfsem.__version__} imports, packaged data present")
 PYVERIFY
 
-chown -R "$SERVICE_USER:$SERVICE_USER" "$CACHE_DIR" "$SAVE_DIR" "$AUTH_DIR" "$CELL_RENDER_DIR" "$LIBRARY_DIR"
-chmod 750 "$CACHE_DIR" "$SAVE_DIR" "$AUTH_DIR" "$CELL_RENDER_DIR" "$LIBRARY_DIR"
+chown -R "$SERVICE_USER:$SERVICE_USER" "$CACHE_DIR" "$SAVE_DIR" "$AUTH_DIR" "$CELL_RENDER_DIR" "$LIBRARY_DIR" "$VOLUME_SETTINGS_DIR"
+chmod 750 "$CACHE_DIR" "$SAVE_DIR" "$AUTH_DIR" "$CELL_RENDER_DIR" "$LIBRARY_DIR" "$VOLUME_SETTINGS_DIR"
 chown -R root:root "$VENV_DIR"
 chmod -R a+rX "$VENV_DIR"
 chown -R "$DEPLOY_USER:$DEPLOY_USER" "$APP_DIR"

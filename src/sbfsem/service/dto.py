@@ -53,6 +53,12 @@ class VolumeInfoDTO(BaseModel):
     #: are set by hand on it (kept per volume in the browser): today only
     #: ``flip_z``, on for RC2.  Every key the viewer keeps per volume is listed.
     display_defaults: dict[str, bool] = Field(default_factory=dict)
+    #: A note on the volume for everyone who opens it, set from the Settings
+    #: tab by a Reviewer on the volume or a site admin; empty when none is.
+    #: ``default_correction``, ``default_registration`` and ``flip_z`` above are
+    #: the values in force, with such changes in them (``GET /volumes/settings``
+    #: says which were changed, by whom and when).
+    note: str = ""
 
 
 class VolumeFactsDTO(BaseModel):

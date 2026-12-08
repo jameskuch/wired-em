@@ -3909,6 +3909,20 @@ looks wrong rather than for the work itself.
   *No markers* where the volume has no INL or GCL boundary markers), and whether it has
   traced cones or MATLAB's Custom transform. The scale and damaged sections are asked of
   Viking each time the tab is shown; *Check again* asks once more.
+
+  Since 2.50.0 everyone sees a **Note** column too, and four of the columns are defaults a
+  person may change for everyone. To change them you need *Review* on the volume in Viking,
+  or to be a site admin. Then *Change defaults* turns those cells into controls:
+  *Transforms* (whether a load draws cells through the volume's current section
+  transforms; only where they are read here), *Correction* (Residual field or None),
+  *Flip Z* and *Note*. A change is kept on the server at once, for everyone. A changed
+  value is shown in the accent color, and its hover says who set it, when, and what is
+  built in. ↺ beside it puts the built-in value back. Flip Z changes only for browsers
+  that have not set it by hand on the volume. *Changes to the volumes' defaults* under the
+  card lists every change, newest first, with who made it. The Volume menu's hover shows
+  a volume's note. *Every parameter: JSON · CSV* opens the list of every parameter of a
+  volume: what it means, its unit, where it comes from, and whether it can be changed here.
+  That list is open without a sign-in, for Viking's developers to read.
 - **Cached files**: *Clear cached files and reload* has the browser drop what it cached of
   the site (the page, its scripts and styles) and reloads. Your sessions, saved settings
   and sign-in stay, and the page comes back to this tab saying it was done.

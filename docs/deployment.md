@@ -742,6 +742,7 @@ defaults, and go in the unit or in `/etc/sbfsem/secrets.env` (the unit's
 | `SBFSEM_SAVE_DIR` | `~/.sbfsem/saves` | saved workspaces (Save / Open) |
 | `SBFSEM_CELL_RENDER_DIR` | `~/.sbfsem/cell-renders` | renders attached to cells |
 | `SBFSEM_LIBRARY_DIR` | `~/.sbfsem/library` | shared materials and gradients |
+| `SBFSEM_VOLUME_SETTINGS_DIR` | `~/.sbfsem/volume-settings` | per-volume defaults changed from Settings → Volumes (`overrides.json`) and the log of every change (`audit.jsonl`); not a cache, never clear it |
 | `SBFSEM_AUTH_DIR` | `~/.sbfsem/auth` | `users.json`, the session key, Viking sessions; login is on iff `users.json` exists |
 | `SBFSEM_ADMIN_USERS` | none | user names (built-in or Viking, comma-separated, any case) offered the Settings tab's server tools: clear cached renders, replace the build processes, restart the service. With no sign-in configured everyone is offered them, and so is any request from the machine itself |
 
