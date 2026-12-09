@@ -784,6 +784,7 @@ these (CLAUDE.md ground rule 10).
 | `SBFSEM_VIKING_AUTHORITY`, `SBFSEM_VIKING_PERMISSIONS_API`, `SBFSEM_VIKING_CLIENT_ID`, `SBFSEM_VIKING_SCOPES` | the identity server's | where to sign in, whom to ask for grants, and as whom |
 | `SBFSEM_VIKING_REDIRECT_URI`, `SBFSEM_VIKING_POST_LOGOUT_URI` | `https://sbfsem-tools.com/auth/callback`, `https://sbfsem-tools.com/` | where the identity server sends the browser back, after signing in and after signing out |
 | `SBFSEM_VIKING_GATE_VOLUMES` | on | `0`: sign people in without limiting the volumes they see |
+| `SBFSEM_VIKING_ORGANIZATIONS` | on | `0`: show the volume table's `lab` as each volume's organization instead of the name in Viking's volume tree (kept in `$SBFSEM_AUTH_DIR/viking-organizations.json`) |
 | `SBFSEM_VIKING_LAUNCH_MODE`, `SBFSEM_VIKING_LAUNCH_URL`, `SBFSEM_VIKING_LAUNCH_MAX_DOWNSAMPLE` | `direct`, the identity server's `CreateCode`, 32 | how "Open in Viking" hands a place to the client |
 
 **The deploy scripts** read `SBFSEM_HOST` and `SBFSEM_KEY` (where to ssh, and with

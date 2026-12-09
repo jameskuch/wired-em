@@ -124,10 +124,16 @@ PARAMETERS: tuple[VolumeParameter, ...] = (
                     "The one-letter source name MATLAB's SBFSEM-tools accepts, as in Neuron(201, 't'), "
                     "and this library still does; RC2, RPC1 and RPC2 have none",
                     "volume table", "read-only", api=_VOLUMES),
-    VolumeParameter("lab", "Organization", "text",
-                    "Who owns the volume (Neitz, Marc), as this server's volume table names it; "
-                    "the Neitz volumes' default section correction is set by it", "volume table",
-                    "read-only", api=_VOLUMES),
+    VolumeParameter("organization", "Organization", "text",
+                    "Who owns the volume, as Viking's Identity Server names it: the organizational "
+                    "unit of its volume tree that holds the volume (Jones Lab). Where no tree read "
+                    "here has listed the volume, the volume table's name (lab); organization_from "
+                    "says which (viking or table)", "Viking", "read-only", api=_VOLUMES),
+    VolumeParameter("lab", "Organization (volume table)", "text",
+                    "Who owns the volume as this server's volume table types it (Neitz, Marc): the "
+                    "Organization where Viking's tree has not listed the volume, and what the Neitz "
+                    "volumes' default section correction is set by, whatever Viking calls them",
+                    "volume table", "read-only", api=_VOLUMES),
     VolumeParameter("animal", "Animal", "text", "The animal the volume was cut from", "volume table",
                     "read-only", api=_VOLUMES),
     VolumeParameter("service_root", "OData address", "text", "The volume's OData service root",

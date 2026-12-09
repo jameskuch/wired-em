@@ -401,11 +401,23 @@ def list_volumes(request: Request):
     the identity server decides.  The bundled demo volume has no counterpart
     there and is always listed.
     """
-    volumes = service(request).list_volumes()
+    volumes = _with_organizations(request, service(request).list_volumes())
     session = getattr(request.state, "viking_session", None)
     if session is None or not request.app.state.viking.config.gate_volumes:
         return volumes
     return [v for v in volumes if session.may_read(v.name)]
+
+
+def _with_organizations(request: Request, volumes: list[VolumeInfoDTO]) -> list[VolumeInfoDTO]:
+    """Each volume's organization as Viking's volume tree names it, where a tree
+    read here has listed the volume (``VikingAuth.organizations``); the volume
+    table's ``lab`` stays as it is, and stays the organization elsewhere.  Asks
+    for the anonymous tree in the background when it is due."""
+    viking = request.app.state.viking
+    viking.refresh_organizations_soon()
+    names = viking.organization_names()
+    return [v.model_copy(update={"organization": names[v.name], "organization_from": "viking"})
+            if v.name in names else v for v in volumes]
 
 
 @router.get("/viking/session")
@@ -442,7 +454,7 @@ def viking_session(request: Request):
 
 @router.get("/volumes/{source}", response_model=VolumeInfoDTO)
 def volume_info(request: Request, source: str):
-    return service(request).volume_info(_source(source))
+    return _with_organizations(request, [service(request).volume_info(_source(source))])[0]
 
 
 @router.get("/volumes/{source}/facts", response_model=VolumeFactsDTO)

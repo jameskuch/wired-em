@@ -87,6 +87,7 @@ stays off and says so in the log.
 | `SBFSEM_VIKING_GATE_VOLUMES` | `1` | `0` signs people in without filtering volumes |
 | `SBFSEM_VIKING_LAUNCH_URL` | `https://identity.codepharm.net:4001/VikingLaunch/CreateCode` | Where "Open in Viking" sends the browser |
 | `SBFSEM_VIKING_LAUNCH_MAX_DOWNSAMPLE` | `32` | The most zoomed-out view "Open in Viking" asks for |
+| `SBFSEM_VIKING_ORGANIZATIONS` | `1` | `0` shows the volume table's `lab` as each volume's organization, and reads no volume tree for it |
 
 Endpoints are read from the discovery document
 (`.well-known/openid-configuration`), never hard-coded, so a move on their
@@ -167,6 +168,37 @@ Enforcement is a single router-wide dependency in
 in the path, in the query string, or in a request body — including routes
 added later. `tests/unit/test_viking.py` sweeps the route table and fails if
 any of them stops returning 403 for a volume that was not shared.
+
+## Who owns a volume: its organization
+
+Since 2.51.0 a volume's *Organization* (`organization` in `GET /api/volumes`,
+the Settings tab's Volumes card) is the name of the organizational unit of the
+identity server's volume tree that holds the volume: what James Anderson meant
+by its organization (#ai-requests, 2026-12-08). `GET
+/Permissions/UserAccessibleVolumeTree` is read
+
+1. with a signed-in user's token, after a permissions refresh, when one of
+   the volumes they may open has no name here or one an hour old, and at most
+   once an hour per session; and
+2. anonymously (the endpoint is `[AllowAnonymous]`), in the background, at
+   most once an hour, which names the public volumes for a server nobody has
+   signed in to with Viking.
+
+A context counts as one of our volumes by the rule the permission list uses
+(name, then database, and the OData root), and the unit that holds it itself
+names it, not one above. On 2026-12-08 the anonymous tree held RC1 and RPC1
+in *Jones Lab* (typed `Marc` here) and Mosaics in *Rohrer Lab*. The names
+are kept for everyone in `$SBFSEM_AUTH_DIR/viking-organizations.json` (the
+user's choice: a name describes the volume, not the person whose tree gave
+it) and shown to anyone this server lists the volume for. A volume no tree has
+listed shows the volume table's `lab`, and `organization_from` says which
+(`viking` or `table`). A tree that cannot be read never fails a sign-in; the
+names stay as they were. The service log names each organization the first
+time it is read or when it changes, beside what the volume table says.
+
+`lab` itself is unchanged, and the Neitz volumes' default section correction
+stays keyed by it (`lab_corrections` in `src/sbfsem_web/app.py`): a unit
+renamed or moved in Viking cannot change a volume's correction.
 
 ## Opening a volume from a link: `/open`
 

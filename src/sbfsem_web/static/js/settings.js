@@ -586,7 +586,8 @@ export function cellPullsView(answer) {
 export const VOLUME_COLUMNS = Object.freeze([
   ['Volume', 'What the page calls it; hover a name for the name the API and saved files use, and its OData address'],
   ['Viking', 'What Viking and its Identity Server call it: Open in Viking and /open links use this name'],
-  ['Organization', 'Who owns the volume, and the animal'],
+  ['Organization', 'Who owns the volume, as Viking’s Identity Server names it (this server’s volume table where '
+    + 'Viking has not said), and the animal'],
   ['Pixel nm', 'Nanometers per pixel in X and Y, as a load reads them'],
   ['Section nm', 'Section thickness in nanometers: Z in µm is the section number times this, over 1000'],
   ['Sections', 'How many sections the volume has, where this server’s volume table knows it'],
@@ -727,6 +728,23 @@ export function iplCell(volume, state) {
  * `[{ name, cells: [{ text, title, class, measure }] }]`, a cell per VOLUME_COLUMNS
  * entry.  `facts` and `ipl` are keyed by the volume's wire name.
  */
+/**
+ * The Organization cell: Viking's name for who owns the volume where the server has
+ * one (`organization_from` `viking`), else the volume table's `lab`; the hover says
+ * which, and names the volume table's when Viking's differs.
+ */
+export function organizationCell(v) {
+  const name = v.organization || v.lab || null;
+  const text = [name, v.animal].filter(Boolean).join(' · ') || '—';
+  if (!name) return { text };
+  if (v.organization_from === 'viking') {
+    const typed = v.lab && v.lab !== v.organization ? `\nThis server’s volume table says ${v.lab}` : '';
+    return { text, title: `From Viking’s Identity Server: the organizational unit of its volume tree that holds `
+      + `${v.viking_name || v.display_name}${typed}` };
+  }
+  return { text, title: 'From this server’s volume table: no Viking volume tree read here has listed this volume yet' };
+}
+
 export function volumeRows(volumes, { facts = {}, ipl = {}, settings = null } = {}) {
   return (volumes || []).filter((v) => v.is_odata).map((v) => {
     const f = facts[v.name] || null;
@@ -751,7 +769,7 @@ export function volumeRows(volumes, { facts = {}, ipl = {}, settings = null } = 
           title: `${v.name} in the API and saved files${v.abbrev ? `; “${v.abbrev}” is its MATLAB short name` : ''}`
             + `${v.service_root ? `\n${v.service_root}` : ''}` },
         { text: v.viking_name || '—', title: v.viking_name ? null : 'Not a volume Viking’s Identity Server knows' },
-        { text: [v.lab, v.animal].filter(Boolean).join(' · ') || '—' },
+        organizationCell(v),
         { text: pixel, class: scaleClass, title: scaleTitle },
         { text: scale.length >= 3 ? nm(scale[2]) : '—', class: scaleClass, title: scaleTitle },
         Number.isFinite(v.n_sections)

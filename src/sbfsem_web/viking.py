@@ -28,6 +28,12 @@ Where things live
     Signing key for the short-lived cookie Authlib keeps the OAuth ``state``
     and PKCE verifier in while the user is away at the login page.
 
+``$SBFSEM_AUTH_DIR/viking-organizations.json``
+    Each volume's organization as the identity server's volume tree names it
+    (:class:`OrganizationStore`): the name of the organizational unit that holds
+    the volume, kept for everyone who may see the volume here.  In the auth
+    directory for the same reason as the sessions.
+
 Configuration
 -------------
 
@@ -84,6 +90,15 @@ PERMISSION_RETRY = 60
 #: Renew the access token this many seconds before it actually expires, so a
 #: request never races the expiry.
 REFRESH_MARGIN = 60
+
+#: How long a volume's organization, as a volume tree named it, is shown before
+#: a tree is read again for it; each signed-in browser reads its own tree at most
+#: this often, and the server the anonymous one.
+ORGANIZATION_TTL = 3600
+
+#: After the anonymous volume tree could not be read, how long before it is
+#: asked again.
+ORGANIZATION_RETRY = 600
 
 DEFAULT_AUTHORITY = "https://identity.codepharm.net:5001/"
 DEFAULT_PERMISSIONS_API = "https://identity.codepharm.net:6001/"
@@ -167,6 +182,10 @@ class VikingConfig:
     #: Gate the volume list on ``AccessibleVolumes``.  Separable from sign-in
     #: so authentication can be turned on before authorization is.
     gate_volumes: bool = True
+    #: Read each volume's organization from the identity server's volume tree
+    #: (``SBFSEM_VIKING_ORGANIZATIONS``, on by default); off, the volume table's
+    #: ``lab`` is shown, as before 2.51.0.
+    read_organizations: bool = True
     requested: bool = False
 
     @classmethod
@@ -206,6 +225,7 @@ class VikingConfig:
                 DEFAULT_LAUNCH_MODE,
             ),
             gate_volumes=_flag("SBFSEM_VIKING_GATE_VOLUMES", True),
+            read_organizations=_flag("SBFSEM_VIKING_ORGANIZATIONS", True),
             requested=_flag("SBFSEM_VIKING_AUTH"),
         )
 
@@ -404,6 +424,92 @@ class VikingSessionStore:
         return gone
 
 
+class OrganizationStore:
+    """Each volume's organization as a volume tree last named it, for everyone.
+
+    One small JSON file: ``{"volumes": {canonical: {"name", "read_at"}}}``.  The
+    name describes the volume, not the person whose tree gave it (the user's
+    choice of 2026-12-08), so it is shown to anyone this server lists the volume
+    for.  A volume no tree read here has listed has no entry, and the page shows
+    the volume table's ``lab`` for it.  A volume a later tree no longer lists
+    keeps its last name: a tree that lists it in another unit replaces it.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._lock = threading.Lock()
+        self._volumes: dict[str, dict[str, Any]] | None = None
+
+    def _load(self) -> dict[str, dict[str, Any]]:
+        """The entries, read from disk the first time (under the lock)."""
+        if self._volumes is None:
+            volumes: dict[str, dict[str, Any]] = {}
+            try:
+                raw = json.loads(self.path.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                raw = {}
+            except (OSError, ValueError) as exc:
+                log.warning("viking organizations unreadable, starting empty: %s", exc)
+                raw = {}
+            entries = raw.get("volumes") if isinstance(raw, dict) else None
+            for volume, entry in (entries if isinstance(entries, dict) else {}).items():
+                if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
+                    continue
+                try:
+                    read_at = float(entry.get("read_at") or 0)
+                except (TypeError, ValueError):
+                    read_at = 0.0
+                volumes[str(volume)] = {"name": entry["name"],
+                                        "read_at": read_at if math.isfinite(read_at) else 0.0}
+            self._volumes = volumes
+        return self._volumes
+
+    def names(self) -> dict[str, str]:
+        """Canonical volume -> organization, for every volume a tree has named."""
+        with self._lock:
+            return {volume: entry["name"] for volume, entry in self._load().items()}
+
+    def due(self, volumes: Any, now: float | None = None) -> bool:
+        """Whether any of ``volumes`` has no name, or one older than ``ORGANIZATION_TTL``."""
+        clock = now if now is not None else time.time()
+        with self._lock:
+            known = self._load()
+            return any(clock - known.get(v, {}).get("read_at", -math.inf) >= ORGANIZATION_TTL
+                       for v in volumes)
+
+    def update(self, units: dict[str, str], now: float | None = None) -> None:
+        """Take a tree's names (:func:`organization_units`); log each that changed."""
+        if not units:
+            return
+        clock = now if now is not None else time.time()
+        with self._lock:
+            known = self._load()
+            for volume, name in sorted(units.items()):
+                before = known.get(volume, {}).get("name")
+                if name != before:
+                    try:
+                        typed = Volumes(volume).lab
+                    except ValueError:
+                        typed = None
+                    log.info("viking: organization of %s is %r (was %r; the volume table says %r)",
+                             volume, name, before, typed)
+                known[volume] = {"name": name, "read_at": clock}
+            self._write(known)
+
+    def _write(self, volumes: dict[str, dict[str, Any]]) -> None:
+        """Replace the file whole: a temporary file, then a rename."""
+        tmp = self.path.with_name(f"{self.path.name}.{secrets.token_hex(4)}.tmp")
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(json.dumps({"volumes": volumes}, indent=1, sort_keys=True),
+                           encoding="utf-8")
+            tmp.replace(self.path)
+        except OSError as exc:
+            tmp.unlink(missing_ok=True)
+            # Kept in memory either way; the next read of a tree tries again.
+            log.warning("viking organizations not saved: %s", exc)
+
+
 # --- the Permissions Web API --------------------------------------------------
 
 
@@ -442,11 +548,13 @@ class PermissionsClient:
             return f"JWT-shaped, {len(token)} chars"
         return f"opaque, {len(token)} chars"
 
-    def _get(self, path: str, token: str) -> httpx.Response:
+    def _get(self, path: str, token: str | None) -> httpx.Response:
+        """``path`` with the access token; ``None`` asks anonymously, which only
+        ``UserAccessibleVolumeTree`` answers."""
         try:
             response = httpx.get(
                 f"{self.base_url}{path}",
-                headers={"Authorization": f"Bearer {token}"},
+                headers={"Authorization": f"Bearer {token}"} if token is not None else {},
                 timeout=self.timeout,
             )
         except httpx.HTTPError as exc:
@@ -592,12 +700,13 @@ class PermissionsClient:
             raise VikingError("AccessibleVolumes was not an object keyed by volume id")
         return [v for v in payload.values() if isinstance(v, dict)]
 
-    def accessible_volume_tree(self, token: str) -> list[dict[str, Any]]:
-        """The same records from ``UserAccessibleVolumeTree``, flattened.
+    def volume_tree(self, token: str | None) -> list[Any]:
+        """``UserAccessibleVolumeTree`` as answered: the organizational units at
+        the top, each with its ``name``, its ``volumes`` (annotation contexts) and
+        its ``children`` (units within it).
 
-        Organizational units hold ``volumes`` and may nest ``children``.  The
-        endpoint is ``[AllowAnonymous]``: a token it cannot place gets the
-        public subset, which is what an anonymous visitor may read anyway.
+        The endpoint is ``[AllowAnonymous]``: ``token=None``, or a token it cannot
+        place, gets the public subset (RC1, RPC1 and Mosaics on 2026-12-08).
         """
         response = self._get("Permissions/UserAccessibleVolumeTree", token)
         if response.status_code != 200:
@@ -608,6 +717,16 @@ class PermissionsClient:
             raise VikingError(f"UserAccessibleVolumeTree was not JSON: {exc}") from exc
         if not isinstance(payload, list):
             raise VikingError("UserAccessibleVolumeTree was not a list")
+        return payload
+
+    def accessible_volume_tree(self, token: str) -> list[dict[str, Any]]:
+        """The same records from ``UserAccessibleVolumeTree``, flattened.
+
+        Organizational units hold ``volumes`` and may nest ``children``.  The
+        endpoint is ``[AllowAnonymous]``: a token it cannot place gets the
+        public subset, which is what an anonymous visitor may read anyway.
+        """
+        payload = self.volume_tree(token)
         records: list[dict[str, Any]] = []
 
         def walk(nodes: Any) -> None:
@@ -740,6 +859,41 @@ def _by_database(record: dict[str, Any], names: tuple[str, ...]) -> str | None:
     return None
 
 
+def organization_units(tree: Any) -> dict[str, str]:
+    """Canonical volume -> the organization a volume tree puts it in.
+
+    The organization is the name of the organizational unit that holds one of
+    the volume's annotation contexts itself (``Jones Lab`` for RC1 on
+    2026-12-08), not of a unit above it: James Anderson's "the name of the
+    organizational unit in the volume tree" (#ai-requests, 2026-12-08).  A
+    context counts as the volume by the rule the permission list uses
+    (:func:`_by_database`), so a test database that shares a name, at another
+    OData root, names nothing here.  A volume whose contexts sit in two units
+    gets both names, in the tree's order.
+    """
+    found: dict[str, list[str]] = {}
+
+    def walk(nodes: Any) -> None:
+        for node in nodes if isinstance(nodes, list) else []:
+            if not isinstance(node, dict):
+                continue
+            unit = node.get("name")
+            unit = " ".join(unit.split()) if isinstance(unit, str) else ""
+            for record in node.get("volumes") or []:
+                if not unit or not isinstance(record, dict):
+                    continue
+                canonical = _by_database(record, CONTEXT_NAMES)
+                if canonical is None:
+                    continue
+                names = found.setdefault(canonical, [])
+                if unit not in names:
+                    names.append(unit)
+            walk(node.get("children"))
+
+    walk(tree)
+    return {volume: ", ".join(names) for volume, names in found.items()}
+
+
 def placement_note(record: dict[str, Any]) -> str:
     """Why a record was not placed, for the log.
 
@@ -816,6 +970,7 @@ class VikingAuth:
         self.auth_dir = auth_dir
         self.store = VikingSessionStore(auth_dir / "viking-sessions")
         self.permissions = PermissionsClient(self.config.permissions_api)
+        self.organizations = OrganizationStore(auth_dir / "viking-organizations.json")
         self._oauth: Any = None
         self._metadata: dict[str, Any] | None = None
         # Renewing one session at a time (a request that finds it being
@@ -824,6 +979,11 @@ class VikingAuth:
         self._renewing: dict[str, threading.Lock] = {}
         self._refresh_failed: dict[str, float] = {}
         self._guard = threading.Lock()
+        # When each session last read its own volume tree, when the anonymous
+        # one is next due, and whether a read of it is under way.
+        self._tree_read_at: dict[str, float] = {}
+        self._anonymous_due_at = 0.0
+        self._anonymous_reading = False
 
     @property
     def enabled(self) -> bool:
@@ -1065,6 +1225,73 @@ class VikingAuth:
         session.volumes, session.unsupported = volumes, unsupported
         session.volumes_at = time.time()
         self.store.save(session)
+        self.read_organizations(session)
+
+    # -- organizations ------------------------------------------------------
+
+    def read_organizations(self, session: VikingSession) -> None:
+        """Read this user's volume tree for the organizations of their volumes.
+
+        Only when one of the volumes they may open has no organization here, or
+        one older than ``ORGANIZATION_TTL``, and at most once in that time per
+        session; never a reason for the permissions refresh it follows to fail.
+        """
+        if not self.config.read_organizations or not session.volumes:
+            return
+        now = time.time()
+        with self._guard:
+            if now - self._tree_read_at.get(session.sid, -math.inf) < ORGANIZATION_TTL:
+                return
+            if not self.organizations.due(session.volumes, now):
+                return
+            self._tree_read_at[session.sid] = now
+        try:
+            self.organizations.update(
+                organization_units(self.permissions.volume_tree(session.access_token)), now)
+        except VikingError as exc:
+            note_once(f"volume tree unreadable, organizations kept as they were: {exc}")
+        except Exception:
+            # Logged whole, never raised: a sign-in must not fail over a label.
+            log.exception("reading %r's volume tree for organizations failed", session.user)
+
+    def refresh_organizations_soon(self) -> None:
+        """Read the anonymous volume tree in the background when it is due.
+
+        It names the organizations of the public volumes (RC1 and RPC1 on
+        2026-12-08) for a server nobody has signed in to with Viking; a signed-in
+        user's tree (:meth:`read_organizations`) names the rest.  Returns at
+        once; the answer is in :attr:`organizations` for the next request.
+        """
+        if not (self.enabled and self.config.read_organizations):
+            return
+        with self._guard:
+            if self._anonymous_reading or time.time() < self._anonymous_due_at:
+                return
+            self._anonymous_reading = True
+        threading.Thread(target=self._read_anonymous_tree, name="viking-organizations",
+                         daemon=True).start()
+
+    def _read_anonymous_tree(self) -> None:
+        wait = ORGANIZATION_TTL
+        try:
+            self.organizations.update(organization_units(self.permissions.volume_tree(None)))
+        except VikingError as exc:
+            note_once(f"anonymous volume tree unreadable: {exc}")
+            wait = ORGANIZATION_RETRY
+        except Exception:
+            log.exception("reading the anonymous volume tree failed")
+            wait = ORGANIZATION_RETRY
+        finally:
+            with self._guard:
+                self._anonymous_due_at = time.time() + wait
+                self._anonymous_reading = False
+
+    def organization_names(self) -> dict[str, str]:
+        """Canonical volume -> organization, from the volume trees read here;
+        empty with Viking sign-in or the organization reads off."""
+        if not (self.enabled and self.config.read_organizations):
+            return {}
+        return self.organizations.names()
 
     def current(self, sid: str | None) -> VikingSession | None:
         """The live session behind a cookie, tokens and permissions current.
@@ -1158,6 +1385,7 @@ class VikingAuth:
         with self._guard:
             self._renewing.pop(sid, None)
             self._refresh_failed.pop(sid, None)
+            self._tree_read_at.pop(sid, None)
 
     def _within_stale_limit(self, session: VikingSession) -> VikingSession | None:
         """The session on its last permissions, unless they are too old to trust."""
@@ -1199,6 +1427,7 @@ class VikingAuth:
             with self._guard:
                 self._renewing.pop(sid, None)
                 self._refresh_failed.pop(sid, None)
+                self._tree_read_at.pop(sid, None)
 
     def end_session_url(self) -> str | None:
         """Where to send the browser so the identity server signs them out too.

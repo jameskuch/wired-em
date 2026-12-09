@@ -20,11 +20,13 @@ import sbfsem_web.viking as viking_module
 from sbfsem.core.volumes import Volumes, from_viking_name, viking_names
 from sbfsem_web.app import create_app
 from sbfsem_web.viking import (
+    ORGANIZATION_TTL,
     PERMISSION_MAX_STALE,
     PERMISSION_RETRY,
     PERMISSION_TTL,
     SESSION_TTL,
     VIKING_COOKIE,
+    OrganizationStore,
     PermissionsClient,
     VikingAuth,
     VikingAuthExpired,
@@ -34,6 +36,7 @@ from sbfsem_web.viking import (
     VikingSessionStore,
     _volume_url_name,
     log_unplaced,
+    organization_units,
     placement_note,
     sort_volumes,
 )
@@ -547,6 +550,17 @@ class _StubPermissions:
         if self.raises is not None:
             raise self.raises
         return self.volumes
+
+    #: The volume tree each token reads (``None``: anonymously), and what a read
+    #: raises instead.
+    trees: dict | None = None
+    tree_raises: Exception | None = None
+
+    def volume_tree(self, token):
+        self.tree_reads = [*getattr(self, "tree_reads", []), token]
+        if self.tree_raises is not None:
+            raise self.tree_raises
+        return (self.trees or {}).get(token, [])
 
 
 @pytest.fixture
@@ -2361,3 +2375,197 @@ def test_a_refresh_logs_which_list_changed_the_volumes(auth, caplog):
     ]
     assert session.volumes == {"RC1": ["Read"], "RC2": ["Read", "Annotate"]}
     assert session.unsupported == ["Zia"]
+
+
+# --- organizations: who owns a volume, as the volume tree names it ------------
+
+
+def _context(name, database, odata):
+    """An annotation context as ``UserAccessibleVolumeTree`` sends it (2026-12-08)."""
+    return {"id": hash(name) % 1000, "name": name, "resourceType": "AnnotationContext",
+            "permissions": ["Read"],
+            "metadata": {"AnnotationServerName": database, "AnnotationDatabaseName": database,
+                         "ODataEndpoint": odata}}
+
+
+#: The anonymous tree as Identity answered it on 2026-12-08 (contexts trimmed to
+#: the fields read here), with a test unit beside it.
+ANONYMOUS_TREE = [
+    {"id": 1, "name": "Jones Lab", "parentId": None, "resourceType": "OrganizationalUnit",
+     "volumes": [_context("RC1", "RC1", "https://websvc.codepharm.net/RC1/OData/"),
+                 _context("RPC1", "RPC1", "https://websvc.codepharm.net/RPC1/OData/")],
+     "children": []},
+    {"id": 12, "name": "Rohrer Lab", "parentId": None, "resourceType": "OrganizationalUnit",
+     "volumes": [{"id": 14, "name": "Mosaics", "resourceType": "AnnotationContext", "permissions": [],
+                  "metadata": {"AnnotationServerName": None, "AnnotationDatabaseName": None,
+                               "ODataEndpoint": None}}],
+     "children": []},
+]
+
+
+def test_a_volume_is_in_the_organizational_unit_that_holds_it():
+    assert organization_units(ANONYMOUS_TREE) == {"RC1": "Jones Lab", "RPC1": "Jones Lab"}
+
+
+def test_the_innermost_unit_names_a_volume_and_a_test_database_names_none():
+    tree = [{"name": "Neitz Lab", "volumes": [], "children": [
+        {"name": "  Neitz   Primate ", "volumes": [
+            _context("InferiorMonkey", "InferiorMonkey",
+                     "https://websvc.codepharm.net/NeitzInferiorMonkey/OData/")]},
+        {"name": "Testing", "volumes": [
+            # Our RC1 by name, but at another OData root: not our volume.
+            _context("RC1", "RC1", "https://test.example/RC1/OData/")]},
+    ]}]
+    assert organization_units(tree) == {"NeitzInferiorMonkey": "Neitz Primate"}
+
+
+def test_a_volume_in_two_units_gets_both_names_and_junk_is_skipped():
+    rc2 = "https://websvc.codepharm.net/RC2/OData/"
+    tree = [
+        {"name": "Jones Lab", "volumes": [_context("RC2-Internal", "RC2", rc2), "junk", None]},
+        {"name": "Marc Lab", "volumes": [_context("RC2-Cleaned", "RC2", rc2)], "children": "junk"},
+        {"name": "", "volumes": [_context("RC2", "RC2", rc2)]},
+        "junk",
+    ]
+    assert organization_units(tree) == {"RC2": "Jones Lab, Marc Lab"}
+    assert organization_units({"not": "a list"}) == {}
+
+
+def test_the_volume_tree_is_asked_anonymously_with_no_token(monkeypatch):
+    """UserAccessibleVolumeTree is [AllowAnonymous]: no Authorization header at all."""
+    sent = []
+
+    def fake_get(url, headers=None, timeout=None):
+        sent.append(headers)
+        return httpx.Response(200, json=ANONYMOUS_TREE, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr("sbfsem_web.viking.httpx.get", fake_get)
+    client = PermissionsClient("https://identity.example:6001/")
+    assert client.volume_tree(None) == ANONYMOUS_TREE
+    assert client.volume_tree("tok") == ANONYMOUS_TREE
+    assert sent == [{}, {"Authorization": "Bearer tok"}]
+
+
+def test_an_organization_is_kept_for_everyone_and_survives_a_restart(tmp_path, caplog):
+    path = tmp_path / "auth" / "viking-organizations.json"
+    store = OrganizationStore(path)
+    assert store.names() == {} and store.due(["RC1"], now=1000.0)
+    with caplog.at_level(logging.INFO, logger="sbfsem_web.viking"):
+        store.update({"RC1": "Jones Lab"}, now=1000.0)
+    assert "organization of RC1 is 'Jones Lab' (was None; the volume table says 'Marc')" in caplog.text
+    assert not store.due(["RC1"], now=1000.0 + ORGANIZATION_TTL - 1)
+    assert store.due(["RC1"], now=1000.0 + ORGANIZATION_TTL)
+    assert store.due(["RC1", "RC2"], now=1001.0), "RC2 has no name yet"
+    # A tree that no longer lists RC1 leaves its name; one that moves it replaces it.
+    store.update({"RPC1": "Jones Lab"}, now=2000.0)
+    again = OrganizationStore(path)
+    assert again.names() == {"RC1": "Jones Lab", "RPC1": "Jones Lab"}
+    again.update({"RC1": "Marc Lab"}, now=3000.0)
+    assert OrganizationStore(path).names()["RC1"] == "Marc Lab"
+    assert [p.name for p in path.parent.iterdir()] == [path.name], "no temporary file left"
+
+
+def test_an_unreadable_organization_file_starts_empty(tmp_path):
+    path = tmp_path / "viking-organizations.json"
+    path.write_text("{not json", encoding="utf-8")
+    assert OrganizationStore(path).names() == {}
+    path.write_text(json.dumps({"volumes": {"RC1": {"name": 7}, "RPC1": {"name": "Jones Lab",
+                                                                         "read_at": "x"}}}),
+                    encoding="utf-8")
+    store = OrganizationStore(path)
+    assert store.names() == {"RPC1": "Jones Lab"}
+    assert store.due(["RPC1"]), "a time that cannot be read is no time"
+
+
+def test_a_sign_in_reads_its_own_volume_tree_for_the_organizations(auth):
+    auth.permissions.trees = {"at": ANONYMOUS_TREE}
+    session = auth.begin_session({"access_token": "at", "refresh_token": "rt", "expires_in": 3600})
+    assert auth.permissions.tree_reads == ["at"]
+    assert auth.organization_names() == {"RC1": "Jones Lab", "RPC1": "Jones Lab"}
+    # Within the hour the same session does not read it again...
+    auth.refresh_permissions(session)
+    assert auth.permissions.tree_reads == ["at"]
+    # ...and while one of its volumes has no name, another session reads its own.
+    other = auth.begin_session({"access_token": "at2", "refresh_token": "rt", "expires_in": 3600})
+    assert set(other.volumes) == {"RC1", "NeitzInferiorMonkey"}
+    assert auth.permissions.tree_reads == ["at", "at2"]
+    # Once all of a session's volumes have fresh names, nobody reads one.
+    auth.organizations.update({"NeitzInferiorMonkey": "Neitz Lab"})
+    auth._tree_read_at.clear()
+    auth.refresh_permissions(other)
+    assert auth.permissions.tree_reads == ["at", "at2"]
+
+
+def test_a_volume_tree_that_cannot_be_read_never_fails_a_sign_in(auth, caplog):
+    auth.permissions.tree_raises = VikingError("UserAccessibleVolumeTree returned 500")
+    session = auth.begin_session({"access_token": "at", "refresh_token": "rt", "expires_in": 3600})
+    assert set(session.volumes) == {"RC1", "NeitzInferiorMonkey"}
+    assert auth.organization_names() == {}
+    auth.permissions.tree_raises = KeyError("a bug")
+    auth._tree_read_at.clear()
+    with caplog.at_level(logging.ERROR, logger="sbfsem_web.viking"):
+        auth.refresh_permissions(session)
+    assert "volume tree for organizations failed" in caplog.text
+
+
+def test_with_the_reads_off_no_tree_is_read_and_no_name_is_shown(tmp_path):
+    from dataclasses import replace
+
+    manager = VikingAuth(tmp_path / "auth", VikingConfig(requested=True, client_secret="shh",
+                                                         read_organizations=False))
+    manager.permissions = _StubPermissions()  # type: ignore[assignment]
+    manager.organizations.update({"RC1": "Jones Lab"})
+    manager.begin_session({"access_token": "at", "refresh_token": "rt", "expires_in": 3600})
+    manager.refresh_organizations_soon()
+    assert getattr(manager.permissions, "tree_reads", []) == []
+    assert manager.organization_names() == {}
+    manager.config = replace(manager.config, read_organizations=True)
+    assert manager.organization_names() == {"RC1": "Jones Lab"}
+
+
+def _wait_for_the_anonymous_read(manager):
+    deadline = time.monotonic() + 10
+    while manager._anonymous_reading and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not manager._anonymous_reading
+
+
+def test_the_anonymous_tree_is_read_in_the_background_once_an_hour(auth):
+    auth.permissions.trees = {None: ANONYMOUS_TREE}
+    auth.refresh_organizations_soon()
+    _wait_for_the_anonymous_read(auth)
+    assert auth.permissions.tree_reads == [None]
+    assert auth.organization_names() == {"RC1": "Jones Lab", "RPC1": "Jones Lab"}
+    auth.refresh_organizations_soon()  # not due again for an hour
+    _wait_for_the_anonymous_read(auth)
+    assert auth.permissions.tree_reads == [None]
+    assert auth._anonymous_due_at > time.time() + ORGANIZATION_TTL - 60
+
+
+def test_an_anonymous_tree_that_cannot_be_read_is_asked_again_sooner(auth):
+    auth.permissions.tree_raises = VikingError("permissions API unreachable")
+    auth.refresh_organizations_soon()
+    _wait_for_the_anonymous_read(auth)
+    assert auth.organization_names() == {}
+    assert time.time() + 60 < auth._anonymous_due_at < time.time() + ORGANIZATION_TTL - 60
+
+
+def test_the_volume_list_shows_vikings_organization_beside_the_typed_lab(signed_in, monkeypatch):
+    """RC1 is typed Marc here and sits in Viking's Jones Lab (2026-12-08)."""
+    from dataclasses import replace
+
+    client, app, _ = signed_in
+    viking = app.state.viking
+    monkeypatch.setattr(viking, "config", replace(viking.config, read_organizations=True))
+    asked = []
+    monkeypatch.setattr(viking, "refresh_organizations_soon", lambda: asked.append(1))
+    viking.organizations.update({"RC1": "Jones Lab", "NeitzInferiorMonkey": "Neitz Lab"})
+    volumes = {v["name"]: v for v in client.get("/api/volumes").json()}
+    rc1 = volumes["RC1"]
+    assert (rc1["organization"], rc1["organization_from"], rc1["lab"]) == ("Jones Lab", "viking", "Marc")
+    assert "NeitzInferiorMonkey" not in volumes, "this user may open RC1 only"
+    one = client.get("/api/volumes/RC1").json()
+    assert (one["organization"], one["organization_from"]) == ("Jones Lab", "viking")
+    assert asked == [1, 1]
+    # The correction a volume gets is still keyed by the typed lab.
+    assert app.state.service.volume_info("NeitzInferiorMonkey").default_correction == "neighbor"

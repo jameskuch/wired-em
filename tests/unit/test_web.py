@@ -1600,3 +1600,11 @@ def test_api_answers_are_never_stored_by_a_browser_or_a_proxy(client):
     (2026-11-20).  A route that names its own policy keeps it."""
     assert client.get("/api/volumes").headers["cache-control"] == "no-cache"
     assert client.get("/api/neurons/i/943/linked-neurons.txt").headers["cache-control"] == "no-cache"
+
+
+def test_without_viking_the_organization_is_the_volume_tables(client):
+    volumes = {v["name"]: v for v in client.get("/api/volumes").json()}
+    for name, lab in (("NeitzInferiorMonkey", "Neitz"), ("RC1", "Marc")):
+        assert (volumes[name]["organization"], volumes[name]["organization_from"],
+                volumes[name]["lab"]) == (lab, "table", lab), name
+    assert (volumes["DemoVolume"]["organization"], volumes["DemoVolume"]["organization_from"]) == (None, None)

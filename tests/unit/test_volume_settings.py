@@ -126,7 +126,7 @@ def test_every_volume_info_field_and_facts_field_the_card_shows_is_in_the_list()
     from sbfsem.service.dto import VolumeFactsDTO, VolumeInfoDTO
 
     keys = {p.key for p in PARAMETERS}
-    shown = set(VolumeInfoDTO.model_fields) - {"is_odata", "display_defaults"} | {"flip_z"}
+    shown = set(VolumeInfoDTO.model_fields) - {"is_odata", "display_defaults", "organization_from"} | {"flip_z"}
     assert shown <= keys, shown - keys
     facts = set(VolumeFactsDTO.model_fields) - {"name", "damaged_listed", "damaged_note",
                                                 "volume_name", "stos_group", "built_utc"}

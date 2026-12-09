@@ -23,7 +23,7 @@ const {
   EXPERT_RENDER_KEY, EXPERT_RENDER_HELP, expertRender, setExpertRender,
   STALE_RELOAD_KEY, fromBrowserCache, staleStart,
   IPL_METHOD_KEY, IPL_METHOD_CHOICES, IPL_METHOD_DEFAULT, IPL_METHOD_HELP, iplMethod, setIplMethod,
-  VOLUME_COLUMNS, volumeRows, damagedCell, iplCell, VOLUME_EDITS, settingText, changedTitle, historyRows,
+  VOLUME_COLUMNS, volumeRows, organizationCell, damagedCell, iplCell, VOLUME_EDITS, settingText, changedTitle, historyRows,
 } = await load('settings.js');
 
 const cases = [];
@@ -419,6 +419,22 @@ test('the Volumes card has a row per volume the page can open, a cell per column
   assert.deepEqual([inf['Damaged sections'].text, inf.IPL.text, rc1.IPL.text], ['…', 'Measure', 'No markers']);
   assert.ok(inf.IPL.measure && !rc1.IPL.measure);
   assert.deepEqual([inf.Cones.text, nasal.Cones.text, nasal['Custom XY'].text, rc1['Custom XY'].text], ['Yes', '—', 'Yes', '—']);
+});
+
+test('the Organization is Viking\'s where the server has it, the volume table\'s where not', () => {
+  const answer = VOLUMES.map((v) => (v.name === 'RC1'
+    ? { ...v, organization: 'Jones Lab', organization_from: 'viking' }
+    : { ...v, organization: v.lab ?? null, organization_from: v.lab ? 'table' : null }));
+  const col = VOLUME_COLUMNS.findIndex(([n]) => n === 'Organization');
+  const [inf, , rc1] = volumeRows(answer).map((r) => r.cells[col]);
+  assert.equal(rc1.text, 'Jones Lab · rabbit');
+  assert.equal(rc1.title, 'From Viking’s Identity Server: the organizational unit of its volume tree that holds RC1'
+    + '\nThis server’s volume table says Marc');
+  assert.equal(inf.text, 'Neitz · monkey');
+  assert.match(inf.title, /^From this server’s volume table: no Viking volume tree read here has listed/);
+  const same = organizationCell({ ...answer[0], organization: 'Neitz', organization_from: 'viking' });
+  assert.doesNotMatch(same.title, /volume table says/, 'no second name when the two agree');
+  assert.deepEqual(organizationCell({ name: 'DemoVolume', animal: null }), { text: '—' });
 });
 
 test('a volume\'s facts give its scale, where it came from, and its damaged sections', () => {

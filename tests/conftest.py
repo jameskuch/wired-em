@@ -21,6 +21,10 @@ def _auth_off(tmp_path_factory):
     """
     patch = pytest.MonkeyPatch()
     patch.setenv("SBFSEM_AUTH_DIR", str(tmp_path_factory.mktemp("auth") / "none"))
+    # An app made with Viking sign-in on would read the identity server's
+    # anonymous volume tree for the organizations in the background, over the
+    # network; the tests of that turn it on with a stand-in for the server.
+    patch.setenv("SBFSEM_VIKING_ORGANIZATIONS", "0")
     yield
     patch.undo()
 

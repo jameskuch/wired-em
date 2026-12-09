@@ -40,8 +40,18 @@ class VolumeInfoDTO(BaseModel):
     #: switch.  Says nothing about Viking's section correction, which every
     #: Viking volume may have.
     has_transforms: bool = False
-    #: The lab whose volume it is (``Neitz``, ``Marc``); ``None`` for the demo.
+    #: The lab whose volume it is as this server's volume table types it
+    #: (``Neitz``, ``Marc``); ``None`` for the demo.  The Neitz volumes' default
+    #: section correction is keyed by it, never by ``organization``.
     lab: str | None = None
+    #: Who owns the volume, as Viking's Identity Server names it: the
+    #: organizational unit of its volume tree that holds the volume (``Jones
+    #: Lab`` for RC1), where the web app has read a tree that lists it; else
+    #: ``lab``.  ``organization_from`` says which.
+    organization: str | None = None
+    #: ``viking`` (a volume tree of the Identity Server) or ``table`` (``lab``);
+    #: ``None`` when there is no organization (the demo).
+    organization_from: str | None = None
     #: The section correction a load of this volume gets when it names none
     #: (``off`` or ``neighbor``): the web app's is ``neighbor`` (the residual
     #: field) on every volume.

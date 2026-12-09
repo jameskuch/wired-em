@@ -1211,6 +1211,9 @@ class SbfsemService:
             viking_name=volume.viking_name,
             has_transforms=volume.vikingxml_url is not None,
             lab=volume.lab,
+            # The web app puts Viking's name here where it has one (routes.py).
+            organization=volume.lab,
+            organization_from="table" if volume.lab else None,
             default_correction=values["default_correction"],
             default_registration=values["default_registration"],
             display_defaults={"flip_z": values["flip_z"]},
