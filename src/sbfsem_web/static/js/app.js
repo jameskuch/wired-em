@@ -64,6 +64,7 @@ import {
   iplMethod, IPL_METHOD_CHOICES,
 } from './settings.js';
 import { fillLinkedNeuronsCard, sortableHead, sortRows } from './linkedneurons.js';
+import { fillSynapseDistanceCard } from './synapsedistance.js';
 import {
   cellsToLoad, csvFilename, labelOptions, matchesCsv, nextSort, sortMatches, typeText, withLabel,
 } from './searchtable.js';
@@ -9181,6 +9182,21 @@ async function renderAnalyses() {
     updateCell: async () => {
       await refetchCell(record);
       return state.neurons.get(record.key) ?? record;
+    },
+  });
+  if (superseded()) return;
+
+  // How far each synapse is from the soma, the first branch point or a chosen
+  // annotation, by synapse type and partner (2026-12-10, a paper revision).
+  const distances = card(`Synapse distance — c${record.id} (${volumeName(record.source)})`);
+  distances.classList.add('wide');
+  container.append(distances);
+  await fillSynapseDistanceCard(distances, record, {
+    api, volumeName,
+    // The annotation chosen in the 3D view (the red marker), if it is on this cell.
+    chosenLocation: () => {
+      const chosen = renderer.selection;
+      return chosen?.kind === 'annotation' && chosen.key === record.key ? chosen.locationId : null;
     },
   });
 }

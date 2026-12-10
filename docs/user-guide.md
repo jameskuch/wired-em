@@ -3891,6 +3891,149 @@ Two I/E numbers are reported: **I:E ratio** is `numInh / numExc`, and
 documented the first and computed the second; both are given so published values
 can be matched either way.
 
+### Synapse distance
+
+How far each synapse of the cell is from a point on it: its soma, the first
+branch point of its arbor, or an annotation you pick. The card is below Linked
+neurons, one per cell, and shows a box plot of the distances by group, every
+synapse a dot (as in Patterson et al. 2022, *Curr Biol* 32, Fig. 2C), a view
+of the cell from above with its synapses, a table of the groups, and the files.
+
+**From** is the point every distance is measured from:
+
+- **Soma**: the cell's largest annotation, as MATLAB's `getSomaID` and the
+  paper took it.
+- **First branch point**: found from the soma along the arbor that holds the
+  most synapses (the axon of a bipolar cell; the busiest dendrite of a
+  ganglion cell). It is the first annotation outside the soma (radius under
+  80 % of the soma's) with two or more branches that each lead to at least
+  **Branch ≥** µm of cable (5 by default). A shorter spur is passed over. The
+  line under the controls names it with its volume and Location ID, its
+  section, how far it is from the soma along the skeleton and how long each
+  of its branches is, with how many synapses each holds. A cell with no such
+  point (a stub, a cell traced only near the soma) says so in red and is
+  measured from the soma.
+- **Location ID…**: any annotation of the cell itself. Type its Location ID
+  (the 3D view's readout shows the one under the pointer), or click the
+  annotation in the 3D view and then **Use chosen**. Several IDs, separated by
+  commas, are each measured and are all in the table; the figures and the
+  groups are for the first. This is the way to measure from where the thick
+  branches part from the thin ones: no rule finds that point reliably (in the
+  terminals of the two giant bipolar cells it was built for, the radii run
+  from 0.2 to 0.8 µm with no clear step), so it is a person's pick. The view
+  from above draws each link as wide as its annotations, which helps choose.
+
+**Measure** is one of four distances, in microns; every row of the table
+carries all four:
+
+| Measure | What it is |
+|---|---|
+| Along the skeleton | The path along the traced skeleton (the straight 3-D links between linked annotations, the skeleton the SWC export writes), from the point to where the synapse sits on it. MATLAB's `getSynapseSomaPathLength` (Sara Patterson, 2020) when the point is the soma |
+| Along the skeleton, smoothed | The same path, with each link measured after the annotations' X and Y are averaged over 5 annotations on either side along each unbranched run. Branch points, tips and Z stay where they are, and a straight run keeps its length. Nothing is drawn at the averaged positions |
+| Radial, in the section plane | A straight line in X and Y from the point to the synapse, Z ignored: the "radial distance" of Patterson et al. 2022. From a branch point at the foot of an axon that runs along Z, it is the sideways distance from that axon |
+| Straight line, 3-D | A straight line in 3-D: MATLAB's `getSynapseSomaDistance` |
+
+**Why the smoothed path.** Consecutive annotations of a process traced along Z
+wander a little in X and Y from section to section, and every wander adds to a
+path measured link by link. The section correction (the Registration
+setting) takes much of it out, but not all. On Inferior c21768 the axon from
+the soma to its first branch point measures 98.3 µm along the skeleton without
+the correction and 58.3 µm with it; smoothed, 52.2 and 50.3 µm. A synapse's
+distance from the branch point changes by 7.2 µm at the median (12.8 at most)
+between the two Registration settings along the raw skeleton, by 0.3 (1.2 at
+most) along the smoothed one, and by 0.2 at most radially. On c19235: 4.3
+(8.6), 0.2 (2.0), 0.2. So for a figure, use the smoothed path or the radial
+distance, and say which; the raw path is there because it is MATLAB's measure.
+
+**Where a synapse sits on the skeleton.** A synapse is its own annotation
+(the one the rest of the app uses for it: the section nearest the middle of
+the structure). The card places it on the nearest link of the cell's
+skeleton, at the point of that link closest to it, and measures along the
+skeleton to that point. MATLAB put it at the nearest annotation center
+instead (`getNearestAnnotation`); the two differ by at most half a link. The
+library's default is MATLAB's, and `placement="segment"` gives the card's. A
+synapse on a piece of the cell that is not linked to the rest has no path
+(the count line says how many; the Skeleton check lists the pieces); its
+radial and straight distances are still measured.
+
+**Only synapses past the point** keeps the synapses that are farther from the
+soma than the point, on its side: "after axon branching". Synapses between
+the soma and the point, and on other arbors of the soma, are left out of the
+figures and the groups, and are in the table with *Downstream* FALSE. From the
+soma every synapse is past it.
+
+**Group by** sorts the dots into boxes:
+
+- **Synapse type** counts each synapse once: *Ribbon output* (RibbonPre),
+  *Conventional input* (ConvPost), *Conventional output* (ConvPre), *Ribbon
+  input* (RibbonPost), *Gap junction*, and so on, in plain words.
+- **Partner label** and **Partner class** count a synapse once for every
+  partner it is linked to in Viking, so a ribbon dyad onto a ganglion cell and
+  an amacrine cell is a dot in both groups. The partners and their labels are
+  asked of Viking every time, as for Linked neurons. The class is read from
+  the label's words: *GC* for a word ending in GC or for parasol, smooth,
+  ganglion; *AC* for a word ending in AC or for amacrine, AII, A17; *BC* for a
+  word ending in BC, DB1 to DB6 or bipolar; *HC* for H1, H2, horizontal; *PR*
+  for cone, rod. A label naming none, or more than one, is *(unclassified)*,
+  a partner with no label is *(no label)* when grouped by label, and a
+  synapse with no partner is *(not linked)*; these groups come last.
+- **Synapse type and partner class** / **label** split each type by partner.
+
+Each box runs from the 25th to the 75th percentile with the median as its
+line, and its whiskers reach the smallest and largest distance (the figure's
+style). The table under the figures gives the same numbers: n, median,
+quartiles and range.
+
+**Positions.** The distances are between the annotations where this tab draws
+them, so the tab's Registration setting (live registration and section
+correction) decides; the line under the facts names it, and so do the files.
+
+**Files**, named with the cell and its volume
+(`c21768-NeitzInferiorMonkey-synapse-distances.xlsx`):
+
+- **Table .csv** and **.xlsx**: one row per synapse, partner and point (the
+  soma, the first branch point and each Location ID typed). Columns: the
+  volume, cell and its label; the point and its Location ID; the synapse
+  (structure ID, the Location ID of its annotation, Viking type, plain name,
+  direction, tag status); the partner (ID, label, class, and how many partners
+  the synapse has); the four distances (`PathDistance_um`,
+  `SmoothedPathDistance_um`, `RadialDistance_um`, `StraightDistance_um`);
+  `Downstream`; where it sits on the skeleton (`SkeletonLocationID`,
+  `OffsetFromSkeleton_um`); its section and X, Y, Z in µm; and the positions.
+  The .xlsx adds a summary sheet per point (the measure and grouping shown)
+  and an About sheet: how each point was found, the positions, the version,
+  and every column defined.
+- **Box plot** and **Top-down** as .png, .pdf or .svg. The view from above is
+  from +Z with X to the right and Y up, as the 3D view's XY1 view: the
+  skeleton, the soma at its size, each synapse colored by type (the colors of
+  the 3D view), the points marked in red, and a scale bar.
+
+From Python:
+
+```python
+from sbfsem.analysis import synapse_distance as sd
+from sbfsem.service.facade import SbfsemService
+
+# The web app's settings; the library's own defaults are MATLAB's.
+svc = SbfsemService(untagged_psd="infer", section_corrections="neighbor", live_registration=True)
+svc.load_neuron(21768, "i")                      # Inferior Monkey
+cell = svc.neuron(21768, "i")
+table = sd.synapse_distances(cell, svc.links(21768, "i"),
+                             references=("soma", "first_branch"), placement="segment")
+branch = next(r for r in table.attrs["references"] if r.kind == "first_branch")
+sd.distance_summary(table, metric="path_smoothed", group_by="type_partner_class",
+                    reference=branch.location_id)
+sd.distance_plot(table, metric="path_smoothed", group_by="type_partner_class",
+                 reference=branch.location_id).savefig("c21768-box.pdf")
+open("c21768.xlsx", "wb").write(sd.distances_to_xlsx(table))
+```
+
+`svc.synapse_distance_table(...)` does the same in one call and also returns
+any warnings (no first branch point found, for one).
+
+The API is `GET /api/neurons/{source}/{id}/synapse-distances` and
+`.../synapse-distances.{csv,xlsx,box.png,…}` ([api.md](api.md)).
+
 ## Settings: debug tools
 
 The last tab, set apart at the far end of the tab row, holds tools for when something

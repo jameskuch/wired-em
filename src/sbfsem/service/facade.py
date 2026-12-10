@@ -39,6 +39,7 @@ from pydantic import BaseModel, TypeAdapter
 from .. import progress
 from ..analysis import dendrite as dendrite_analysis
 from ..analysis import synapse as synapse_analysis
+from ..analysis import synapse_distance as distance_analysis
 from ..analysis.boundary import IPLBoundaries, load_ipl_boundaries, thickness_summary
 from ..analysis.correction_checks import (
     DEFAULT_RATIO,
@@ -184,6 +185,10 @@ from .dto import (
     SkeletonProblemDTO,
     StatsDTO,
     StratificationDTO,
+    SynapseDistanceGroupDTO,
+    SynapseDistanceReferenceDTO,
+    SynapseDistanceRowDTO,
+    SynapseDistancesDTO,
     SynapsePointDTO,
     SynapseTypeCountDTO,
     VolumeFactsDTO,
@@ -337,6 +342,17 @@ class _Key:
 #: parameter; ``None`` means the copy loaded most recently.
 _REQUEST_COPY: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "sbfsem_request_copy", default=None)
+
+
+def _shown_reference(refs, at) -> int:
+    """The Location ID of the reference ``at`` names: ``soma``,
+    ``first_branch``, a Location ID among ``refs``, or nothing (the first)."""
+    if at is not None:
+        key = str(at).strip().lower()
+        for ref in refs:
+            if key == ref.kind or (key.isdigit() and int(key) == ref.location_id):
+                return int(ref.location_id)
+    return int(refs[0].location_id)
 
 
 def copy_tag(mode: str, live: bool) -> str:
@@ -4693,6 +4709,150 @@ class SbfsemService:
             n_partners=len({r.neuron_id for r in linked}),
             asked_at=asked_at, answered_from=answered_from, freshness=freshness,
         )
+
+    # -- synapse distances -------------------------------------------------
+    def synapse_distance_table(
+        self, neuron_id: int, source, *, references=("soma",), placement: str = "annotation",
+        min_branch_um: float = 5.0,
+    ) -> tuple[pd.DataFrame, list[str]]:
+        """Every synapse's distance from each reference, with its partners as
+        Viking has them now (:meth:`links`), and the warnings: a first branch
+        point asked for on a cell whose arbor never branches is left out and
+        said so, rather than failing the rest.  A Location ID that is not one
+        of the cell's annotations is a ``ValueError``."""
+        neuron = self.neuron(neuron_id, source)
+        wanted = [str(r).strip() for r in references if str(r).strip()]
+        warnings: list[str] = []
+        if any(r.lower() == "first_branch" for r in wanted):
+            try:
+                distance_analysis.first_branch_point(neuron, min_branch_um=min_branch_um,
+                                                     placement=placement)
+            except ValueError as exc:
+                warnings.append(str(exc))
+                wanted = [r for r in wanted if r.lower() != "first_branch"] or ["soma"]
+        links = self.links(neuron_id, source)
+        table = distance_analysis.synapse_distances(
+            neuron, links, references=wanted, placement=placement, min_branch_um=min_branch_um)
+        table.attrs["links"] = links.attrs
+        return table, warnings
+
+    def synapse_distance_report(
+        self, neuron_id: int, source, *, references=("soma",), placement: str = "annotation",
+        metric: str = "path", group_by: str = "type", at: int | str | None = None,
+        downstream_only: bool = True, min_branch_um: float = 5.0, figures: bool = True,
+    ) -> SynapseDistancesDTO:
+        """The distances, one reference's groups and, with ``figures``, its box
+        plot and the top-down view as PNG (base64), for the Analyses tab."""
+        import base64
+
+        if metric not in distance_analysis.METRICS:
+            raise ValueError(f"metric must be one of {sorted(distance_analysis.METRICS)}")
+        if group_by not in distance_analysis.GROUPINGS:
+            raise ValueError(f"group_by must be one of {sorted(distance_analysis.GROUPINGS)}")
+        neuron = self.neuron(neuron_id, source)
+        asked_at = datetime.now(UTC)
+        table, warnings = self.synapse_distance_table(
+            neuron_id, source, references=references, placement=placement,
+            min_branch_um=min_branch_um)
+        refs = table.attrs["references"]
+        shown = _shown_reference(refs, at)
+        summary = distance_analysis.distance_summary(
+            table, metric=metric, group_by=group_by, reference=shown,
+            downstream_only=downstream_only)
+        box = topdown = ""
+        if figures:
+            box_fig = distance_analysis.distance_plot(
+                table, metric=metric, group_by=group_by, reference=shown,
+                downstream_only=downstream_only)
+            box = base64.b64encode(distance_analysis.figure_bytes(box_fig, "png", dpi=110)).decode()
+            top_fig = distance_analysis.topdown_plot(neuron, table)
+            topdown = base64.b64encode(distance_analysis.figure_bytes(top_fig, "png", dpi=110)).decode()
+        link_attrs = table.attrs.get("links") or {}
+        old = [a.stored_at for a in link_attrs.get("old_answers", ())]
+        answered_from = (datetime.fromtimestamp(min(t for t in old if t is not None), UTC)
+                         if any(t is not None for t in old) else (asked_at if old else None))
+
+        def num(value) -> float | None:
+            return None if value is None or pd.isna(value) else float(value)
+
+        rows = [SynapseDistanceRowDTO(
+            reference_location_id=int(r.ReferenceLocationID), synapse_id=int(r.SynapseID),
+            location_id=int(r.LocationID), synapse_type=str(r.SynapseType),
+            synapse_name=str(r.SynapseName), direction=str(r.Direction or ""),
+            tag_status=str(r.TagStatus or ""),
+            partner_id=None if pd.isna(r.PartnerID) else int(r.PartnerID),
+            partner_label=str(r.PartnerLabel or ""), partner_class=str(r.PartnerClass or ""),
+            partners_of_synapse=int(r.PartnersOfSynapse), path_um=num(r.PathDistance_um),
+            smoothed_path_um=num(r.SmoothedPathDistance_um), radial_um=num(r.RadialDistance_um),
+            straight_um=num(r.StraightDistance_um), downstream=bool(r.Downstream),
+            skeleton_location_id=int(r.SkeletonLocationID), offset_um=float(r.OffsetFromSkeleton_um),
+            section=int(r.Section), xyz_um=[float(r.SynapseX_um), float(r.SynapseY_um),
+                                            float(r.SynapseZ_um)],
+        ) for r in table.itertuples(index=False)]
+        first = table[table["ReferenceLocationID"] == shown] if not table.empty else table
+        synapses = first.drop_duplicates("SynapseID") if not first.empty else first
+        return SynapseDistancesDTO(
+            neuron_id=int(neuron.id), source=neuron.source, label=str(neuron.label or ""),
+            positions=table.attrs.get("positions", ""), placement=placement, metric=metric,
+            group_by=group_by, reference_location_id=shown, downstream_only=downstream_only,
+            references=[SynapseDistanceReferenceDTO(
+                **{**r.as_dict(), "path_from_soma_um": num(r.path_from_soma_um)}) for r in refs],
+            groups=[SynapseDistanceGroupDTO(
+                group=str(g.Group), n=int(g.n),
+                **{k: num(getattr(g, k)) for k in ("median", "q25", "q75", "min", "max", "mean", "sd")})
+                for g in summary.itertuples(index=False)],
+            rows=rows,
+            n_synapses=int(len(synapses)),
+            n_linked=int(synapses["PartnersOfSynapse"].gt(0).sum()) if len(synapses) else 0,
+            n_unreachable=int(synapses["PathDistance_um"].isna().sum()) if len(synapses) else 0,
+            warnings=warnings, box_png=box, topdown_png=topdown, asked_at=asked_at,
+            answered_from=answered_from, labels_missing=bool(link_attrs.get("labels_missing")),
+        )
+
+    def synapse_distance_file(
+        self, neuron_id: int, source, fmt: str, *, references=("soma",),
+        placement: str = "annotation", metric: str = "path", group_by: str = "type",
+        at: int | str | None = None, downstream_only: bool = True, min_branch_um: float = 5.0,
+    ) -> bytes:
+        """The table (``csv``, ``xlsx``: every reference, every measure) or a
+        figure (``box.png``/``.pdf``/``.svg``, ``topdown.png``/...) as bytes."""
+        neuron = self.neuron(neuron_id, source)
+        table, warnings = self.synapse_distance_table(
+            neuron_id, source, references=references, placement=placement,
+            min_branch_um=min_branch_um)
+        shown = _shown_reference(table.attrs["references"], at)
+        if fmt == "csv":
+            return distance_analysis.distances_to_csv(table).encode("utf-8")
+        if fmt == "xlsx":
+            from .. import __version__
+
+            summaries = {}
+            for ref in table.attrs["references"]:
+                name = "Soma" if ref.kind == "soma" else (
+                    "First branch" if ref.kind == "first_branch" else f"Loc {ref.location_id}")
+                summaries[f"Summary {name}"] = distance_analysis.distance_summary(
+                    table, metric=metric, group_by=group_by, reference=ref.location_id,
+                    downstream_only=downstream_only)
+            about = {
+                "Volume": neuron.source, "Cell": f"c{neuron.id}", "Label": str(neuron.label or ""),
+                "Made": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
+                "SBFSEM-tools": __version__,
+                "Summaries": f"{distance_analysis.METRICS[metric][1]}, grouped by "
+                             f"{distance_analysis.GROUPINGS[group_by].lower()}"
+                             + (", synapses past each point only" if downstream_only else ""),
+                "Placement": placement, **({"Warnings": " ".join(warnings)} if warnings else {}),
+            }
+            return distance_analysis.distances_to_xlsx(table, about=about, summaries=summaries)
+        kind, _, figure_format = fmt.partition(".")
+        if kind == "box":
+            fig = distance_analysis.distance_plot(
+                table, metric=metric, group_by=group_by, reference=shown,
+                downstream_only=downstream_only)
+        elif kind == "topdown":
+            fig = distance_analysis.topdown_plot(neuron, table)
+        else:
+            raise ValueError("format must be csv, xlsx, or box/topdown .png, .pdf or .svg")
+        return distance_analysis.figure_bytes(fig, figure_format)
 
     # -- connectivity (Graffinity) ----------------------------------------
     def _link_graph(self, source, *, refresh: bool = False) -> tuple[LinkGraph, threading.Lock]:

@@ -2170,6 +2170,11 @@ details.editor[open] > summary { color: inherit; }
 
 /* -- Analyses: the linked-neurons report ----------------------------------- */
 .card.wide { grid-column: 1 / -1; }
+/* Synapse distance: the box plot and the top-down view, paper-white in either theme. */
+.distance-figures { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin: 8px 0; }
+.distance-figures img { background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  max-width: 100%; height: auto; flex: 0 1 auto; max-height: 720px; object-fit: contain; }
+.card .card-tools .field input[type="text"] { margin-left: 4px; }
 .report-tools {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px;
 }

@@ -1490,6 +1490,58 @@ def test_linked_neurons_downloads(client, faked_viking):
     assert client.get("/api/neurons/i/943/linked-neurons.txt").status_code == 400
 
 
+def test_synapse_distances_endpoint(client, faked_viking):
+    base = "/api/neurons/i/943/synapse-distances"
+    # c943 (a fragment) has no branch of 5 µm: the first branch point is left out and said so.
+    short = client.get(f"{base}?reference=soma,first_branch&figures=false").json()
+    assert [r["kind"] for r in short["references"]] == ["soma"]
+    assert "no branch point" in short["warnings"][0]
+    body = client.get(f"{base}?reference=soma,first_branch&at=first_branch&placement=segment"
+                      "&metric=radial&group_by=type_partner_class&min_branch_um=1").json()
+    assert body["source"] == "NeitzInferiorMonkey" and body["neuron_id"] == 943
+    kinds = [r["kind"] for r in body["references"]]
+    assert kinds == ["soma", "first_branch"]
+    branch = body["references"][1]
+    assert body["reference_location_id"] == branch["location_id"]
+    assert branch["path_from_soma_um"] > 0 and len(branch["children"]) >= 2
+    assert body["metric"] == "radial" and body["placement"] == "segment"
+    assert body["n_synapses"] >= 1 and body["groups"]
+    # Every partner is the faked Viking's: ON parasol (GC) or AC.
+    assert {g["group"].split(" → ")[1] for g in body["groups"]} <= {"GC", "AC", "(not linked)"}
+    row = body["rows"][0]
+    assert {"path_um", "smoothed_path_um", "radial_um", "straight_um", "downstream",
+            "partner_label", "partner_class", "location_id", "skeleton_location_id"} <= set(row)
+    assert body["box_png"] and body["topdown_png"]
+    assert "Viking's stored volume positions" in body["positions"]
+    # A Location ID of the cell; then one that is not the cell's.
+    location = branch["children"][0]["location_id"]
+    picked = client.get(f"{base}?reference=soma,{location}&at={location}&figures=false").json()
+    assert picked["reference_location_id"] == location and picked["box_png"] == ""
+    assert picked["references"][1]["kind"] == "location"
+    assert client.get(f"{base}?reference=soma,1").status_code == 400
+    assert client.get(f"{base}?reference=axon").status_code == 400
+    assert client.get(f"{base}?metric=colour").status_code == 422
+    assert client.get("/api/neurons/i/99999999/synapse-distances").status_code == 404
+
+
+def test_synapse_distances_downloads(client, faked_viking):
+    base = "/api/neurons/i/943/synapse-distances"
+    query = "?reference=soma,first_branch&at=first_branch&placement=segment&min_branch_um=1"
+    csv = client.get(f"{base}.csv{query}")
+    assert csv.status_code == 200 and csv.headers["content-type"].startswith("text/csv")
+    # The volume travels with the ID (ground rule 11).
+    assert 'filename="c943-NeitzInferiorMonkey-synapse-distances.csv"' in csv.headers["content-disposition"]
+    assert csv.text.splitlines()[0].startswith("Volume,CellID,CellLabel,Reference,ReferenceLocationID,")
+    xlsx = client.get(f"{base}.xlsx{query}")
+    assert xlsx.status_code == 200 and xlsx.content[:2] == b"PK"
+    png = client.get(f"{base}.box.png{query}")
+    assert png.content.startswith(b"\x89PNG")
+    assert 'c943-NeitzInferiorMonkey-synapse-distances-box.png' in png.headers["content-disposition"]
+    assert client.get(f"{base}.topdown.pdf{query}").content.startswith(b"%PDF")
+    assert b"<svg" in client.get(f"{base}.topdown.svg{query}").content
+    assert client.get(f"{base}.gif{query}").status_code == 400
+
+
 def test_connectivity_query_endpoint(client, faked_viking):
     body = client.post("/api/connectivity/query", json={
         "source": "i", "hops": 2, "start_ids": [943],

@@ -68,6 +68,7 @@ from sbfsem.service.dto import (
     SkeletonCheckDTO,
     SkeletonDTO,
     StratificationDTO,
+    SynapseDistancesDTO,
     SynapsePointDTO,
     VolumeFactsDTO,
     VolumeInfoDTO,
@@ -2088,6 +2089,94 @@ def synapse_soma_distance(request: Request, source: str, neuron_id: int, synapse
     src = _source(source)
     _neuron_or_404(svc, neuron_id, src)
     return svc.synapse_soma_distance(neuron_id, src, synapse_type)
+
+
+# -- synapse distances -----------------------------------------------------
+_DISTANCE_METRICS = "^(path|path_smoothed|radial|straight)$"
+_DISTANCE_GROUPS = "^(type|partner_class|partner|type_partner_class|type_partner)$"
+_DISTANCE_FILES = {
+    "csv": "text/csv; charset=utf-8",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "box.png": "image/png", "box.pdf": "application/pdf", "box.svg": "image/svg+xml",
+    "topdown.png": "image/png", "topdown.pdf": "application/pdf", "topdown.svg": "image/svg+xml",
+}
+
+
+def _references(reference: str) -> list[str]:
+    items = [r.strip() for r in reference.split(",") if r.strip()]
+    if not items or len(items) > 12:
+        raise HTTPException(status_code=400, detail="reference: one to twelve of soma, "
+                            "first_branch or a Location ID, separated by commas")
+    return items
+
+
+@router.get("/neurons/{source}/{neuron_id}/synapse-distances", response_model=SynapseDistancesDTO)
+def synapse_distances(
+    request: Request, source: str, neuron_id: int,
+    reference: str = Query("soma", max_length=200),
+    placement: str = Query("annotation", pattern="^(annotation|segment)$"),
+    metric: str = Query("path", pattern=_DISTANCE_METRICS),
+    group_by: str = Query("type", pattern=_DISTANCE_GROUPS),
+    at: str | None = Query(None, pattern=r"^(soma|first_branch|\d{1,12})$"),
+    downstream_only: bool = True,
+    min_branch_um: float = Query(5.0, ge=0.0, le=1000.0),
+    figures: bool = True,
+):
+    """How far each synapse is from the soma, the first branch point or a Location ID.
+
+    ``reference`` lists the points (``soma``, ``first_branch``, Location IDs of
+    the cell); ``at`` names the one the groups and figures are for (the first
+    by default).  ``placement=annotation`` is MATLAB's (the nearest annotation
+    center); the web app asks for ``segment``.  Partners are Viking's now.
+    """
+    svc = service(request)
+    src = _source(source)
+    _neuron_or_404(svc, neuron_id, src)
+    try:
+        return svc.synapse_distance_report(
+            neuron_id, src, references=_references(reference), placement=placement,
+            metric=metric, group_by=group_by, at=at, downstream_only=downstream_only,
+            min_branch_um=min_branch_um, figures=figures)
+    except ODataError as exc:
+        raise HTTPException(status_code=502, detail=f"Viking query failed: {exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/neurons/{source}/{neuron_id}/synapse-distances.{fmt}")
+def synapse_distances_file(
+    request: Request, source: str, neuron_id: int, fmt: str,
+    reference: str = Query("soma", max_length=200),
+    placement: str = Query("annotation", pattern="^(annotation|segment)$"),
+    metric: str = Query("path", pattern=_DISTANCE_METRICS),
+    group_by: str = Query("type", pattern=_DISTANCE_GROUPS),
+    at: str | None = Query(None, pattern=r"^(soma|first_branch|\d{1,12})$"),
+    downstream_only: bool = True,
+    min_branch_um: float = Query(5.0, ge=0.0, le=1000.0),
+):
+    """The table (``csv``, ``xlsx``) or a figure (``box.png|pdf|svg``, ``topdown.png|pdf|svg``)."""
+    svc = service(request)
+    src = _source(source)
+    _neuron_or_404(svc, neuron_id, src)
+    media = _DISTANCE_FILES.get(fmt)
+    if media is None:
+        raise HTTPException(status_code=400, detail=f"format must be one of {sorted(_DISTANCE_FILES)}")
+    try:
+        body = svc.synapse_distance_file(
+            neuron_id, src, fmt, references=_references(reference), placement=placement,
+            metric=metric, group_by=group_by, at=at, downstream_only=downstream_only,
+            min_branch_um=min_branch_um)
+    except ODataError as exc:
+        raise HTTPException(status_code=502, detail=f"Viking query failed: {exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # The volume travels with the ID (ground rule 11).
+    stem = {"csv": "synapse-distances", "xlsx": "synapse-distances"}.get(
+        fmt, f"synapse-distances-{fmt.partition('.')[0]}")
+    ext = fmt.rpartition(".")[2]
+    filename = f"c{neuron_id}-{src}-{stem}.{ext}"
+    return Response(content=body, media_type=media,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 # -- linked neurons --------------------------------------------------------

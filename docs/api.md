@@ -277,6 +277,58 @@ zero. (This holds for the Standard transform; a cell loaded with transform
 is rounded to a picometre (1e-6 um). A linked-neurons row's `synapse_shift_um` is the same correction shift
 for its synapse annotation.
 
+## Synapse distance
+
+| Method | Path |
+|---|---|
+| GET | `/api/neurons/{source}/{id}/synapse-distances?reference=&placement=&metric=&group_by=&at=&downstream_only=&min_branch_um=&figures=` |
+| GET | `/api/neurons/{source}/{id}/synapse-distances.{fmt}?` (the same parameters) |
+
+How far each synapse of a loaded neuron is from one or more points on it
+(`sbfsem.analysis.synapse_distance`; the Analyses tab's Synapse distance card).
+
+- `reference`: the points, separated by commas, one to twelve: `soma` (the
+  largest annotation), `first_branch` (the first branch point of the arbor
+  holding the most synapses) and Location IDs of the cell's own annotations.
+  Default `soma`. A Location ID of another cell, or of none, is a 400. When no
+  first branch point is found, it is dropped and `warnings` says so.
+- `placement`: `annotation` (default; MATLAB's `getNearestAnnotation`, each
+  synapse at the nearest annotation center) or `segment` (on the nearest link
+  of the skeleton; the web app's).
+- `metric`: the measure the groups and the box plot show: `path` (along the
+  skeleton, default), `path_smoothed` (along the skeleton with X and Y
+  averaged over 5 annotations either side along unbranched runs), `radial`
+  (straight, in the section plane) or `straight` (straight, 3-D). Every row
+  carries all four.
+- `group_by`: `type` (default), `partner_class`, `partner`,
+  `type_partner_class` or `type_partner`. The partner groupings count a
+  synapse once per partner it is linked to.
+- `at`: the point the groups and figures are for: `soma`, `first_branch` or a
+  Location ID among `reference`; left out, the first.
+- `downstream_only` (default `true`): the groups and figures keep only the
+  synapses past that point, away from the soma.
+- `min_branch_um` (0 to 1000, default 5): the cable each of the first branch
+  point's branches must lead to; shorter spurs are passed over.
+- `figures` (default `true`): include the two PNGs.
+
+The answer: `references` (each point's `kind`, `name`, `location_id`,
+`section`, `xyz_um`, `path_from_soma_um`, `note`, and for the first branch
+point its `children`: Location ID, cable in µm and synapses of each branch);
+`reference_location_id` (the one shown); `groups` (`group`, `n`, `median`,
+`q25`, `q75`, `min`, `max`, `mean`, `sd`, in µm); `rows` (one per synapse,
+partner and point, with `path_um`, `smoothed_path_um`, `radial_um`,
+`straight_um` and `downstream`); the counts `n_synapses`, `n_linked` and
+`n_unreachable` (synapses on a piece of the cell not linked to the rest, which
+have no path); `positions` (the registration and section correction the
+positions are under); `warnings`; `box_png` and `topdown_png` (base64);
+`asked_at` and `answered_from`, as for linked neurons (the partners and their
+labels are asked of Viking every time).
+
+`fmt` is `csv`, `xlsx` (the table, a summary sheet per point and an About
+sheet), `box.png`, `box.pdf`, `box.svg`, `topdown.png`, `topdown.pdf` or
+`topdown.svg`; the download is named `c{id}-{source}-synapse-distances` (and
+`-box`, `-topdown`). A Viking query that fails is a 502.
+
 ## Saved workspaces
 
 Named JSON documents on the server, in one level of user-named folders: what

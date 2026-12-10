@@ -1369,6 +1369,91 @@ class LinkedNeuronsDTO(BaseModel):
     freshness: FreshnessDTO | None = None
 
 
+# -- synapse distances ------------------------------------------------------
+class SynapseDistanceReferenceDTO(BaseModel):
+    """A point distances are measured from (:class:`~sbfsem.analysis.synapse_distance.Reference`)."""
+
+    kind: str
+    name: str
+    location_id: int
+    xyz_um: list[float]
+    section: int
+    #: Along the skeleton from the soma; ``None`` when not linked to it.
+    path_from_soma_um: float | None = None
+    note: str = ""
+    #: A branch point's children: ``location_id``, ``cable_um``, ``synapses``.
+    children: list[dict] = Field(default_factory=list)
+
+
+class SynapseDistanceGroupDTO(BaseModel):
+    group: str
+    n: int
+    median: float | None = None
+    q25: float | None = None
+    q75: float | None = None
+    min: float | None = None
+    max: float | None = None
+    mean: float | None = None
+    sd: float | None = None
+
+
+class SynapseDistanceRowDTO(BaseModel):
+    """One synapse, one partner, from one reference; distances in µm."""
+
+    reference_location_id: int
+    synapse_id: int
+    location_id: int
+    synapse_type: str
+    synapse_name: str
+    direction: str = ""
+    tag_status: str = ""
+    partner_id: int | None = None
+    partner_label: str = ""
+    partner_class: str = ""
+    partners_of_synapse: int = 0
+    path_um: float | None = None
+    smoothed_path_um: float | None = None
+    radial_um: float | None = None
+    straight_um: float | None = None
+    downstream: bool = False
+    skeleton_location_id: int
+    offset_um: float
+    section: int
+    xyz_um: list[float]
+
+
+class SynapseDistancesDTO(BaseModel):
+    """How far each synapse of a cell is from the soma, a branch point or a picked annotation."""
+
+    neuron_id: int
+    source: str
+    label: str = ""
+    #: Which positions the distances are between (registration, correction, moves).
+    positions: str = ""
+    placement: str
+    metric: str
+    group_by: str
+    #: The reference the groups and figures are for.
+    reference_location_id: int
+    downstream_only: bool
+    references: list[SynapseDistanceReferenceDTO]
+    groups: list[SynapseDistanceGroupDTO]
+    rows: list[SynapseDistanceRowDTO]
+    n_synapses: int
+    n_linked: int
+    #: Synapses with no path to the reference (on a piece of the cell not linked to it).
+    n_unreachable: int = 0
+    #: References asked for and not found (a cell whose arbor never branches).
+    warnings: list[str] = Field(default_factory=list)
+    #: The box plot and the top-down view as PNG, base64; empty when not asked for.
+    box_png: str = ""
+    topdown_png: str = ""
+    asked_at: datetime | None = None
+    #: Set when Viking could not answer and the links or labels are an older answer.
+    answered_from: datetime | None = None
+    labels_missing: bool = False
+
+
 # -- connectivity (Graffinity) ----------------------------------------------
 class ConnectivityNodeDTO(BaseModel):
     id: int
