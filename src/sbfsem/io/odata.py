@@ -95,7 +95,7 @@ QUERY_POLICIES: dict[str, str] = {
     "fetch_structure_links": "live", "fetch_links_by_parent_structures": "live",
     "location_link_signature": "live", "count_rewrites": "live",
     "structure_freshness": "live", "count": "live", "count_cells_in_volume": "live",
-    "count_locations_in_volume": "live",
+    "count_locations_in_volume": "live", "structure_type_names": "live",
     # checked: a cell's own rows, kept and checked against Viking before use
     "get_structure": "checked", "fetch_locations": "checked",
     "fetch_location_links": "checked", "fetch_children": "checked",
@@ -586,21 +586,37 @@ class ODataClient:
     def ids_by_label(self, label: str, exact_match: bool = True) -> list[dict[str, Any]]:
         """Structure IDs matching a label.
 
-        Returns a list of ``{'ID': ..., 'Label': ...}``.  The MATLAB version
+        Returns a list of ``{'ID', 'Label', 'TypeID', 'ParentID'}``: the MATLAB
+        version's two columns, then the structure's Viking type and, for a child
+        structure (a synapse, say), the structure it belongs to.  Viking's
+        ``contains`` ignores case ("on bp" finds "ON BP").  The MATLAB version
         returned an unassigned output when nothing matched (F026) and did not
         escape the label (F027).
         """
         if exact_match:
             url = (
                 f"{self.base_url}Structures?$filter=Label eq '{_quote(label)}'"
-                "&$select=ID,Label"
+                "&$select=ID,Label,TypeID,ParentID"
             )
         else:
             url = (
                 f"{self.base_url}Structures?$filter=contains(Label,'{_quote(label)}')"
-                "&$select=ID,Label"
+                "&$select=ID,Label,TypeID,ParentID"
             )
         return self.get_collection(url, max_age=LIVE)
+
+    def structure_type_names(self) -> dict[int, str]:
+        """``{TypeID: name}`` for every structure type of the volume.
+
+        Read from Viking's ``StructureTypes`` (about fifty rows), whose names come
+        padded with trailing spaces to the column's width; they are stripped.
+        """
+        rows = self.get_collection(
+            f"{self.base_url}StructureTypes?$select=ID,Name&$orderby=ID", max_age=LIVE)
+        return {
+            int(r["ID"]): str(r.get("Name") or "").strip()
+            for r in rows if r.get("ID") is not None
+        }
 
     def resolve_label(self, term: str) -> list[dict[str, Any]]:
         """Parent structures whose label contains ``term``, case-insensitively.

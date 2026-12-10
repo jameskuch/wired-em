@@ -83,19 +83,38 @@ def test_an_ordinary_label_keeps_its_url():
     assert _quote("a&b#c%d+e;f") == "a%26b%23c%25d%2Be%3Bf"
 
 
-def test_the_label_search_keeps_the_url_the_disk_cache_already_holds(tmp_path):
-    """Selecting TypeID too would fill SearchResultDTO.type_id, which the viewer never
-    reads, and re-key every cached search (an offline server's Find would miss)."""
+def test_the_label_search_asks_for_each_structures_type_and_parent(tmp_path):
+    """The Find table shows each match's type and, for a child structure, the
+    cell it belongs to (2.52.0): "ON BP" in Temporal Monkey is 578 cells and 5
+    synapses.  The MATLAB's ID and Label come first and the rows are the same."""
     seen = []
 
     def handler(request):
         seen.append(unquote(str(request.url)))
-        return httpx.Response(200, json={"value": []})
+        return httpx.Response(200, json={"value": [
+            {"ID": 3134, "Label": "ON BP", "TypeID": 1, "ParentID": None},
+            {"ID": 3926, "Label": "ON BP", "TypeID": 35, "ParentID": 3134}]})
 
     client = _client(handler, tmp_path, cache=False)
-    client.ids_by_label("a")
-    client.ids_by_label("a", exact_match=False)
-    assert all(url.endswith("&$select=ID,Label") for url in seen)
+    exact = client.ids_by_label("a")
+    contains = client.ids_by_label("a", exact_match=False)
+    assert all(url.endswith("&$select=ID,Label,TypeID,ParentID") for url in seen)
+    assert exact == contains
+    assert [(r["ID"], r["TypeID"], r["ParentID"]) for r in exact] == [
+        (3134, 1, None), (3926, 35, 3134)]
+
+
+def test_structure_type_names_are_stripped(tmp_path):
+    """Viking pads StructureTypes.Name to the column's width with spaces."""
+    def handler(request):
+        assert "StructureTypes" in str(request.url)
+        return httpx.Response(200, json={"value": [
+            {"ID": 1, "Name": "Cell" + " " * 124},
+            {"ID": 35, "Name": "Postsynapse" + " " * 117},
+            {"ID": 73, "Name": "Ribbon Synapse   "}]})
+
+    names = _client(handler, tmp_path, cache=False).structure_type_names()
+    assert names == {1: "Cell", 35: "Postsynapse", 73: "Ribbon Synapse"}
 
 
 # -- the status ---------------------------------------------------------------

@@ -72,11 +72,32 @@
         <input id="search-label" type="search" placeholder="Search by label…">
         <button type="submit">Find</button>
       </form>
-      <ul id="search-results" class="search-results"></ul>
-      <div id="search-actions" class="row search-actions" hidden>
-        <span id="search-count" class="muted"></span>
-        <button id="search-add-selected" type="button" title="Load the ticked results">Add selected</button>
-        <button id="search-add-all" type="button" class="primary" title="Load every result">Add all</button>
+      <p id="search-none" class="muted search-none" hidden>No matches</p>
+      <div id="search-found" class="search-found" hidden>
+        <label class="row search-filter"
+               title="Viking finds the term anywhere in a label, ignoring case, so one search catches every label that contains it. Pick one to show only its rows.">
+          <span class="muted">Label</span>
+          <select id="search-label-filter"></select>
+        </label>
+        <div class="search-scroll">
+          <table id="search-results" class="search-results">
+            <thead>
+              <tr>
+                <th class="pick"><input id="search-pick-all" type="checkbox" title="Tick every row shown"></th>
+                <th class="num" data-key="id" title="Sort by ID">ID</th>
+                <th data-key="label" title="Sort by label">Label</th>
+                <th data-key="type" title="Sort by type. A child structure (a synapse, say) names the cell it belongs to.">Type</th>
+              </tr>
+            </thead>
+            <tbody id="search-results-body"></tbody>
+          </table>
+        </div>
+        <div id="search-actions" class="row search-actions">
+          <span id="search-count" class="muted"></span>
+          <button id="search-add-selected" type="button" title="Load the ticked rows">Add selected</button>
+          <button id="search-add-all" type="button" class="primary" title="Load every row shown">Add all</button>
+          <button id="search-csv" type="button" title="The rows shown, with their volume, ID, label, type and parent, as a .csv">Download .csv</button>
+        </div>
       </div>
       <fieldset class="groupbox">
         <legend>Files</legend>

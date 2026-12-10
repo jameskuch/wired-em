@@ -270,6 +270,50 @@ def test_resolve_structure_spec(service):
     assert [e.text for e in out.invalid] == ["7-"]
 
 
+class _LabelSearchClient:
+    """Temporal Monkey's "ON BP" in small: a cell, a synapse inside another cell,
+    and a type the volume names that the library does not know."""
+
+    def __init__(self, *, names_answered=True):
+        self.names_answered = names_answered
+
+    def close(self):
+        pass
+
+    def ids_by_label(self, label, exact_match=True):
+        return [
+            {"ID": 3926, "Label": "ON BP", "TypeID": 35, "ParentID": 3134},
+            {"ID": 103, "Label": " ON BP", "TypeID": 1, "ParentID": None},
+            {"ID": 500, "Label": "ON BP?", "TypeID": 9999, "ParentID": None},
+        ]
+
+    def structure_type_names(self):
+        if not self.names_answered:
+            from sbfsem.io.odata import ODataError
+
+            raise ODataError("StructureTypes not answered")
+        return {1: "Cell", 35: "Postsynapse", 9999: "Glia"}
+
+
+def test_label_search_names_each_type_and_parent(service):
+    """The Find table's columns: ID order, labels trimmed, the volume's type
+    names, and the cell a child structure belongs to."""
+    service._clients["NeitzInferiorMonkey"] = _LabelSearchClient()
+    rows = service.search("i", "on bp")
+    assert [(r.id, r.label, r.type_id, r.type_name, r.parent_id) for r in rows] == [
+        (103, "ON BP", 1, "Cell", None),
+        (500, "ON BP?", 9999, "Glia", None),
+        (3926, "ON BP", 35, "Postsynapse", 3134),
+    ]
+
+
+def test_label_search_keeps_its_matches_when_the_type_names_are_not_answered(service):
+    service._clients["NeitzInferiorMonkey"] = _LabelSearchClient(names_answered=False)
+    rows = service.search("i", "on bp")
+    assert [(r.id, r.type_name) for r in rows] == [
+        (103, "Cell"), (500, "Type 9999"), (3926, "Postsynapse")]
+
+
 def test_hybrid_on_a_disc_only_cell_is_the_cylinder_build(service):
     """With no traced outlines, Hybrid degrades to exactly the disc build."""
     hybrid = service.render_mesh(943, "i", method="hybrid")

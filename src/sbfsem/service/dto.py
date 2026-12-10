@@ -1268,9 +1268,15 @@ class AnalysisResultDTO(BaseModel):
 
 
 class SearchResultDTO(BaseModel):
+    """One structure a label search matched, with its Viking type and, for a
+    child structure (a synapse, say), the structure it belongs to."""
+
     id: int
     label: str = ""
     type_id: int | None = None
+    #: Viking's name for ``type_id`` in this volume ("Cell", "Postsynapse").
+    type_name: str = ""
+    parent_id: int | None = None
 
 
 class LabelResolutionDTO(BaseModel):

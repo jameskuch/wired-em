@@ -57,6 +57,7 @@ CALLS = {
     "count": lambda c: c.count(f"{c.base_url}Structures"),
     "count_cells_in_volume": lambda c: c.count_cells_in_volume(),
     "count_locations_in_volume": lambda c: c.count_locations_in_volume(),
+    "structure_type_names": lambda c: c.structure_type_names(),
     "get_structure": lambda c: c.get_structure(1),
     "fetch_locations": lambda c: c.fetch_locations(1),
     "fetch_location_links": lambda c: c.fetch_location_links(1),

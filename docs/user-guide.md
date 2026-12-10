@@ -10,11 +10,20 @@ the counts are ready in the cell's Synapses section, one checkbox away.
 Opening a saved workspace restores whatever was shown when it was saved.
 
 **Search by label** (Find) does a substring match against Viking structure
-labels and lists every match with a checkbox — type `ON parasol` or `lmTRACE`,
-then click a result to load just that cell, tick some and **Add selected**, or
-**Add all**. Find only lists; nothing loads until you ask. The results belong to
-the volume they were searched in: they are cleared when you switch volume (IDs
-are numbered per volume), and a search still out when you switch is dropped.
+labels, ignoring case, and lists every match in a table of ID, label and type —
+type `ON parasol` or `lmTRACE`, then click a row to load just that cell, tick
+some and **Add selected**, or **Add all**. A child structure (a synapse whose
+label contains the term) shows its type and the cell it belongs to
+("Postsynapse in 3134"); clicking or adding its row loads that cell. Click a
+heading to sort by it. One term catches every label that contains it ("ON BP"
+in Temporal Monkey: 583 structures under 34 labels, "ON BP", "ON BP S4/5",
+"S-ON BP" and so on), so the **Label** menu above the table lists each label
+with its count and shows one at a time; the count, Add all and the .csv follow
+it. **Download .csv** saves the rows shown with their volume, ID, label, type,
+type ID and parent ID. Find only lists; nothing loads until you ask. The
+results belong to the volume they were searched in: they are cleared when you
+switch volume (IDs are numbered per volume), and a search still out when you
+switch is dropped.
 **Load** takes the
 structure box literally — IDs, ranges and labels — and loads everything it
 names at once (see *Loading several cells at once*). A cell that is already

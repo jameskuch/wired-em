@@ -60,7 +60,7 @@ from ..analysis.stratification import (
 from ..core.moves import ManualMove, moved_copy, moves_token, normalize_moves
 from ..core.structure import Neuron
 from ..core.transforms import Transforms, viking2micron
-from ..core.types import UNTAGGED_POLICIES, StructureTypes
+from ..core.types import UNTAGGED_POLICIES, StructureTypes, VikingStructureTypes
 from ..core.volumes import Volumes
 from ..geometry import annotation_wire as wire
 from ..geometry import meshlab
@@ -4878,15 +4878,44 @@ class SbfsemService:
 
     # -- search ------------------------------------------------------------
     def search(self, source, label: str, *, exact: bool = False) -> list[SearchResultDTO]:
-        rows = self.client(source).ids_by_label(label, exact_match=exact)
-        return [
-            SearchResultDTO(
+        """Structures whose label matches, by ID, each with its type's name.
+
+        The names are the volume's own ``StructureTypes``; when Viking cannot
+        name them (and no earlier answer is on disk), the library's names for
+        Viking's type IDs stand in, so the matches are never lost for want of
+        a column.
+        """
+        client = self.client(source)
+        rows = client.ids_by_label(label, exact_match=exact)
+        try:
+            names = client.structure_type_names()
+        except ODataError:
+            log.info("StructureTypes not answered for %s; using the library's names", source)
+            names = {}
+
+        def type_name(type_id: int | None) -> str:
+            if type_id is None:
+                return ""
+            if type_id in names:
+                return names[type_id]
+            try:
+                return VikingStructureTypes(type_id).name
+            except ValueError:
+                return f"Type {type_id}"
+
+        out = []
+        for r in rows:
+            if r.get("ID") is None:
+                continue
+            type_id = int(r["TypeID"]) if r.get("TypeID") is not None else None
+            out.append(SearchResultDTO(
                 id=int(r["ID"]),
                 label=str(r.get("Label") or "").strip(),
-                type_id=int(r["TypeID"]) if r.get("TypeID") is not None else None,
-            )
-            for r in rows
-        ]
+                type_id=type_id,
+                type_name=type_name(type_id),
+                parent_id=int(r["ParentID"]) if r.get("ParentID") is not None else None,
+            ))
+        return sorted(out, key=lambda r: r.id)
 
     def resolve_structure_spec(self, source, text: str) -> ResolvedSpecDTO:
         """Parse a structure specification and resolve its label terms.

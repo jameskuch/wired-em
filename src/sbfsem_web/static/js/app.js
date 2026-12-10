@@ -64,6 +64,9 @@ import {
   iplMethod, IPL_METHOD_CHOICES,
 } from './settings.js';
 import { fillLinkedNeuronsCard, sortableHead, sortRows } from './linkedneurons.js';
+import {
+  cellsToLoad, csvFilename, labelOptions, matchesCsv, nextSort, sortMatches, typeText, withLabel,
+} from './searchtable.js';
 import { stratificationChart, barChart, STRATA_TICK_PCT } from './charts.js';
 import {
   GRAPH_SETTINGS_KEY, MARKER_SIZES, FLAG_PX, SYNAPSE_PX, FLAG_COLORS, graphColors, unfinishedIds,
@@ -1388,13 +1391,30 @@ function bindEvents() {
     const source = state.source;
     try {
       const results = await api.search(source, label, false);
-      if (state.source === source) renderSearch(results, source);
+      if (state.source === source) renderSearch(results, source, label);
     } catch (error) { fail(error); }
   });
+  $('search-label-filter').addEventListener('change', (e) => {
+    searchView.label = e.target.value === '' ? null : e.target.value;
+    drawSearchRows();
+  });
+  for (const th of $('search-results').querySelectorAll('th[data-key]')) {
+    th.addEventListener('click', () => {
+      searchView.sort = nextSort(searchView.sort, th.dataset.key);
+      drawSearchRows();
+    });
+  }
+  $('search-pick-all').addEventListener('change', (e) => {
+    for (const r of withLabel(searchResults, searchView.label)) {
+      if (e.target.checked) searchView.picked.add(r.id); else searchView.picked.delete(r.id);
+    }
+    drawSearchRows();
+  });
+  $('search-csv').addEventListener('click', downloadSearchCsv);
   $('search-add-all').addEventListener('click', () =>
-    addSearchResults(searchResults.map((r) => r.id)));
+    addSearchResults(shownMatches()));
   $('search-add-selected').addEventListener('click', () =>
-    addSearchResults(pickedSearchIds()));
+    addSearchResults(pickedSearchRows()));
   $('refresh-all').addEventListener('click', refreshAllCells);
 
   $('import-file').addEventListener('change', async (e) => {
@@ -7936,86 +7956,159 @@ async function applyTypeChange(record, name, changes, { clear = false } = {}) {
 }
 
 
-// The last Find: what Add all / Add selected act on, and the volume it was
-// searched in (cell IDs are numbered per volume, so results mean nothing in
-// another).
+// The last Find: what the table shows and Add all / Add selected act on, and
+// the volume it was searched in (cell IDs are numbered per volume, so results
+// mean nothing in another). `searchView` is the table's state: the label picked
+// in the Label menu (null: every label), the sort, and the ticked rows by ID.
 let searchResults = [];
 let searchSource = null;
+let searchTerm = '';
+const searchView = { label: null, sort: { key: 'id', dir: 1 }, picked: new Set() };
 
 /** Forget the Find results: the volume they belong to is no longer the one in use. */
 function clearFind() {
   searchResults = [];
   searchSource = null;
-  $('search-results').replaceChildren();
-  $('search-actions').hidden = true;
+  searchTerm = '';
+  searchView.label = null;
+  searchView.picked.clear();
+  $('search-results-body').replaceChildren();
+  $('search-found').hidden = true;
+  $('search-none').hidden = true;
 }
 
-function renderSearch(results, source) {
+/** The rows the Label menu lets through, in the table's order. */
+function shownMatches() {
+  return sortMatches(withLabel(searchResults, searchView.label), searchView.sort);
+}
+
+function renderSearch(results, source, term = '') {
   searchResults = results;
   searchSource = source;
-  const list = $('search-results');
-  const actions = $('search-actions');
-  list.replaceChildren();
-  if (!results.length) {
-    const li = document.createElement('li');
-    li.textContent = 'No matches';
-    li.className = 'muted';
-    list.append(li);
-    actions.hidden = true;
-    return;
-  }
-  // Every result, not the first sixty: a label that matches 140 cells is
-  // exactly when "Add all" earns its place.
-  for (const result of results) {
-    const li = document.createElement('li');
+  searchTerm = term;
+  searchView.label = null;
+  searchView.picked.clear();
+  $('search-none').hidden = results.length > 0;
+  $('search-found').hidden = results.length === 0;
+  const menu = $('search-label-filter');
+  menu.replaceChildren(...labelOptions(results).map(({ value, text }) => {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = text;
+    return option;
+  }));
+  menu.value = '';
+  drawSearchRows();
+}
+
+/**
+ * The table's body: every row shown, not the first sixty -- a label that matches
+ * 583 structures is exactly when the table and Add all earn their place.
+ */
+function drawSearchRows() {
+  const source = searchSource;
+  const body = $('search-results-body');
+  const rows = [];
+  for (const result of shownMatches()) {
+    const tr = document.createElement('tr');
+    const cell = result.parent_id ?? result.id;
+    const tickCell = document.createElement('td');
+    tickCell.className = 'pick';
     const tick = document.createElement('input');
     tick.type = 'checkbox';
     tick.className = 'pick';
     tick.dataset.id = result.id;
+    tick.checked = searchView.picked.has(result.id);
     tick.title = 'Tick for Add selected';
-    tick.addEventListener('click', (event) => { event.stopPropagation(); updateSearchActions(); });
-    const label = document.createElement('span');
-    label.textContent = result.label || '(no label)';
-    const id = document.createElement('span');
-    id.className = 'id';
+    tick.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (tick.checked) searchView.picked.add(result.id); else searchView.picked.delete(result.id);
+      updateSearchActions();
+    });
+    tickCell.append(tick);
+    // The tick's cell is the tick's to the row's edge: a near miss ticks, never loads.
+    tickCell.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (event.target !== tick) tick.click();
+    });
+    const id = document.createElement('td');
+    id.className = 'num';
     id.textContent = result.id;
-    li.append(tick, label, id);
-    li.title = `Click to load c${result.id} on its own (${volumeName(source)})`;
+    const label = document.createElement('td');
+    label.className = 'label';
+    label.textContent = result.label || '(no label)';
+    const type = document.createElement('td');
+    type.className = 'type';
+    type.textContent = typeText(result);
+    tr.append(tickCell, id, label, type);
+    if (result.parent_id !== null && result.parent_id !== undefined) tr.classList.add('child');
     // Clicking the row still loads that one cell, as it always did -- in the
-    // volume it was found in, which becomes the working volume.
-    li.addEventListener('click', () => {
+    // volume it was found in, which becomes the working volume. A child
+    // structure (a synapse labeled "ON BP") loads the cell it belongs to.
+    tr.title = result.parent_id !== null && result.parent_id !== undefined
+      ? `Click to load c${cell}, the cell ${result.type_name || 'structure'} ${result.id} belongs to (${volumeName(source)})`
+      : `Click to load c${cell} on its own (${volumeName(source)})`;
+    tr.addEventListener('click', () => {
       switchVolume(source);
-      $('neuron-id').value = result.id;
+      $('neuron-id').value = cell;
       $('load-form').requestSubmit();
     });
-    list.append(li);
+    rows.push(tr);
   }
-  actions.hidden = false;
+  body.replaceChildren(...rows);
+  for (const th of $('search-results').querySelectorAll('th[data-key]')) {
+    th.setAttribute('aria-sort', th.dataset.key === searchView.sort.key
+      ? (searchView.sort.dir > 0 ? 'ascending' : 'descending') : 'none');
+  }
   updateSearchActions();
 }
 
-function pickedSearchIds() {
-  return [...document.querySelectorAll('#search-results input.pick:checked')]
-    .map((box) => Number(box.dataset.id));
+/** The ticked rows among those shown. */
+function pickedSearchRows() {
+  return withLabel(searchResults, searchView.label).filter((r) => searchView.picked.has(r.id));
 }
 
 function updateSearchActions() {
-  const picked = pickedSearchIds().length;
-  const loaded = searchResults.filter((r) => state.neurons.has(keyOf(searchSource, r.id))).length;
-  $('search-count').textContent = `${searchResults.length} match${searchResults.length === 1 ? '' : 'es'}`
+  const shown = withLabel(searchResults, searchView.label);
+  const picked = pickedSearchRows().length;
+  const loaded = cellsToLoad(shown).filter((id) => state.neurons.has(keyOf(searchSource, id))).length;
+  const of = searchView.label === null ? '' : ` of ${searchResults.length}`;
+  $('search-count').textContent = `${shown.length}${of} match${shown.length === 1 && !of ? '' : 'es'}`
     + (searchResults.length && searchSource ? ` in ${volumeName(searchSource)}` : '')
     + (loaded ? `, ${loaded} loaded` : '');
-  $('search-add-all').textContent = `Add all (${searchResults.length})`;
-  $('search-add-all').disabled = searchResults.length === 0;
+  const cells = cellsToLoad(shown).length;
+  $('search-add-all').textContent = `Add all (${cells})`;
+  $('search-add-all').title = cells === shown.length
+    ? 'Load every row shown'
+    : `Load every row shown: ${cells} cells, a child structure's row loading the cell it belongs to`;
+  $('search-add-all').disabled = shown.length === 0;
   $('search-add-selected').textContent = picked ? `Add selected (${picked})` : 'Add selected';
   $('search-add-selected').disabled = picked === 0;
+  $('search-csv').disabled = shown.length === 0;
+  const all = $('search-pick-all');
+  all.checked = shown.length > 0 && picked === shown.length;
+  all.indeterminate = picked > 0 && picked < shown.length;
 }
 
-/** Load a set of Find results, skipping cells already loaded. */
-async function addSearchResults(ids) {
+/** The rows shown as a .csv, each ID with its volume. */
+function downloadSearchCsv() {
+  const volume = volumeName(searchSource ?? state.source);
+  const text = matchesCsv(shownMatches(), volume);
+  const href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = csvFilename(volume, searchTerm, searchView.label);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 30000);
+}
+
+/** Load the cells of a set of Find rows, skipping cells already loaded. */
+async function addSearchResults(rows) {
   // The volume the search was made in, not the one selected now.
   const source = searchSource ?? state.source;
-  const fresh = ids.filter((id) => !state.neurons.has(keyOf(source, id)));
+  const fresh = cellsToLoad(rows).filter((id) => !state.neurons.has(keyOf(source, id)));
   if (!fresh.length) {
     statusEl.textContent = 'Those cells are already loaded';
     statusEl.className = 'status';
