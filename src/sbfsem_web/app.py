@@ -381,7 +381,9 @@ def viking_launch_page(
     Sent instead of a bare 302 because the two things worth saying about a
     launch can only be said from our own origin: Viking runs on Windows only,
     and a launch that never takes the focus away never happened -- which on
-    Windows means the client is not installed.  Once the browser has left for
+    Windows means the client is not installed, or was never started by this
+    user on this machine (Viking writes its link handler when it first runs).
+    Once the browser has left for
     the identity server there is no script of ours to notice either.  The page
     itself is ``static/viking-launch.html``; it is sent only for ``?page=1``,
     so the endpoint's own contract -- a 302 to the identity server -- stands.

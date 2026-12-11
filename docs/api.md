@@ -479,7 +479,8 @@ Viking; with `SBFSEM_VIKING_LAUNCH_MODE=code`, to the identity server's
 `VikingLaunch/CreateCode` instead, which redirects there with a one-use code.
 With `page=1`, which is what the interface asks for, it answers with a launch
 page instead that makes the same hand-off from our origin, refuses off Windows,
-and says so when Viking is not installed. `client=test` is the same link for the
+and says so when Viking did not open (not installed, or never started on that
+computer). `client=test` is the same link for the
 unsigned "Viking Test" build, `viking-test://open?volumeName=&location=`, which is
 always the direct link, whatever the launch mode: `CreateCode` only redirects to
 `viking://`. With `page=1`, `then=viking` or `then=test` names the other client for

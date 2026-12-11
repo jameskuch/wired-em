@@ -465,12 +465,6 @@ CORRECT_STRUCTURES_REQUEST_SCHEMA: Schema = {
     2: ("structure_ids", "int64", True),
     3: ("include_children", "bool", False),
     4: ("correction", "int32", False),  # CORRECTION_MODES; 0 (unset) is the field
-    # The curve fit's extent ratio, once [Viking-Server] adds it to the request
-    # (a neighbor more than this many times the node's XY extent is left out of
-    # the fit; Slack #ai 1792522897.715849, not in V2 on 2026-10-26).  Then the
-    # ratio the Settings tab's Correction log is set to goes here too, and
-    # joins _structures_key; until then it sets only the log's own test
-    # (sbfsem.analysis.correction_checks).
 }
 #: Everything a ``CorrectStructures`` answer depends on: two answers to the
 #: same request with equal stamps are identical.  Also what ``GetAnswerStamp``
@@ -1016,8 +1010,7 @@ def _structures_key(client: CorrectionsClient, cset: CorrectionSet, neuron, mode
     # is the service version, which a restart does not move.  v5: the answer is
     # kept with the AnswerStamp it came with and checked against GetAnswerStamp
     # (_stamp_record), so the key names neither the set's build time nor the
-    # service version.  The curve fit's extent ratio joins it once the request
-    # carries it.
+    # service version.
     return (f"corrections:{client.url}/{cset.volume_name}/{cset.stos_group}"
             f"/structures-v5:{mode}/c{int(neuron.id)}/{stamp}/{len(neuron.nodes)}")
 

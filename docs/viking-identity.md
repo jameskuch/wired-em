@@ -343,12 +343,17 @@ script of ours left to say them:
   after `location.replace('viking://…')` with no handler, the page is still
   there, at its own URL, with no error page and no blur). So a page that still
   has the focus six seconds later was handed `viking://` and nothing answered:
-  *Viking client is not installed.*, with the installer's address
+  *Viking did not open.*, with the installer's address
   (`VIKING_INSTALL_URL` in `viking.py`, the https form -- Chrome refuses an
   insecure download of an executable). The notice withdraws itself if the
   focus goes later, so a slow first start is not called an absence, and
   nothing is claimed when the focus is simply elsewhere
   (`document.hasFocus()` is false).
+  It does not say *not installed*: Viking writes its link handler
+  (`HKCU\Software\Classes\viking`) the first time a person starts it, not
+  when it is installed, so on a computer where that person has never run
+  Viking the link has no handler either. The notice names both causes and
+  suggests starting Viking once from the Start menu.
 
 If the browser has no session at the identity server, their sign-in page
 replaces the launch page as before and neither notice appears.
@@ -416,7 +421,7 @@ question takes the focus too. The tab closes on either of:
 * **the page being hidden while it is still the page**: Viking's window covers
   the browser, or the user turned to another tab.
 
-It stays open in three cases. While *Viking client is not installed.* is
+It stays open in three cases. While *Viking did not open.* is
 showing, because the installer's address is the point of it (a later loss of
 focus withdraws the notice, as before, and the tab then closes like any
 other). When the browser had no session at the identity server, because the

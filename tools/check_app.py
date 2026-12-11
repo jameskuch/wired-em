@@ -1613,8 +1613,8 @@ def viking(c: Chrome, r: Report, ctx):
     # -- the launch tab ----------------------------------------------------------------------
     launch_page(c, ctx, 'client=viking&then=test')
     r.check('the signed link is launched as the page loads', bool(launches(c)), launches(c))
-    quiet_wait(c, "document.getElementById('head').textContent.includes('not installed')", 15)
-    r.check('nothing answered it: the same message as ever', head_of(c) == 'Viking client is not installed.', head_of(c))
+    quiet_wait(c, "document.getElementById('head').textContent.includes('did not open')", 15)
+    r.check('nothing answered it: the same message as ever', head_of(c) == 'Viking did not open.', head_of(c))
     r.check('Viking Test is offered, not started: only viking:// was launched',
             [u.split('://')[0] for u in launches(c)] == ['viking'], launches(c))
     r.check('the offer is a button that names it', visible(c, 'other') and
@@ -1654,9 +1654,9 @@ def viking(c: Chrome, r: Report, ctx):
     r.check('handed over: no offer of another program', head_of(c) == 'Handed to Viking Test.'
             and not visible(c, 'other'), head_of(c))
     launch_page(c, ctx, 'client=viking')
-    quiet_wait(c, "document.getElementById('head').textContent.includes('not installed')", 15)
+    quiet_wait(c, "document.getElementById('head').textContent.includes('did not open')", 15)
     r.check('with no other program to offer, the message stands alone',
-            head_of(c) == 'Viking client is not installed.' and not visible(c, 'other'), head_of(c))
+            head_of(c) == 'Viking did not open.' and not visible(c, 'other'), head_of(c))
     c.send('Page.navigate', url=f"{ctx.url.rstrip('/')}/open-in-viking?volume={ctx.source}&page=1&client=beta")
     r.check('a program it does not know is refused in words',
             quiet_wait(c, "document.body && document.body.innerText.includes('Unknown Viking client')", 10))

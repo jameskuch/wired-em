@@ -2860,8 +2860,10 @@ here appears.
 - **Choose Viking client…**, right under *Open in Viking* in the same menu
   (Windows only), asks on request and then opens there. It is also how a
   machine with both installed first tells the browser about the second one.
-- *Neither:* the same *Viking client is not installed.* as before, with the
-  signed installer's address.
+- *Neither:* *Viking did not open.*, with the signed installer's address. It
+  says why that happens: Viking is not installed, or it has not been started
+  on this computer yet, because Viking sets up its links the first time it
+  runs. Starting it once from the Start menu fixes the second.
 
 A program found not to answer is left alone for a week, then tried again, so
 an install made since is noticed. Viking's own notes say the two share one

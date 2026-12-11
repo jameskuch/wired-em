@@ -2209,7 +2209,10 @@ def test_the_launch_page_hands_over_from_our_own_origin(signed_in):
     body = response.text
     assert "viking://open?volumeName=RC1&amp;location=769111" in body
     assert "Viking client can only be run on Windows." in body
-    assert "Viking client is not installed." in body
+    assert "Viking did not open." in body
+    # Not "not installed": Viking writes its link handler the first time it
+    # runs, so a machine where it was never started answers the same way.
+    assert "it has not been started on this" in body
     assert "Viking-win-Setup.exe" in body
     # RC1, not a bare 769111: an ID always travels with its volume.
     assert "RC1, at Location 769111." in body
@@ -2276,7 +2279,7 @@ def test_the_launch_page_knows_which_program_to_try_first_and_which_after(signed
     assert 'data-then="test"' in body and 'data-then-name="Viking Test"' in body
     assert 'data-then-target="viking-test://open?volumeName=RC1&amp;location=769111"' in body
     assert "Starting Viking…" in body
-    assert "Viking client is not installed." in body
+    assert "Viking did not open." in body
     assert "Viking-win-Setup.exe" in body
     assert "__SBFSEM_" not in body
 
@@ -2287,7 +2290,7 @@ def test_the_launch_page_knows_which_program_to_try_first_and_which_after(signed
     assert 'data-then="viking"' in body
     assert 'data-then-target="viking://open?volumeName=RC1&amp;location=769111"' in body
     assert "Starting Viking Test…" in body
-    assert "Viking client is not installed." in body
+    assert "Viking did not open." in body
     assert "__SBFSEM_" not in body
 
     # No second program: nothing to fall back to, and the page is as it was.

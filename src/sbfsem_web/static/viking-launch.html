@@ -10,7 +10,9 @@
      a launch takes the focus away from this page -- Chrome's "Open Viking?"
      dialog does, and so does Viking's own window.  A page that still has the
      focus after some seconds was handed viking:// and nothing happened, which
-     on Windows means the client is not installed.  The notice withdraws itself
+     on Windows means the client is not installed or has never been started by
+     this user on this machine: Viking writes its link handler (HKCU) when it
+     first runs, not when it is installed.  The notice withdraws itself
      if the focus goes later, so a slow first start is not called an absence.
 
   Once the link has gone to Viking the tab closes itself, and the render it was
@@ -98,7 +100,9 @@
   <p id="where" class="muted">__SBFSEM_WHERE__</p>
   <p id="says" class="muted">The browser may ask before it starts __SBFSEM_CLIENT_NAME__. This tab then closes
     itself; the render you came from is untouched.</p>
-  <p id="install" class="hide">Install it from here:
+  <p id="install" class="hide">Either it is not installed, or it has not been started on this
+    computer yet: Viking sets up its links the first time it runs. Start it once from the
+    Start menu and try again, or install it from here:
     <a id="installLink" class="url" href="__SBFSEM_INSTALL__">__SBFSEM_INSTALL_TEXT__</a>
     <button id="copy" type="button">Copy address</button></p>
   <p id="other" class="muted hide">Have <span id="otherName">__SBFSEM_THEN_NAME__</span> instead?
@@ -261,16 +265,16 @@
   });
 
   // Long enough for a cold Velopack start to take the focus first: a false
-  // "not installed" is withdrawn a moment later, but it should be rare.
+  // "did not open" is withdrawn a moment later, but it should be rare.
   var WAIT_MS = 6000;
 
   /** Nothing answered: the same message whichever program was tried. */
   function notInstalled() {
-    head.textContent = 'Viking client is not installed.';
+    head.textContent = 'Viking did not open.';
     says.className = 'hide';
     install.className = '';
     slow.className = 'muted';
-    document.title = 'Viking is not installed';
+    document.title = 'Viking did not open';
     // The address is the whole point of this state, so it flares with the
     // heading and can be taken away without retyping it.
     flare(head);

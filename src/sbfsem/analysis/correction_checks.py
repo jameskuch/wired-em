@@ -110,8 +110,10 @@ FIT_MODES = ("curvefit", "all")
 #: Why a cell corrected now is not checked: the correction log's note.
 NO_CURVE_FIT = ("Not checked: corrected by the residual field alone; Viking's service "
                 "no longer runs a curve fit (removed as a default on 2026-10-27)")
-#: How many times wider the neighbor must be, unless asked otherwise: the
-#: extent ratio [Viking-Server]'s fix leaves out (the user's choice, 2026-10-20).
+#: How many times wider the neighbor must be, unless asked otherwise: the 4x
+#: the user chose on 2026-10-20 for a curve-fit rule [Viking-Server] proposed
+#: and reverted before release (Slack #ai 1792522897.715849, 2026-10-23).  It
+#: is this log's own test and is never sent to Viking.
 DEFAULT_RATIO = 4.0
 #: The smallest ratio a scan keeps, and so the smallest that can be asked for.
 MIN_RATIO = 1.0

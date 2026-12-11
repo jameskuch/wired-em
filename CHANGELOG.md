@@ -35,6 +35,17 @@
 - README (Wired, how to deploy without naming the server, contributing), LICENSE.txt (the port's notice beside the original), CONTRIBUTING.md and CITATION.cff (GitHub's *Cite this repository*). CI (`.github/workflows/ci.yml`) now runs on the public copy: Ubuntu with Python 3.11 to 3.13 and macOS with 3.13; Windows joins once the suite has been run there. Tests: `tests/unit/test_publish_public.py` (new, 6: what is left out and replaced, every refusal, and a publish from a real repository and clone that carries only the committed tree).
 - **The first public CI run found that skimage on Apple Silicon draws knife-edge pixels differently.** Its arm64 build fuses `x0*y1 - x1*y0` into one multiply-add (rounding `x1*y0` alone), so on GitHub's macOS runner two of the random-polygon cases came out 11 and 1 pixels away from the fill; `math.fma` reproduces exactly those pixels, and the x86_64 builds (this Mac's Python, the Ubuntu runners, production) match the fill bit for bit. The fill is numpy, which never fuses, so it gives one answer everywhere; where skimage fuses, `tests/unit/test_rasterize.py` now holds it to skimage's rule with each product rounded on its own (`unfused_mask`), and checks that rule against skimage itself wherever skimage does not fuse (+12 tests, all 3,600 random polygons). Rings the library hands to skimage itself (small, not finite, or too large) are still compared with skimage on every platform.
 
+## 2.54.1 — 2026-12-11
+
+### Open in Viking says "Viking did not open", and why
+
+- **When a launch from Open in Viking is answered by nothing, the launch tab now says *Viking did not open.* instead of *Viking client is not installed.*, and names both causes.** Viking writes its link handler (`HKCU\Software\Classes\viking`) the first time a person starts it, not when it is installed, so on a computer where that person has never run Viking the link goes unanswered too, and "not installed" was the wrong diagnosis (found with [Viking] on 2026-09-26 and left unfixed until an audit of open items on 2026-12-11). The notice now suggests starting Viking once from the Start menu and trying again, or installing it; the installer's address, the Viking Test button and the six-second wait are unchanged. 2 of 2 launch-page tests fail on the old page.
+
+### Notes brought up to date
+
+- The bug rules (`.claude/rules/common-bugs.md`) said OData's `Created`/`LastModified` are labeled Pacific. Viking relabeled them `Z` on 2026-10-15, and the code has read them with `odata_utc` since 2.4.0; the rule now says so.
+- Comments in `sbfsem.io.corrections` and `sbfsem.analysis.correction_checks` still expected [Viking-Server] to add a curve-fit extent ratio to `CorrectStructuresRequest` (field 6). That rule was reverted before release (2026-10-23) and Viking removed the curve fit in service 1.5.0; the comments are gone, and the correction log's 4x is described as its own test, never sent to Viking. No behavior changes.
+
 ## 2.54.0 — 2026-12-11
 
 ### Synapse distance: your own groups, pasted from a spreadsheet, and your own colors
