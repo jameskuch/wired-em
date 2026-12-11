@@ -392,12 +392,20 @@ launch some seconds after its page loaded is refused, with the console message
 `Not allowed to launch 'viking-test://…' because a user gesture is required.`
 (also with an "Always allow" profile), and the same launch made in a real click is
 let through. The first launch the page makes as it loads is the one allowed
-without a gesture, as it always was. So after the first program leaves the page
-focused for the whole wait, the notice appears as before and a button offers the
-other one; a timer would fall silently on Chrome's rule. (`tools/check_app.py
---only viking` pins this: it needs a profile with "Always allow" set for the
-server's origin, as headless Chrome on macOS takes no more input once the
-question is open.)
+without a gesture, as it always was. Measured again 2026-12-11 (the same
+Chrome): what it counts is launches, not time. It lets through one launch per
+input, here the click that opened the tab, so the page's own launch uses it up; a
+first launch eight seconds after its page loaded is still let through, and a new
+page's launch with no input since the last one is refused. So after the first
+program leaves the page focused for the whole wait, the notice appears as before
+and a button offers the other one; a timer would fall silently on Chrome's rule.
+(`tools/check_app.py --only viking` pins this without starting any program: the
+launch page reads its links with a stand-in scheme that no program answers, so
+Chrome still asks for each launch and still applies its rule, and a launch it lets
+through ends at "the scheme does not have a registered handler". With
+`--launch-real-viking` the real links go to the operating system, as before, and
+on a Mac with Parallels' shared Windows apps that starts Viking in the VM, which
+a run on 2026-12-11 did.)
 
 **What a page cannot know.** Nothing tells it whether `viking-test://` has a
 handler without launching it. A machine that has both is told apart from one

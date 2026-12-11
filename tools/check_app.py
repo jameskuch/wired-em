@@ -59,7 +59,10 @@ own, and a slow build is held back by a gate on ``api.mesh`` rather than waited 
 * ``viking`` -- Open in Viking and Viking Test: the launch tab tries the signed Viking and, when
   nothing answers, says so and offers Viking Test on a button (a click is the only way Chrome lets
   the second launch through); what each launch saw is kept; the menu asks which program once per
-  session when both have answered, and "Choose Viking client…" asks on request.
+  session when both have answered, and "Choose Viking client…" asks on request.  It starts no
+  program: the launch page's links are stand-ins no program answers (see ``REAL_SCHEMES``), and
+  skipped, with the reason, if one ever does.  ``--launch-real-viking`` hands the real links to
+  the operating system, which on a Mac with Parallels' shared Windows apps starts Viking in the VM.
 * ``voxel`` -- the Voxel size typed into its box (Enter, Escape, a size it cannot read, the
   arrows), the server's estimate on the chip (asked once typing stops), a size past a big cell's
   limits built at the finest that fits it (a small cell beside it keeps its own), the notice, and
@@ -197,6 +200,7 @@ import argparse
 import json
 import math
 import re
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -1497,6 +1501,52 @@ def keys(c: Chrome, r: Report, ctx):
 
 # -- viking -----------------------------------------------------------------------------
 
+# Chrome hands every viking:// or viking-test:// launch it lets through to the operating system,
+# and on a Mac with Parallels' shared Windows apps that starts Viking in the VM: the run of
+# 2026-12-11 14:05 booted it and began a ClickOnce update.  So by default the launch page reads
+# its links with a stand-in scheme (STAND_IN + 'viking://...') that no program answers: each
+# launch is still a navigation the page asks for (Page.frameRequestedNavigation) and still meets
+# Chrome's rule, one launch per input ("Not allowed to launch ... because a user gesture is
+# required"), and one Chrome lets through ends there: "Failed to launch ... because the scheme
+# does not have a registered handler", with nothing handed on (measured, Chrome for Testing 148).
+# Behind that, a guard in every document stops a navigation to the real schemes before Chrome
+# sees it, and the profile has no "Always allow" for them, so one that got past both would first
+# meet Chrome's "Open Viking?" question, which in headless Chrome nobody answers (why the real
+# run seeds the profile).  --launch-real-viking hands the real links over, as before.
+REAL_SCHEMES = ('viking', 'viking-test')
+STAND_IN = 'x-sbfsem-check-'
+
+# In the launch page, before its own script: `main.dataset.target` and `.thenTarget` read with the
+# stand-in schemes; the page's code and the server's links are otherwise as served.
+STAND_IN_LINKS = r"""
+(() => {
+  const swap = (v) => (typeof v === 'string' ? v.replace(/^(viking(?:-test)?):/i, '%s$1:') : v);
+  const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'dataset');
+  Object.defineProperty(HTMLElement.prototype, 'dataset', { ...own, get() {
+    return new Proxy(own.get.call(this), { get: (map, key) => swap(Reflect.get(map, key)) });
+  } });
+})();
+""" % STAND_IN
+
+# In every document of a run that hands nothing over: a navigation to the real schemes is
+# cancelled in the page, so Chrome never sees it, and named on the console (REAL_STOPPED).  It
+# covers location.replace, location.href and a link's click; not a frame's own first load,
+# which the launch page does not use.
+REAL_STOPPED = 'check_app stopped a launch of '
+REAL_LAUNCH_GUARD = r"""
+(() => {
+  if (!window.navigation) return;
+  navigation.addEventListener('navigate', (event) => {
+    if (!/^viking(-test)?:/i.test(event.destination.url)) return;
+    event.preventDefault();
+    console.error(%s + event.destination.url);
+  });
+})();
+""" % json.dumps(REAL_STOPPED)
+
+# The real links that reached the browser, or the guard, before launch_page cleared the events.
+REAL_SEEN: list[str] = []
+
 # The launch tab waits 6 s for the focus to leave before it says nothing answered; the check
 # shortens every timer of 5 s or more so a launch page can be walked through in a second.
 FAST_WAIT = ("(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) =>"
@@ -1560,17 +1610,64 @@ def quiet_wait(c: Chrome, expression: str, seconds: float = 10.0) -> bool:
     return False
 
 
+def as_given(url: str) -> str:
+    """A launched link as the page was given it: its own scheme back in place of the stand-in."""
+    return url[len(STAND_IN):] if url.startswith(STAND_IN) else url
+
+
 def launches(c: Chrome, prefix: str = 'viking') -> list[str]:
-    """The external-protocol links the page asked the browser to open, in order."""
+    """The external-protocol links the page asked the browser to open, in order, as the page was given them."""
     quiet(c, '0')           # events are read while a command waits for its answer
-    return [e['params']['url'] for e in c.events
-            if e.get('method') == 'Page.frameRequestedNavigation' and e['params']['url'].startswith(prefix)]
+    return [url for url in (as_given(e['params']['url']) for e in c.events
+                            if e.get('method') == 'Page.frameRequestedNavigation') if url.startswith(prefix)]
+
+
+def console_lines(c: Chrome, has: str) -> list[str]:
+    """Chrome's own lines, links as launched (the stand-ins show)."""
+    quiet(c, '0')
+    return [e['params']['entry'].get('text', '') for e in c.events
+            if e.get('method') == 'Log.entryAdded' and has in e['params']['entry'].get('text', '')]
 
 
 def refusals(c: Chrome) -> list[str]:
+    """Chrome's refusals of a launch with no input since the last one."""
+    return console_lines(c, 'Not allowed to launch')
+
+
+def no_program(c: Chrome) -> list[str]:
+    """The launches Chrome let through and found no program for (a stand-in's end)."""
+    return console_lines(c, 'does not have a registered handler')
+
+
+def real_links(c: Chrome) -> list[str]:
+    """viking:// and viking-test:// links the browser was asked to open, or the guard stopped."""
     quiet(c, '0')
-    return [e['params']['entry'].get('text', '') for e in c.events
-            if e.get('method') == 'Log.entryAdded' and 'Not allowed to launch' in e['params']['entry'].get('text', '')]
+    found = []
+    for e in c.events:
+        if e.get('method') == 'Page.frameRequestedNavigation':
+            if e['params']['url'].split(':', 1)[0].lower() in REAL_SCHEMES:
+                found.append(e['params']['url'])
+        elif e.get('method') == 'Runtime.consoleAPICalled':
+            said = ' '.join(str(a.get('value', '')) for a in e['params'].get('args', []))
+            if said.startswith(REAL_STOPPED):
+                found.append('stopped: ' + said[len(REAL_STOPPED):])
+    return found
+
+
+def scheme_handlers(schemes) -> dict | None:
+    """The program macOS would open each scheme's links with (None: no program), from LaunchServices,
+    read only; None where it cannot be asked (not macOS)."""
+    if sys.platform != 'darwin':
+        return None
+    script = ("ObjC.import('AppKit'); function run(argv) { return JSON.stringify(argv.map((s) => {"
+              " const app = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString(s + '://'));"
+              " return app.isNil() ? null : ObjC.unwrap(app.path); })); }")
+    try:
+        done = subprocess.run(['osascript', '-l', 'JavaScript', '-e', script, *schemes],
+                              capture_output=True, text=True, timeout=30, check=True)
+        return dict(zip(schemes, json.loads(done.stdout), strict=True))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
 
 
 def memory_of(c: Chrome) -> dict:
@@ -1589,17 +1686,21 @@ def visible(c: Chrome, ident: str) -> bool:
 def launch_page(c: Chrome, ctx, query: str) -> None:
     """Open the launch tab's page in this tab, as Windows, with its waits shortened.
 
-    The page is reached by a script with no gesture, which is how Chrome then refuses the
-    launch the page makes as it loads ("a user gesture is required"): a launch it allowed
-    would leave headless Chrome on macOS with a question nobody can answer, and a page that
-    takes no input.  The page cannot tell: no program takes the focus either way.
+    The page is reached by a script with no gesture.  Chrome lets through one launch per input,
+    whatever the time since the page loaded: the first launch of a fresh browser passes, and
+    each later one without a real click since the last is refused ("a user gesture is
+    required").  The page cannot tell: no program takes the focus either way.  Unless
+    --launch-real-viking, its links are the stand-ins (STAND_IN_LINKS), so the one Chrome lets
+    through reaches no program.
     """
     c.emulate('windows')
     c.send('Emulation.setFocusEmulationEnabled', enabled=True)     # a headless page has no focus to lose
     base = ctx.url.rstrip('/')
     c.send('Page.navigate', url=f'{base}/api/build')
     quiet_wait(c, "document.readyState === 'complete'", 20)
-    ident = c.send('Page.addScriptToEvaluateOnNewDocument', source=CLEAR + FAST_WAIT)['identifier']
+    links = '' if ctx.launch_real_viking else STAND_IN_LINKS
+    ident = c.send('Page.addScriptToEvaluateOnNewDocument', source=CLEAR + FAST_WAIT + links)['identifier']
+    REAL_SEEN.extend(real_links(c))
     c.events.clear()
     target = f'{base}/open-in-viking?volume={ctx.source}&location=769111&page=1&{query}'
     quiet(c, f'location.href = {json.dumps(target)}')
@@ -1610,6 +1711,27 @@ def launch_page(c: Chrome, ctx, query: str) -> None:
 
 def viking(c: Chrome, r: Report, ctx):
     r.start('viking: the launch tab, and Viking Test')
+    if ctx.launch_real_viking:
+        handlers = scheme_handlers(REAL_SCHEMES) or {}
+        print('--launch-real-viking: the launch tab\'s links go to the real programs: '
+              + '; '.join(f'{s}:// opens {handlers.get(s) or "no program known"}' for s in REAL_SCHEMES))
+        viking_launch_tab(c, r, ctx)
+    else:
+        stand_ins = [STAND_IN + s for s in REAL_SCHEMES]
+        handlers = scheme_handlers(stand_ins)
+        if handlers is None:
+            print('(not asked which program answers the stand-in links: not macOS; Chrome asks before '
+                  'starting one, and no one answers)')
+        taken = {s: p for s, p in (handlers or {}).items() if p}
+        if taken:       # someone registered the made-up schemes: a launch could start that program
+            r.skip("the launch tab's checks", 'a program answers the stand-in links, so a launch could '
+                   f'start it: {taken}; --launch-real-viking runs them with the real links')
+        else:
+            viking_launch_tab(c, r, ctx)
+    viking_menu(c, r, ctx)
+
+
+def viking_launch_tab(c: Chrome, r: Report, ctx):
     # -- the launch tab ----------------------------------------------------------------------
     launch_page(c, ctx, 'client=viking&then=test')
     r.check('the signed link is launched as the page loads', bool(launches(c)), launches(c))
@@ -1627,18 +1749,24 @@ def viking(c: Chrome, r: Report, ctx):
 
     box = quiet(c, "(() => { const b = document.getElementById('tryOther').getBoundingClientRect();"
                    " return [b.left + b.width / 2, b.top + b.height / 2]; })()")
-    # The rule this design stands on, in this Chrome: a script that starts a launch seconds after
-    # its page loaded is refused, and a click is not.
-    quiet(c, "location.replace('viking-test://by-a-timer')")
+    # The rule this design stands on, in this Chrome: one launch per input, however long the page
+    # has been open.  The page's own launch has had it, so a script's launch now is refused (as the
+    # page's timer would be), and a click's is not.
+    timer = ('' if ctx.launch_real_viking else STAND_IN) + 'viking-test://by-a-timer'
+    quiet(c, 'location.replace(%s)' % json.dumps(timer))
     time.sleep(0.2)
     r.check('a launch a script starts with no gesture is refused ("a user gesture is required")',
             len(refusals(c)) == 1 and 'by-a-timer' in refusals(c)[0], refusals(c))
     c.press(box[0], box[1])                                         # a real click: a gesture
     c.release(box[0], box[1])
     time.sleep(0.4)
+    # Let through: handed to Viking Test with --launch-real-viking; otherwise Chrome looked for a
+    # program for the stand-in and found none.
     r.check('a click on the button launches viking-test:// and Chrome lets it through',
             any(u.startswith('viking-test://open?volumeName=') for u in launches(c))
-            and len(refusals(c)) == 1, (launches(c), refusals(c)))
+            and len(refusals(c)) == 1 and (ctx.launch_real_viking or any(
+                f"'{STAND_IN}viking-test://open?volumeName=" in line for line in no_program(c))),
+            (launches(c), refusals(c), no_program(c)))
     quiet(c, "window.dispatchEvent(new Event('blur'))")             # the program takes the focus
     r.check('and when it answers, the page says it was handed to Viking Test',
             head_of(c) == 'Handed to Viking Test.', head_of(c))
@@ -1660,7 +1788,13 @@ def viking(c: Chrome, r: Report, ctx):
     c.send('Page.navigate', url=f"{ctx.url.rstrip('/')}/open-in-viking?volume={ctx.source}&page=1&client=beta")
     r.check('a program it does not know is refused in words',
             quiet_wait(c, "document.body && document.body.innerText.includes('Unknown Viking client')", 10))
+    if not ctx.launch_real_viking:
+        real = REAL_SEEN + real_links(c)
+        r.check('and no program was started: Chrome was given the stand-ins, never a viking:// or viking-test:// link',
+                not real, real)
 
+
+def viking_menu(c: Chrome, r: Report, ctx):
     # -- the menu ----------------------------------------------------------------------------
     c.emulate('windows')
     c.goto(ctx.url, extra_script=CLEAR + SPY_OPEN)
@@ -5226,17 +5360,27 @@ def main() -> int:
     parser.add_argument('--big-source', default='RPC1')
     parser.add_argument('--only', help='comma list of: ' + ', '.join(SECTIONS))
     parser.add_argument('--shots', help='annodepth: write its pictures (the 3D view) into this folder')
+    parser.add_argument('--launch-real-viking', action='store_true',
+                        help="viking: hand the launch tab's viking:// and viking-test:// links to the operating "
+                             "system, which starts Viking and Viking Test where they are installed (on a Mac with "
+                             "Parallels' shared Windows apps, in the VM); by default the links are stand-ins no "
+                             'program answers, and nothing is started')
     parser.add_argument('-v', '--verbose', action='store_true')
     args = parser.parse_args()
     wanted = [s for s in SECTIONS if s in set((args.only or ','.join(SECTIONS)).split(','))]
     report = Report(args.verbose)
     chrome = find_chrome(args.chrome)
-    # "Always allow" for the server's origin, as a person who has ticked it has: with the question
-    # open, headless Chrome on macOS takes no more input (the Viking section needs a real click).
-    origin = '{0.scheme}://{0.netloc}'.format(urllib.parse.urlsplit(args.url))
-    page = Chrome(chrome, 1440, 900, preferences={'protocol_handler': {
-        'allowed_origin_protocol_pairs': {origin: {'viking': True, 'viking-test': True}}}})
+    if args.launch_real_viking:
+        # "Always allow" for the server's origin, as a person who has ticked it has: with the question
+        # open, headless Chrome on macOS takes no more input (the Viking section needs a real click).
+        origin = '{0.scheme}://{0.netloc}'.format(urllib.parse.urlsplit(args.url))
+        page = Chrome(chrome, 1440, 900, preferences={'protocol_handler': {
+            'allowed_origin_protocol_pairs': {origin: dict.fromkeys(REAL_SCHEMES, True)}}})
+    else:
+        page = Chrome(chrome, 1440, 900)     # no "Always allow": see REAL_SCHEMES
     try:
+        if not args.launch_real_viking:     # the guard, in every document from here on
+            page.send('Page.addScriptToEvaluateOnNewDocument', source=REAL_LAUNCH_GUARD)
         for name in wanted:
             try:
                 SECTIONS[name](page, report, args)
