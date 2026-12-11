@@ -1496,6 +1496,8 @@ def test_synapse_distances_endpoint(client, faked_viking):
     short = client.get(f"{base}?reference=soma,first_branch&figures=false").json()
     assert [r["kind"] for r in short["references"]] == ["soma"]
     assert "no branch point" in short["warnings"][0]
+    # The bare API keeps MATLAB's defaults; the card asks for the smoothed path itself.
+    assert short["metric"] == "path" and short["placement"] == "annotation"
     body = client.get(f"{base}?reference=soma,first_branch&at=first_branch&placement=segment"
                       "&metric=radial&group_by=type_partner_class&min_branch_um=1").json()
     assert body["source"] == "NeitzInferiorMonkey" and body["neuron_id"] == 943

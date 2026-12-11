@@ -353,8 +353,8 @@ def smoothed_graph(skeleton: _Skeleton, half_window: int = SMOOTH_HALF_WINDOW) -
     Section-to-section jitter in X and Y adds length a process does not have:
     on Inferior c21768 the axon from the soma to its first branch point is
     98.3 µm with no section correction and 58.3 µm with Viking's; smoothed,
-    52.2 and 50.3 µm (2026-12-10).  Only lengths change; nothing is drawn or
-    stored at the smoothed positions.
+    47.8 and 47.5 µm, against 42.2 µm in a straight line (2026-12-10).  Only
+    lengths change; nothing is drawn or stored at the smoothed positions.
     """
     graph = skeleton.graph.copy()
     if half_window <= 0:

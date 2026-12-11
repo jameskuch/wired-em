@@ -15,7 +15,7 @@ const jsDir = process.env.SBFSEM_JS_DIR
     'src', 'sbfsem_web', 'static', 'js');
 const {
   MEASURES, GROUPINGS, POINTS, parseLocationIds, referenceParam, shownPoint, distanceQuery,
-  referenceText, summaryRows,
+  referenceText, summaryRows, DEFAULT_SETTINGS,
 } = await import(pathToFileURL(path.join(jsDir, 'synapsedistance.js')).href);
 
 const cases = [];
@@ -59,6 +59,16 @@ test('the query is the server\'s names, segment placement, at the point shown', 
   });
   assert.equal(distanceQuery({ point: 'soma', locationIds: [], metric: 'path', groupBy: 'type',
     downstreamOnly: true, minBranchUm: 5 }, '899128').at, '899128');
+});
+
+test('the card opens on the smoothed path from the first branch point', () => {
+  // 2.53.1: the raw path counts section-to-section jitter as length.
+  assert.equal(DEFAULT_SETTINGS.metric, 'path_smoothed');
+  assert.equal(DEFAULT_SETTINGS.point, 'first_branch');
+  const q = distanceQuery({ ...DEFAULT_SETTINGS, locationIds: [] });
+  assert.equal(q.metric, 'path_smoothed');
+  assert.equal(q.at, 'first_branch');
+  assert.ok(MEASURES.some((m) => m[0] === DEFAULT_SETTINGS.metric));
 });
 
 test('a reference names its volume with its Location ID', () => {

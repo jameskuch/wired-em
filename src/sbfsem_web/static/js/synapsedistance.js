@@ -102,16 +102,21 @@ export function summaryRows(groups) {
   ]);
 }
 
+/**
+ * A card's choices when it first opens for a cell.  The measure is the smoothed
+ * path: the raw one counts section-to-section jitter as length (2.53.1, the
+ * user's choice).  The library and the bare API keep MATLAB's raw path.
+ */
+export const DEFAULT_SETTINGS = Object.freeze({
+  point: 'first_branch', locationIds: Object.freeze([]), metric: 'path_smoothed', groupBy: 'type',
+  downstreamOnly: true, minBranchUm: 5,
+});
+
 /** Every card's choices, kept per cell while the page is open. */
 const remembered = new Map();
 
 function settingsFor(key) {
-  if (!remembered.has(key)) {
-    remembered.set(key, {
-      point: 'first_branch', locationIds: [], metric: 'path', groupBy: 'type',
-      downstreamOnly: true, minBranchUm: 5,
-    });
-  }
+  if (!remembered.has(key)) remembered.set(key, { ...DEFAULT_SETTINGS, locationIds: [] });
   return remembered.get(key);
 }
 

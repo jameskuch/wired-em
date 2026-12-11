@@ -3924,7 +3924,8 @@ of the cell from above with its synapses, a table of the groups, and the files.
   from above draws each link as wide as its annotations, which helps choose.
 
 **Measure** is one of four distances, in microns; every row of the table
-carries all four:
+carries all four. The card opens on **Along the skeleton, smoothed**; the
+library and the API keep MATLAB's raw path as their default:
 
 | Measure | What it is |
 |---|---|
@@ -3938,12 +3939,22 @@ wander a little in X and Y from section to section, and every wander adds to a
 path measured link by link. The section correction (the Registration
 setting) takes much of it out, but not all. On Inferior c21768 the axon from
 the soma to its first branch point measures 98.3 µm along the skeleton without
-the correction and 58.3 µm with it; smoothed, 52.2 and 50.3 µm. A synapse's
+the correction and 58.3 µm with it; smoothed, 47.8 and 47.5 µm. A straight
+line between the two is 42.2 µm, and no path can be shorter: the raw path is
+1.38 times that with the correction and 2.33 times without it, the smoothed
+one 1.13 times either way (c19235: 47.4 µm straight, 63.0 raw, 50.8
+smoothed). Averaged over more annotations the length keeps falling slowly, as
+real bends begin to straighten; the two settings' tracings agree from about
+12 annotations on either side, at 47 to 48 µm, where the smoothed path
+already sits. A synapse's
 distance from the branch point changes by 7.2 µm at the median (12.8 at most)
 between the two Registration settings along the raw skeleton, by 0.3 (1.2 at
 most) along the smoothed one, and by 0.2 at most radially. On c19235: 4.3
 (8.6), 0.2 (2.0), 0.2. So for a figure, use the smoothed path or the radial
-distance, and say which; the raw path is there because it is MATLAB's measure.
+distance, and say which; the raw path is there because it is MATLAB's
+measure. From the branch point the raw path is longer than the smoothed one
+by 4.5 µm at the median on c21768 and 1.3 µm on c19235; from the soma, by
+12 to 13 µm.
 
 **Where a synapse sits on the skeleton.** A synapse is its own annotation
 (the one the rest of the app uses for it: the section nearest the middle of

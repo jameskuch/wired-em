@@ -297,7 +297,8 @@ How far each synapse of a loaded neuron is from one or more points on it
   of the skeleton; the web app's).
 - `metric`: the measure the groups and the box plot show: `path` (along the
   skeleton, default), `path_smoothed` (along the skeleton with X and Y
-  averaged over 5 annotations either side along unbranched runs), `radial`
+  averaged over 5 annotations either side along unbranched runs; the web
+  app's), `radial`
   (straight, in the section plane) or `straight` (straight, 3-D). Every row
   carries all four.
 - `group_by`: `type` (default), `partner_class`, `partner`,
