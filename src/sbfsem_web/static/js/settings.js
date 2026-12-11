@@ -80,6 +80,11 @@ export const STORAGE_GROUPS = [
   },
   { id: 'connectivity', label: 'Connectivity query', help: 'The last query on the Connectivity tab', keys: ['sbfsem.connectivity.query'] },
   {
+    id: 'synapse-distance', label: 'Synapse distance groups and colors',
+    help: 'The groups you pasted into the Synapse distance card (per cell, the last 50) and the colors you chose for its groups (per volume)',
+    keys: ['sbfsem:synapse-groups', 'sbfsem:synapse-colors'],
+  },
+  {
     id: 'report', label: 'Report options',
     help: 'Render compare’s report: the viewpoints, sign, paper and what to include, as last chosen',
     keys: ['sbfsem:compare-report'],

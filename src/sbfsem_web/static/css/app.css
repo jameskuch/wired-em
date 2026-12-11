@@ -2175,6 +2175,18 @@ details.editor[open] > summary { color: inherit; }
 .distance-figures img { background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
   max-width: 100%; height: auto; flex: 0 1 auto; max-height: 720px; object-fit: contain; }
 .card .card-tools .field input[type="text"] { margin-left: 4px; }
+/* Synapse distance: the pasted groups, and each group's color beside its numbers. */
+.distance-groups { margin: 8px 0; }
+.distance-groups .field { display: block; }
+.distance-groups textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px;
+  font-family: var(--mono); font-size: 12px; tab-size: 16; resize: vertical; }
+.distance-groups .actions { margin-top: 6px; align-items: center; }
+td.distance-color { white-space: nowrap; }
+td.distance-color input[type="color"] { width: 26px; height: 20px; padding: 0; border: 1px solid var(--line);
+  vertical-align: middle; background: none; cursor: pointer; }
+td.distance-color input[type="text"] { width: 7.5ch; margin-left: 4px; font-family: var(--mono);
+  font-size: 11px; }
+td.distance-color input.error { border-color: var(--danger); }
 .report-tools {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px;
 }

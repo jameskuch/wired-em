@@ -1105,12 +1105,16 @@ export const api = {
     getJSON(`/api/neurons/${source}/${id}/linked-neurons${q(opts)}`, `linked neurons of c${id}…`),
   linkedNeuronsUrl: (source, id, fmt, opts = {}) =>
     withCopy(`/api/neurons/${source}/${id}/linked-neurons.${fmt}${q(opts)}`),
-  /** How far each synapse is from the soma, the first branch point or a Location ID. */
-  synapseDistances: (source, id, opts = {}) =>
-    getJSON(`/api/neurons/${source}/${id}/synapse-distances${q(opts)}`, `synapse distances of c${id}…`),
-  /** The table (csv, xlsx) or a figure (box.png, topdown.svg, ...) as a download. */
-  synapseDistancesUrl: (source, id, fmt, opts = {}) =>
-    withCopy(`/api/neurons/${source}/${id}/synapse-distances.${fmt}${q(opts)}`),
+  /**
+   * How far each synapse is from the soma, the first branch point or a Location ID,
+   * by POST: the body carries a person's pasted groups and colors (synapsedistance.js
+   * `distanceBody`), too long for a link.
+   */
+  synapseDistances: (source, id, body) =>
+    postJSON(`/api/neurons/${source}/${id}/synapse-distances`, body, `synapse distances of c${id}…`),
+  /** The table (csv, xlsx) or a figure (box.png, topdown.svg, ...), saved as a download. */
+  synapseDistancesFile: (source, id, fmt, body, filename) =>
+    postDownload(`/api/neurons/${source}/${id}/synapse-distances.${fmt}`, body, filename),
   /** A Graffinity path query: the paths plus both overviews of them. */
   connectivity: (body) =>
     request('/api/connectivity/query', {

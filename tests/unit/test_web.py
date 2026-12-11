@@ -1544,6 +1544,60 @@ def test_synapse_distances_downloads(client, faked_viking):
     assert client.get(f"{base}.gif{query}").status_code == 400
 
 
+def test_synapse_distances_named_groups_and_colors(client, faked_viking):
+    """2.54.0: a person's own groups (synapse or partner cell IDs) and colors, by POST."""
+    import io
+
+    from openpyxl import load_workbook
+
+    base = "/api/neurons/i/943/synapse-distances"
+    plain = client.post(base, json={"reference": "soma", "placement": "segment", "figures": False,
+                                    "downstream_only": False}).json()
+    assert plain["named_groups"] == [] and plain["ids_not_found"] == []
+    assert all(g["color"].startswith("#") and len(g["color"]) == 7 for g in plain["groups"])
+    rows = plain["rows"]
+    synapse = rows[0]["synapse_id"]
+    partner = next(r["partner_id"] for r in rows if r["partner_id"] is not None)
+    body = {"reference": "soma", "placement": "segment", "group_by": "group",
+            "downstream_only": False, "show_ungrouped": True,
+            "groups": [{"name": "Mine", "ids": [synapse]}, {"name": "Partner", "ids": [partner]},
+                       {"name": "Nobody", "ids": [1]}],
+            "colors": {"Mine": "#123456", "Ribbon output": "#abc"}}
+    answer = client.post(base, json=body).json()
+    assert answer["group_by"] == "group" and answer["show_ungrouped"]
+    named = {g["name"]: g for g in answer["named_groups"]}
+    assert named["Mine"]["synapse_ids"] == 1 and named["Mine"]["synapses"] == 1
+    assert named["Partner"]["partner_ids"] == 1 and named["Partner"]["synapses"] >= 1
+    assert named["Nobody"]["not_found"] == [1] and answer["ids_not_found"] == [1]
+    shown = {g["group"]: g for g in answer["groups"]}
+    # The groups in the order given, an empty one with n = 0, the rest last.
+    assert list(shown)[:3] == ["Mine", "Partner", "Nobody"] and shown["Nobody"]["n"] == 0
+    assert shown["Mine"]["color"] == "#123456"
+    assert answer["box_png"] and answer["topdown_png"]
+    assert any("Mine" in r["groups"] for r in answer["rows"] if r["synapse_id"] == synapse)
+
+    # The downloads carry them: the table's Groups column, the workbook's sheets, the figures.
+    header = client.post(f"{base}.csv", json=body).text.splitlines()[0]
+    assert header.endswith(",Groups")
+    xlsx = client.post(f"{base}.xlsx", json=body)
+    book = load_workbook(io.BytesIO(xlsx.content))
+    assert {"Groups", "Colors"} <= set(book.sheetnames)
+    assert ("Mine", "#123456") in set(book["Colors"].iter_rows(min_row=2, max_col=2, values_only=True))
+    assert 'c943-NeitzInferiorMonkey-synapse-distances.xlsx' in xlsx.headers["content-disposition"]
+    assert client.post(f"{base}.box.png", json=body).content.startswith(b"\x89PNG")
+    assert client.post(f"{base}.topdown.svg", json=body).status_code == 200
+
+    # What is refused, and why.
+    assert client.post(base, json={**body, "colors": {"Mine": "red"}}).status_code == 400
+    assert "at least one group" in client.post(base, json={**body, "groups": []}).json()["detail"]
+    assert client.post(base, json={**body, "group_by": "colour"}).status_code == 422
+    assert client.post(base, json={**body, "groups": [{"name": "", "ids": [1]}]}).status_code == 422
+    assert client.post(base, json={**body, "groups": [{"name": "x", "ids": [0]}]}).status_code == 400
+    many = [{"name": f"g{k}", "ids": list(range(1, 201))} for k in range(101)]   # 20,200 IDs
+    assert client.post(base, json={**body, "groups": many}).status_code == 400
+    assert client.post(f"{base}.gif", json=body).status_code == 400
+
+
 def test_connectivity_query_endpoint(client, faked_viking):
     body = client.post("/api/connectivity/query", json={
         "source": "i", "hops": 2, "start_ids": [943],

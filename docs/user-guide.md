@@ -3989,11 +3989,62 @@ soma every synapse is past it.
   a partner with no label is *(no label)* when grouped by label, and a
   synapse with no partner is *(not linked)*; these groups come last.
 - **Synapse type and partner class** / **label** split each type by partner.
+- **My groups (pasted)**: groups you name, pasted from a spreadsheet (below).
 
 Each box runs from the 25th to the 75th percentile with the median as its
 line, and its whiskers reach the smallest and largest distance (the figure's
 style). The table under the figures gives the same numbers: n, median,
 quartiles and range.
+
+**My groups.** When labels in Viking are not the groups of a paper ("SAC" and
+"SAC (SSP)", or an amacrine label with someone's initials after it), paste the
+groups instead. Choose **My groups (pasted)** under Group by, copy the cells
+from the spreadsheet and paste them into the box, then **Apply**. The box
+takes either layout, and says what it read before you apply it:
+
+- **One row per ID**: the group's name in the first column and an ID in the
+  next (or several IDs in one cell, separated by spaces, commas or
+  semicolons). A first row with no IDs, a header, is skipped, and rows with
+  the same name are one group. Typed by hand, `SAC: 19236, 19238` works too.
+- **One column per group**: the group's name in the first row and its IDs
+  below it.
+
+Each ID is a Structure ID in the cell's volume, and there are two kinds:
+**a synapse of this cell** (the table's `SynapseID`, the ID Viking shows for
+the synapse) puts that synapse in the group; **a partner cell** puts in every
+synapse of this cell linked to that partner. Both are numbered in one
+sequence, so neither is mistaken for the other; a Location ID is not taken.
+Copy only the group column and one ID column: a cell ID beside a synapse ID
+on the same row would bring in all of that partner's synapses. A `c` before
+an ID and Excel's thousands comma (`19,235`) are read as the number.
+
+The line under the facts says how many IDs matched as synapses and as partner
+cells, lists the IDs found on neither (a typo, another cell's synapse, an ID
+in another volume) without stopping, and counts the synapses in more than one
+group (each is a dot in every group it is in) and those in none. The ones in
+none are left out of the plot unless **Show synapses in no group** is ticked,
+which adds a gray box for them. Boxes are in the order pasted, and a group
+with no synapses past the point is still listed, with n = 0.
+
+The paste is kept in this browser for the cell (the last 50 cells), not on
+the server: open the card again and it is there. Settings → This browser
+lists it under *Synapse distance groups and colors*.
+
+**Colors.** Each group in the table has a swatch: click it to choose a color,
+or type a hex code (`#1f77b4`) in the box beside it. The box plot, the view
+from above and the files take the new color. A color is kept in this browser
+for the group's name on that volume, so "SAC" is the same red on every cell
+of Inferior Monkey and under every grouping that has a group of that name. In
+the paste, a cell holding a hex code sets that group's color (in the column
+layout, a row of colors under the names). **Default colors** forgets the
+colors chosen for the groups shown. Unchosen, synapse types keep the 3D
+view's colors, partner classes theirs, and labels and pasted groups take a
+palette of 18 colors in order, passing over any close to a color you chose;
+groups with no partner, label, class or group are gray.
+
+With your groups, the view from above colors each synapse by its group: one
+in two groups is filled in the first's color and ringed in the second's, one
+in none is small and gray.
 
 **Positions.** The distances are between the annotations where this tab draws
 them, so the tab's Registration setting (live registration and section
@@ -4013,11 +4064,16 @@ correction) decides; the line under the facts names it, and so do the files.
   `OffsetFromSkeleton_um`); its section and X, Y, Z in µm; and the positions.
   The .xlsx adds a summary sheet per point (the measure and grouping shown)
   and an About sheet: how each point was found, the positions, the version,
-  and every column defined.
+  and every column defined. With your groups, every row has a `Groups` column
+  (the groups its synapse is in, separated by "; "), a **Groups** sheet lists
+  each group with the IDs given, how many matched as synapses and as partners,
+  those not found and the synapses counted, and a **Colors** sheet gives each
+  group's color as a hex code and as a filled cell.
 - **Box plot** and **Top-down** as .png, .pdf or .svg. The view from above is
   from +Z with X to the right and Y up, as the 3D view's XY1 view: the
   skeleton, the soma at its size, each synapse colored by type (the colors of
-  the 3D view), the points marked in red, and a scale bar.
+  the 3D view, or the ones you chose) or by your groups, the points marked in
+  red, and a scale bar.
 
 From Python:
 

@@ -15,7 +15,8 @@ const jsDir = process.env.SBFSEM_JS_DIR
     'src', 'sbfsem_web', 'static', 'js');
 const {
   MEASURES, GROUPINGS, POINTS, parseLocationIds, referenceParam, shownPoint, distanceQuery,
-  referenceText, summaryRows, DEFAULT_SETTINGS,
+  referenceText, summaryRows, DEFAULT_SETTINGS, parseGroups, idsInCell, normalizeHex, describeParsed,
+  loadGroupsText, storeGroupsText, loadColors, storeColors, distanceBody, matchLines, GROUPS_KEY, COLORS_KEY,
 } = await import(pathToFileURL(path.join(jsDir, 'synapsedistance.js')).href);
 
 const cases = [];
@@ -24,7 +25,7 @@ const test = (name, fn) => cases.push([name, fn]);
 test('the menus name what the server takes', () => {
   assert.deepEqual(MEASURES.map((m) => m[0]), ['path', 'path_smoothed', 'radial', 'straight']);
   assert.deepEqual(GROUPINGS.map((g) => g[0]).sort(),
-    ['partner', 'partner_class', 'type', 'type_partner', 'type_partner_class']);
+    ['group', 'partner', 'partner_class', 'type', 'type_partner', 'type_partner_class']);
   assert.deepEqual(POINTS.map((p) => p[0]), ['soma', 'first_branch', 'location']);
   for (const [, , help] of MEASURES) assert.ok(help.length > 40);
 });
@@ -94,6 +95,125 @@ test('summary rows: median, quartiles and range to 0.1 µm, a dash for nothing',
     ['Ribbon output', '65', '71.4', '35.8–78.1', '4.3–89.0'],
     ['Unknown', '0', '—', '—–—', '—–—'],
   ]);
+});
+
+/** A stand-in for localStorage. */
+function memoryStore() {
+  const data = new Map();
+  return {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k),
+    data,
+  };
+}
+
+test('a cell of IDs: several per cell, Excel\'s thousands comma, a leading c; anything else is not IDs', () => {
+  assert.deepEqual(idsInCell('19236'), [19236]);
+  assert.deepEqual(idsInCell(' 19236 19238; 19240, 19242 '), [19236, 19238, 19240, 19242]);
+  assert.deepEqual(idsInCell('19,235'), [19235]);
+  assert.deepEqual(idsInCell('1,234,567'), [1234567]);
+  assert.deepEqual(idsInCell('c19235'), [19235]);
+  for (const text of ['SAC', 'SAC 1', '', '#ff0000', '12.5', '-3']) assert.equal(idsInCell(text), null, text);
+});
+
+test('colors are #rrggbb, three digits doubled, the # optional', () => {
+  assert.equal(normalizeHex('#ABC'), '#aabbcc');
+  assert.equal(normalizeHex('1f77b4'), '#1f77b4');
+  assert.equal(normalizeHex(' #1F77B4 '), '#1f77b4');
+  for (const text of ['red', '#12345', '#ggg', '', null]) assert.equal(normalizeHex(text), null);
+});
+
+test('a paste with one row per ID: a header skipped, names merged, a color cell kept', () => {
+  const parsed = parseGroups('Group\tSynapse ID\nSAC\t19236\nwf AC\t19240\t#123\nSAC\t19238\nSAC\t19236\n');
+  assert.equal(parsed.layout, 'rows');
+  assert.deepEqual(parsed.problems, []);
+  assert.deepEqual(parsed.groups, [
+    { name: 'SAC', ids: [19236, 19238], color: null },
+    { name: 'wf AC', ids: [19240], color: '#112233' },
+  ]);
+  assert.match(describeParsed(parsed), /^2 groups, 3 IDs \(read as one row per ID or group\): SAC \(2\), wf AC \(1\)\.$/);
+  // Windows line ends, and "Name: IDs" lines typed by hand.
+  assert.deepEqual(parseGroups('SAC\t1\r\nAII\t2 3\r\n').groups.map((g) => g.ids), [[1], [2, 3]]);
+  assert.deepEqual(parseGroups('SAC: 1, 2, 3\nAII: 4').groups,
+    [{ name: 'SAC', ids: [1, 2, 3], color: null }, { name: 'AII', ids: [4], color: null }]);
+});
+
+test('a paste with one column per group: names on top, IDs below, a color under a name', () => {
+  const parsed = parseGroups('SAC\twf AC\tAII\n#d62728\t\t\n19236\t19240\t\n19238\t\t\n');
+  assert.equal(parsed.layout, 'columns');
+  assert.deepEqual(parsed.groups, [
+    { name: 'SAC', ids: [19236, 19238], color: '#d62728' },
+    { name: 'wf AC', ids: [19240], color: null },
+    { name: 'AII', ids: [], color: null },   // a name with nothing under it is still a group
+  ]);
+  // One column, no tabs: the name, then an ID a line.
+  assert.deepEqual(parseGroups('SAC\n1\n2\n').groups, [{ name: 'SAC', ids: [1, 2], color: null }]);
+});
+
+test('a paste that cannot be read says which line', () => {
+  assert.match(parseGroups('1\n2').problems[0], /No group names/);
+  const rows = parseGroups('Group\tID\nSAC\t1\n\t2\nAII\tnotes\n');
+  assert.deepEqual(rows.groups, [{ name: 'SAC', ids: [1], color: null }]);
+  assert.deepEqual(rows.problems, ['Line 3: no group name before the IDs.', 'Line 4: no IDs after "AII".']);
+  assert.deepEqual(parseGroups('').groups, []);
+  assert.equal(describeParsed(parseGroups('')), 'No groups yet.');
+  const many = Array.from({ length: 201 }, (_, k) => `g${k}\t${k + 1}`).join('\n');
+  assert.match(parseGroups(many).problems.at(-1), /201 groups: at most 200/);
+});
+
+test('the pastes are kept per cell, the last 50; the colors per volume', () => {
+  const store = memoryStore();
+  assert.equal(loadGroupsText(store, 'i', 21768), '');
+  storeGroupsText(store, 'i', 21768, 'SAC\t1');
+  assert.equal(loadGroupsText(store, 'i', 21768), 'SAC\t1');
+  assert.equal(loadGroupsText(store, 'i', 19235), '');
+  storeGroupsText(store, 'i', 21768, '  ');   // emptied: forgotten
+  assert.equal(JSON.parse(store.getItem(GROUPS_KEY))['i:21768'], undefined);
+  for (let k = 0; k < 55; k += 1) storeGroupsText(store, 'i', k, `g\t${k + 1}`);
+  const kept = Object.keys(JSON.parse(store.getItem(GROUPS_KEY)));
+  assert.equal(kept.length, 50);
+  assert.equal(kept[0], 'i:5');
+
+  storeColors(store, 'i', { SAC: '#ABC', 'wf AC': '1f77b4' });
+  storeColors(store, 'r', { SAC: '#000000' });
+  assert.deepEqual(loadColors(store, 'i'), { SAC: '#aabbcc', 'wf AC': '#1f77b4' });
+  storeColors(store, 'i', { SAC: null, bad: 'red' });
+  assert.deepEqual(loadColors(store, 'i'), { 'wf AC': '#1f77b4' });
+  assert.deepEqual(loadColors(store, 'r'), { SAC: '#000000' });
+  // A broken store reads as empty, and no storage at all is no error.
+  store.setItem(COLORS_KEY, '{oops');
+  assert.deepEqual(loadColors(store, 'i'), {});
+  assert.deepEqual(loadColors(null, 'i'), {});
+  assert.equal(storeColors(null, 'i', { SAC: '#000' }), false);
+});
+
+test('the body: typed settings, the groups only when grouping by them, the colors', () => {
+  const groups = [{ name: 'SAC', ids: [1, 2], color: '#ff0000' }];
+  const settings = { ...DEFAULT_SETTINGS, locationIds: [], groupBy: 'group', showUngrouped: true };
+  const body = distanceBody(settings, { groups, colors: { SAC: '#ff0000' } });
+  assert.deepEqual(body, {
+    reference: 'soma,first_branch', placement: 'segment', metric: 'path_smoothed', group_by: 'group',
+    at: 'first_branch', downstream_only: true, min_branch_um: 5, figures: true,
+    groups: [{ name: 'SAC', ids: [1, 2] }], colors: { SAC: '#ff0000' }, show_ungrouped: true,
+  });
+  const byType = distanceBody({ ...settings, groupBy: 'type' }, { at: '899128', groups, figures: false });
+  assert.deepEqual([byType.groups, byType.at, byType.figures], [[], '899128', false]);
+});
+
+test('what the groups matched, in words', () => {
+  assert.deepEqual(matchLines({ named_groups: [] }), []);
+  const lines = matchLines({
+    neuron_id: 21768, show_ungrouped: false, n_before_point: 1, n_in_several: 3, n_ungrouped: 12,
+    ids_not_found: [5, 6],
+    named_groups: [{ ids: 10, synapse_ids: 8, partner_ids: 1 }, { ids: 4, synapse_ids: 4, partner_ids: 0 }],
+  });
+  assert.equal(lines[0], 'Your groups hold 14 IDs: 12 synapses of c21768 and 1 partner cell '
+    + '(a partner cell brings in every synapse of c21768 linked to it).');
+  assert.match(lines[1], /^Not found on c21768: 5, 6\./);
+  assert.match(lines[2], /^1 synapse is in your groups but before the point/);
+  assert.match(lines[3], /^3 synapses are in more than one group/);
+  assert.equal(lines[4], '12 synapses are in none of your groups.');
 });
 
 let failed = 0;

@@ -283,6 +283,8 @@ for its synapse annotation.
 |---|---|
 | GET | `/api/neurons/{source}/{id}/synapse-distances?reference=&placement=&metric=&group_by=&at=&downstream_only=&min_branch_um=&figures=` |
 | GET | `/api/neurons/{source}/{id}/synapse-distances.{fmt}?` (the same parameters) |
+| POST | `/api/neurons/{source}/{id}/synapse-distances` (the same, as a JSON body, plus `groups`, `colors`, `show_ungrouped`) |
+| POST | `/api/neurons/{source}/{id}/synapse-distances.{fmt}` (the same body) |
 
 How far each synapse of a loaded neuron is from one or more points on it
 (`sbfsem.analysis.synapse_distance`; the Analyses tab's Synapse distance card).
@@ -302,8 +304,8 @@ How far each synapse of a loaded neuron is from one or more points on it
   (straight, in the section plane) or `straight` (straight, 3-D). Every row
   carries all four.
 - `group_by`: `type` (default), `partner_class`, `partner`,
-  `type_partner_class` or `type_partner`. The partner groupings count a
-  synapse once per partner it is linked to.
+  `type_partner_class`, `type_partner` or `group` (named groups, POST only).
+  The partner groupings count a synapse once per partner it is linked to.
 - `at`: the point the groups and figures are for: `soma`, `first_branch` or a
   Location ID among `reference`; left out, the first.
 - `downstream_only` (default `true`): the groups and figures keep only the
@@ -311,6 +313,23 @@ How far each synapse of a loaded neuron is from one or more points on it
 - `min_branch_um` (0 to 1000, default 5): the cable each of the first branch
   point's branches must lead to; shorter spurs are passed over.
 - `figures` (default `true`): include the two PNGs.
+
+The POST routes take the same parameters as a JSON body, and three more (the
+card uses them; without these three the answer is the GET's):
+
+- `groups`: named groups, `[{"name": "SAC", "ids": [19236, 15992]}, ...]`, at
+  most 200 groups and 20,000 IDs. Each ID is a Structure ID in the volume: a
+  synapse of the cell (that synapse) or a partner cell (every synapse of the
+  cell linked to it). Needed by `group_by=group`; with another grouping they
+  only add the `groups` field to each row and the Groups sheet to the .xlsx.
+- `colors`: `{"group name": "#rrggbb", ...}` (at most 2,000), the color of each
+  named group in the figures and the .xlsx; a group not named keeps its
+  default.
+- `show_ungrouped` (default `false`): with `group_by=group`, a gray
+  `(in no group)` box for the synapses in none.
+
+A color that is not `#rrggbb`, an ID that is not positive or more than the
+limits is a 400; an ID found on neither is not an error.
 
 The answer: `references` (each point's `kind`, `name`, `location_id`,
 `section`, `xyz_um`, `path_from_soma_um`, `note`, and for the first branch
@@ -323,10 +342,15 @@ partner and point, with `path_um`, `smoothed_path_um`, `radial_um`,
 have no path); `positions` (the registration and section correction the
 positions are under); `warnings`; `box_png` and `topdown_png` (base64);
 `asked_at` and `answered_from`, as for linked neurons (the partners and their
-labels are asked of Viking every time).
+labels are asked of Viking every time). Each group carries its `color`
+(`#rrggbb`, the default unless `colors` names it). With `groups`, each row
+carries `groups` (the names its synapse is in), and the answer adds
+`named_groups` (each group's `name`, `ids`, `synapse_ids`, `partner_ids`,
+`not_found`, `synapses`, `before_point`), `ids_not_found`, `n_ungrouped`,
+`n_in_several`, `n_before_point` and `show_ungrouped`.
 
 `fmt` is `csv`, `xlsx` (the table, a summary sheet per point and an About
-sheet), `box.png`, `box.pdf`, `box.svg`, `topdown.png`, `topdown.pdf` or
+sheet; with `groups`, a Groups sheet and a Colors sheet), `box.png`, `box.pdf`, `box.svg`, `topdown.png`, `topdown.pdf` or
 `topdown.svg`; the download is named `c{id}-{source}-synapse-distances` (and
 `-box`, `-topdown`). A Viking query that fails is a 502.
 

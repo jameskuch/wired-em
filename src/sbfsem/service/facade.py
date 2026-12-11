@@ -186,6 +186,7 @@ from .dto import (
     StatsDTO,
     StratificationDTO,
     SynapseDistanceGroupDTO,
+    SynapseDistanceNamedGroupDTO,
     SynapseDistanceReferenceDTO,
     SynapseDistanceRowDTO,
     SynapseDistancesDTO,
@@ -4736,13 +4737,28 @@ class SbfsemService:
         table.attrs["links"] = links.attrs
         return table, warnings
 
+    @staticmethod
+    def _distance_groups(table: pd.DataFrame, group_by: str, groups) -> tuple[pd.DataFrame, dict]:
+        """The table with the named groups assigned (when there are any), and them."""
+        named = distance_analysis.normalize_groups(groups) if groups else {}
+        if group_by == "group" and not named:
+            raise ValueError("Grouping by your own groups needs at least one group: a name and "
+                             "the synapse or partner cell IDs in it")
+        return (distance_analysis.assign_groups(table, named) if named else table), named
+
     def synapse_distance_report(
         self, neuron_id: int, source, *, references=("soma",), placement: str = "annotation",
         metric: str = "path", group_by: str = "type", at: int | str | None = None,
         downstream_only: bool = True, min_branch_um: float = 5.0, figures: bool = True,
+        groups=None, colors: dict[str, str] | None = None, show_ungrouped: bool = False,
     ) -> SynapseDistancesDTO:
         """The distances, one reference's groups and, with ``figures``, its box
-        plot and the top-down view as PNG (base64), for the Analyses tab."""
+        plot and the top-down view as PNG (base64), for the Analyses tab.
+
+        ``groups`` are a person's own (name -> Structure IDs of synapses or
+        partner cells: :func:`~sbfsem.analysis.synapse_distance.assign_groups`),
+        for ``group_by="group"``; ``colors`` (group name -> ``#rrggbb``) color
+        any grouping's groups, and a synapse type's dots in the top-down view."""
         import base64
 
         if metric not in distance_analysis.METRICS:
@@ -4754,19 +4770,27 @@ class SbfsemService:
         table, warnings = self.synapse_distance_table(
             neuron_id, source, references=references, placement=placement,
             min_branch_um=min_branch_um)
+        table, named = self._distance_groups(table, group_by, groups)
         refs = table.attrs["references"]
         shown = _shown_reference(refs, at)
         summary = distance_analysis.distance_summary(
             table, metric=metric, group_by=group_by, reference=shown,
-            downstream_only=downstream_only)
+            downstream_only=downstream_only, show_ungrouped=show_ungrouped)
+        palette = distance_analysis.group_colors(
+            table, group_by=group_by, reference=shown, downstream_only=downstream_only,
+            show_ungrouped=show_ungrouped, colors=colors)
         box = topdown = ""
         if figures:
             box_fig = distance_analysis.distance_plot(
                 table, metric=metric, group_by=group_by, reference=shown,
-                downstream_only=downstream_only)
+                downstream_only=downstream_only, show_ungrouped=show_ungrouped, colors=palette)
             box = base64.b64encode(distance_analysis.figure_bytes(box_fig, "png", dpi=110)).decode()
-            top_fig = distance_analysis.topdown_plot(neuron, table)
+            top_fig = distance_analysis.topdown_plot(
+                neuron, table, colors={**(colors or {}), **palette},
+                groups=named if group_by == "group" else None)
             topdown = base64.b64encode(distance_analysis.figure_bytes(top_fig, "png", dpi=110)).decode()
+        check = (distance_analysis.group_check(table, reference=shown, downstream_only=downstream_only)
+                 if named else None)
         link_attrs = table.attrs.get("links") or {}
         old = [a.stored_at for a in link_attrs.get("old_answers", ())]
         answered_from = (datetime.fromtimestamp(min(t for t in old if t is not None), UTC)
@@ -4785,6 +4809,7 @@ class SbfsemService:
             partners_of_synapse=int(r.PartnersOfSynapse), path_um=num(r.PathDistance_um),
             smoothed_path_um=num(r.SmoothedPathDistance_um), radial_um=num(r.RadialDistance_um),
             straight_um=num(r.StraightDistance_um), downstream=bool(r.Downstream),
+            groups=[g for g in str(getattr(r, "Groups", "") or "").split("; ") if g],
             skeleton_location_id=int(r.SkeletonLocationID), offset_um=float(r.OffsetFromSkeleton_um),
             section=int(r.Section), xyz_um=[float(r.SynapseX_um), float(r.SynapseY_um),
                                             float(r.SynapseZ_um)],
@@ -4798,10 +4823,21 @@ class SbfsemService:
             references=[SynapseDistanceReferenceDTO(
                 **{**r.as_dict(), "path_from_soma_um": num(r.path_from_soma_um)}) for r in refs],
             groups=[SynapseDistanceGroupDTO(
-                group=str(g.Group), n=int(g.n),
+                group=str(g.Group), n=int(g.n), color=palette.get(str(g.Group), ""),
                 **{k: num(getattr(g, k)) for k in ("median", "q25", "q75", "min", "max", "mean", "sd")})
                 for g in summary.itertuples(index=False)],
             rows=rows,
+            named_groups=[SynapseDistanceNamedGroupDTO(
+                name=str(g.Group), ids=int(g.IDs), synapse_ids=int(g.SynapseIDs),
+                partner_ids=int(g.PartnerIDs),
+                not_found=[i for i in named[str(g.Group)] if i in check.not_found],
+                synapses=int(g.Synapses), before_point=int(g.BeforePoint))
+                for g in check.groups.itertuples(index=False)] if check else [],
+            ids_not_found=list(check.not_found) if check else [],
+            n_ungrouped=check.ungrouped if check else 0,
+            n_in_several=check.in_several if check else 0,
+            n_before_point=check.before_point if check else 0,
+            show_ungrouped=show_ungrouped,
             n_synapses=int(len(synapses)),
             n_linked=int(synapses["PartnersOfSynapse"].gt(0).sum()) if len(synapses) else 0,
             n_unreachable=int(synapses["PathDistance_um"].isna().sum()) if len(synapses) else 0,
@@ -4813,43 +4849,58 @@ class SbfsemService:
         self, neuron_id: int, source, fmt: str, *, references=("soma",),
         placement: str = "annotation", metric: str = "path", group_by: str = "type",
         at: int | str | None = None, downstream_only: bool = True, min_branch_um: float = 5.0,
+        groups=None, colors: dict[str, str] | None = None, show_ungrouped: bool = False,
     ) -> bytes:
         """The table (``csv``, ``xlsx``: every reference, every measure) or a
-        figure (``box.png``/``.pdf``/``.svg``, ``topdown.png``/...) as bytes."""
+        figure (``box.png``/``.pdf``/``.svg``, ``topdown.png``/...) as bytes,
+        with a person's groups and colors as :meth:`synapse_distance_report` takes them."""
         neuron = self.neuron(neuron_id, source)
         table, warnings = self.synapse_distance_table(
             neuron_id, source, references=references, placement=placement,
             min_branch_um=min_branch_um)
+        table, named = self._distance_groups(table, group_by, groups)
         shown = _shown_reference(table.attrs["references"], at)
         if fmt == "csv":
             return distance_analysis.distances_to_csv(table).encode("utf-8")
         if fmt == "xlsx":
             from .. import __version__
 
-            summaries = {}
+            summaries, palette = {}, {}
             for ref in table.attrs["references"]:
                 name = "Soma" if ref.kind == "soma" else (
                     "First branch" if ref.kind == "first_branch" else f"Loc {ref.location_id}")
                 summaries[f"Summary {name}"] = distance_analysis.distance_summary(
                     table, metric=metric, group_by=group_by, reference=ref.location_id,
-                    downstream_only=downstream_only)
+                    downstream_only=downstream_only, show_ungrouped=show_ungrouped)
+                palette.update(distance_analysis.group_colors(
+                    table, group_by=group_by, reference=ref.location_id,
+                    downstream_only=downstream_only, show_ungrouped=show_ungrouped, colors=colors))
             about = {
                 "Volume": neuron.source, "Cell": f"c{neuron.id}", "Label": str(neuron.label or ""),
                 "Made": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
                 "SBFSEM-tools": __version__,
-                "Summaries": f"{distance_analysis.METRICS[metric][1]}, grouped by "
-                             f"{distance_analysis.GROUPINGS[group_by].lower()}"
-                             + (", synapses past each point only" if downstream_only else ""),
+                "Summaries": f"{distance_analysis.METRICS[metric][1]}; grouped by: "
+                             f"{distance_analysis.GROUPINGS[group_by]}"
+                             + ("; synapses past each point only" if downstream_only else ""),
                 "Placement": placement, **({"Warnings": " ".join(warnings)} if warnings else {}),
             }
-            return distance_analysis.distances_to_xlsx(table, about=about, summaries=summaries)
+            check = (distance_analysis.group_check(table, reference=shown,
+                                                   downstream_only=downstream_only)
+                     if named else None)
+            return distance_analysis.distances_to_xlsx(table, about=about, summaries=summaries,
+                                                       colors=palette, check=check)
+        palette = distance_analysis.group_colors(
+            table, group_by=group_by, reference=shown, downstream_only=downstream_only,
+            show_ungrouped=show_ungrouped, colors=colors)
         kind, _, figure_format = fmt.partition(".")
         if kind == "box":
             fig = distance_analysis.distance_plot(
                 table, metric=metric, group_by=group_by, reference=shown,
-                downstream_only=downstream_only)
+                downstream_only=downstream_only, show_ungrouped=show_ungrouped, colors=palette)
         elif kind == "topdown":
-            fig = distance_analysis.topdown_plot(neuron, table)
+            fig = distance_analysis.topdown_plot(
+                neuron, table, colors={**(colors or {}), **palette},
+                groups=named if group_by == "group" else None)
         else:
             raise ValueError("format must be csv, xlsx, or box/topdown .png, .pdf or .svg")
         return distance_analysis.figure_bytes(fig, figure_format)

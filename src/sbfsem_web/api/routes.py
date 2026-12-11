@@ -2100,6 +2100,9 @@ _DISTANCE_FILES = {
     "box.png": "image/png", "box.pdf": "application/pdf", "box.svg": "image/svg+xml",
     "topdown.png": "image/png", "topdown.pdf": "application/pdf", "topdown.svg": "image/svg+xml",
 }
+_HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+#: A person's groups: at most this many, and this many IDs in all.
+_MAX_GROUPS, _MAX_GROUP_IDS, _MAX_COLORS = 200, 20_000, 2_000
 
 
 def _references(reference: str) -> list[str]:
@@ -2108,6 +2111,85 @@ def _references(reference: str) -> list[str]:
         raise HTTPException(status_code=400, detail="reference: one to twelve of soma, "
                             "first_branch or a Location ID, separated by commas")
     return items
+
+
+class SynapseDistanceGroupBody(BaseModel):
+    """One group a person names: its name and the Structure IDs in it (synapses of
+    the cell, or partner cells: every synapse linked to one)."""
+
+    name: str = Field(min_length=1, max_length=120)
+    ids: list[int] = Field(default_factory=list)
+
+
+class SynapseDistanceBody(BaseModel):
+    """The GET routes' parameters, plus a person's groups and colors (too long for a link)."""
+
+    reference: str = Field("soma", max_length=200)
+    placement: str = Field("annotation", pattern="^(annotation|segment)$")
+    metric: str = Field("path", pattern=_DISTANCE_METRICS)
+    group_by: str = Field("type", pattern=_DISTANCE_GROUPS[:-2] + "|group)$")
+    at: str | None = Field(None, pattern=r"^(soma|first_branch|\d{1,12})$")
+    downstream_only: bool = True
+    min_branch_um: float = Field(5.0, ge=0.0, le=1000.0)
+    figures: bool = True
+    groups: list[SynapseDistanceGroupBody] = Field(default_factory=list, max_length=_MAX_GROUPS)
+    #: Group name -> ``#rgb`` or ``#rrggbb``, for any grouping's groups.
+    colors: dict[str, str] = Field(default_factory=dict)
+    #: The synapses in no named group as a last group, ``(in no group)``.
+    show_ungrouped: bool = False
+
+    def checked(self) -> tuple[list[tuple[str, list[int]]], dict[str, str]]:
+        """The groups as (name, IDs) and the colors, or a 400 saying what is wrong."""
+        if sum(len(g.ids) for g in self.groups) > _MAX_GROUP_IDS:
+            raise HTTPException(status_code=400, detail=f"groups: at most {_MAX_GROUP_IDS:,} IDs in all")
+        if len(self.colors) > _MAX_COLORS:
+            raise HTTPException(status_code=400, detail=f"colors: at most {_MAX_COLORS:,}")
+        bad = [f"{k}: {v}" for k, v in self.colors.items()
+               if len(k) > 200 or not _HEX_COLOR.match(str(v))]
+        if bad:
+            raise HTTPException(status_code=400,
+                                detail="colors must be #rgb or #rrggbb: " + "; ".join(bad[:5]))
+        if any(i <= 0 for g in self.groups for i in g.ids):
+            raise HTTPException(status_code=400, detail="groups: IDs are positive Structure IDs")
+        return [(g.name, list(g.ids)) for g in self.groups], dict(self.colors)
+
+
+def _distance_report(request: Request, source: str, neuron_id: int, *, reference: str, at,
+                     **options) -> SynapseDistancesDTO:
+    svc = service(request)
+    src = _source(source)
+    _neuron_or_404(svc, neuron_id, src)
+    try:
+        return svc.synapse_distance_report(neuron_id, src, references=_references(reference),
+                                           at=at, **options)
+    except ODataError as exc:
+        raise HTTPException(status_code=502, detail=f"Viking query failed: {exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _distance_file(request: Request, source: str, neuron_id: int, fmt: str, *, reference: str,
+                   at, **options) -> Response:
+    svc = service(request)
+    src = _source(source)
+    _neuron_or_404(svc, neuron_id, src)
+    media = _DISTANCE_FILES.get(fmt)
+    if media is None:
+        raise HTTPException(status_code=400, detail=f"format must be one of {sorted(_DISTANCE_FILES)}")
+    try:
+        body = svc.synapse_distance_file(neuron_id, src, fmt, references=_references(reference),
+                                         at=at, **options)
+    except ODataError as exc:
+        raise HTTPException(status_code=502, detail=f"Viking query failed: {exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # The volume travels with the ID (ground rule 11).
+    stem = {"csv": "synapse-distances", "xlsx": "synapse-distances"}.get(
+        fmt, f"synapse-distances-{fmt.partition('.')[0]}")
+    ext = fmt.rpartition(".")[2]
+    filename = f"c{neuron_id}-{src}-{stem}.{ext}"
+    return Response(content=body, media_type=media,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 @router.get("/neurons/{source}/{neuron_id}/synapse-distances", response_model=SynapseDistancesDTO)
@@ -2128,19 +2210,26 @@ def synapse_distances(
     the cell); ``at`` names the one the groups and figures are for (the first
     by default).  ``placement=annotation`` is MATLAB's (the nearest annotation
     center); the web app asks for ``segment``.  Partners are Viking's now.
+    A person's own groups and colors go in the POST form of this route.
     """
-    svc = service(request)
-    src = _source(source)
-    _neuron_or_404(svc, neuron_id, src)
-    try:
-        return svc.synapse_distance_report(
-            neuron_id, src, references=_references(reference), placement=placement,
-            metric=metric, group_by=group_by, at=at, downstream_only=downstream_only,
-            min_branch_um=min_branch_um, figures=figures)
-    except ODataError as exc:
-        raise HTTPException(status_code=502, detail=f"Viking query failed: {exc}") from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _distance_report(request, source, neuron_id, reference=reference, at=at,
+                            placement=placement, metric=metric, group_by=group_by,
+                            downstream_only=downstream_only, min_branch_um=min_branch_um,
+                            figures=figures)
+
+
+@router.post("/neurons/{source}/{neuron_id}/synapse-distances", response_model=SynapseDistancesDTO)
+def synapse_distances_named(request: Request, source: str, neuron_id: int,
+                            body: SynapseDistanceBody):
+    """The GET route's answer, with a person's groups (``group_by=group``: a
+    name and the synapse or partner cell IDs in each) and colors (group name
+    -> ``#rrggbb``, for any grouping)."""
+    groups, colors = body.checked()
+    return _distance_report(request, source, neuron_id, reference=body.reference, at=body.at,
+                            placement=body.placement, metric=body.metric, group_by=body.group_by,
+                            downstream_only=body.downstream_only, min_branch_um=body.min_branch_um,
+                            figures=body.figures, groups=groups, colors=colors,
+                            show_ungrouped=body.show_ungrouped)
 
 
 @router.get("/neurons/{source}/{neuron_id}/synapse-distances.{fmt}")
@@ -2155,28 +2244,20 @@ def synapse_distances_file(
     min_branch_um: float = Query(5.0, ge=0.0, le=1000.0),
 ):
     """The table (``csv``, ``xlsx``) or a figure (``box.png|pdf|svg``, ``topdown.png|pdf|svg``)."""
-    svc = service(request)
-    src = _source(source)
-    _neuron_or_404(svc, neuron_id, src)
-    media = _DISTANCE_FILES.get(fmt)
-    if media is None:
-        raise HTTPException(status_code=400, detail=f"format must be one of {sorted(_DISTANCE_FILES)}")
-    try:
-        body = svc.synapse_distance_file(
-            neuron_id, src, fmt, references=_references(reference), placement=placement,
-            metric=metric, group_by=group_by, at=at, downstream_only=downstream_only,
-            min_branch_um=min_branch_um)
-    except ODataError as exc:
-        raise HTTPException(status_code=502, detail=f"Viking query failed: {exc}") from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    # The volume travels with the ID (ground rule 11).
-    stem = {"csv": "synapse-distances", "xlsx": "synapse-distances"}.get(
-        fmt, f"synapse-distances-{fmt.partition('.')[0]}")
-    ext = fmt.rpartition(".")[2]
-    filename = f"c{neuron_id}-{src}-{stem}.{ext}"
-    return Response(content=body, media_type=media,
-                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+    return _distance_file(request, source, neuron_id, fmt, reference=reference, at=at,
+                          placement=placement, metric=metric, group_by=group_by,
+                          downstream_only=downstream_only, min_branch_um=min_branch_um)
+
+
+@router.post("/neurons/{source}/{neuron_id}/synapse-distances.{fmt}")
+def synapse_distances_named_file(request: Request, source: str, neuron_id: int, fmt: str,
+                                 body: SynapseDistanceBody):
+    """The GET file route's answer, with a person's groups and colors."""
+    groups, colors = body.checked()
+    return _distance_file(request, source, neuron_id, fmt, reference=body.reference, at=body.at,
+                          placement=body.placement, metric=body.metric, group_by=body.group_by,
+                          downstream_only=body.downstream_only, min_branch_um=body.min_branch_um,
+                          groups=groups, colors=colors, show_ungrouped=body.show_ungrouped)
 
 
 # -- linked neurons --------------------------------------------------------

@@ -1395,6 +1395,23 @@ class SynapseDistanceGroupDTO(BaseModel):
     max: float | None = None
     mean: float | None = None
     sd: float | None = None
+    #: The group's color in the figures, ``#rrggbb``: the one asked for, else its default.
+    color: str = ""
+
+
+class SynapseDistanceNamedGroupDTO(BaseModel):
+    """What one group a person named matched (:class:`~sbfsem.analysis.synapse_distance.GroupCheck`)."""
+
+    name: str
+    #: How many IDs were given, and how many are synapses of the cell and partner cells.
+    ids: int
+    synapse_ids: int
+    partner_ids: int
+    #: Its IDs that are neither.
+    not_found: list[int] = Field(default_factory=list)
+    #: Synapses counted from the point shown, and those in it left out as not past the point.
+    synapses: int = 0
+    before_point: int = 0
 
 
 class SynapseDistanceRowDTO(BaseModel):
@@ -1416,6 +1433,8 @@ class SynapseDistanceRowDTO(BaseModel):
     radial_um: float | None = None
     straight_um: float | None = None
     downstream: bool = False
+    #: The named groups this row is in (synapse or partner), when groups were given.
+    groups: list[str] = Field(default_factory=list)
     skeleton_location_id: int
     offset_um: float
     section: int
@@ -1445,6 +1464,16 @@ class SynapseDistancesDTO(BaseModel):
     n_unreachable: int = 0
     #: References asked for and not found (a cell whose arbor never branches).
     warnings: list[str] = Field(default_factory=list)
+    #: The groups a person named, in their order, and what each matched; empty when none.
+    named_groups: list[SynapseDistanceNamedGroupDTO] = Field(default_factory=list)
+    #: IDs in a named group that are neither a synapse of the cell nor a partner.
+    ids_not_found: list[int] = Field(default_factory=list)
+    #: Synapses counted that are in no named group, in more than one, and in one but
+    #: left out as not past the point.
+    n_ungrouped: int = 0
+    n_in_several: int = 0
+    n_before_point: int = 0
+    show_ungrouped: bool = False
     #: The box plot and the top-down view as PNG, base64; empty when not asked for.
     box_png: str = ""
     topdown_png: str = ""
