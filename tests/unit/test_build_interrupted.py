@@ -59,18 +59,36 @@ def test_a_build_process_killed_while_the_service_runs_is_still_memory(svc):
     assert not isinstance(caught.value, BuildInterrupted)
 
 
-def test_the_stop_can_be_heard_after_the_pool_breaks(svc):
-    """The pool may break before this process has run its SIGTERM handler."""
+def test_the_stop_can_be_heard_after_the_pool_breaks(svc, monkeypatch):
+    """The pool may break before this process has run its SIGTERM handler.
+
+    The stop is noted 10 ms after the pool breaks, from another thread, and the
+    build waits the production grace for it.  Under the fixture's 50 ms grace a
+    timer thread started late on a busy runner missed it (GitHub's macOS runner,
+    2026-12-12: "ran out of memory"); a passing build waits only the 10 ms."""
     import threading
 
-    svc._process_pool = DyingPool()  # type: ignore[assignment]
-    timer = threading.Timer(0.01, svc.note_stopping)
-    timer.start()
+    monkeypatch.setattr(facade, "STOP_GRACE_S", 2.0)
+    stopped_at_break: list[bool] = []
+    timers: list[threading.Timer] = []
+
+    class BreaksThenStops(DyingPool):
+        def submit(self, *args):
+            future = super().submit(*args)
+            stopped_at_break.append(svc.stopping.is_set())
+            timer = threading.Timer(0.01, svc.note_stopping)
+            timers.append(timer)
+            timer.start()
+            return future
+
+    svc._process_pool = BreaksThenStops()  # type: ignore[assignment]
     try:
         with pytest.raises(BuildInterrupted):
             svc.render_mesh(943, "i", method="cylinder", smooth_iterations=0)
     finally:
-        timer.cancel()
+        for timer in timers:
+            timer.cancel()
+    assert stopped_at_break == [False]  # the pool broke first, then the stop was heard
 
 
 def test_an_interrupted_job_is_left_for_the_page_to_ask_again():
