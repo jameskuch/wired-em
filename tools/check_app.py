@@ -3220,6 +3220,113 @@ def worstspots(c: Chrome, r: Report, ctx):
     boot(c, ctx.url)            # a clean page for the next section
 
 
+
+def sectionstrip(c: Chrome, r: Report, ctx):
+    r.start('compare: the error map By section, opened, read and flown to with a real mouse (2.74.0)')
+    boot(c, ctx.url)
+    c.emulate('mac', 1440, 900)
+    key = load(c, ctx.cell)
+    _compare_tab(c, 2)
+    js(c, """(() => { const p = document.getElementById('compare-cell'); p.value = %s;
+        p.dispatchEvent(new Event('change', { bubbles: true })); })()""" % json.dumps(key))
+    for pane, tech in ((0, 'tube'), (1, 'voxel2')):
+        js(c, """(() => { const t = %s.panes[%d].techSelect; t.value = '%s';
+            t.dispatchEvent(new Event('change', { bubbles: true })); })()""" % (COMPARE, pane, tech))
+    js(c, f'{COMPARE}.setErrorThreshold(0); {COMPARE}.setErrorAll(true)')
+    _click_js(c, "document.getElementById('compare-build')")
+    measured = c.wait_for(f"{COMPARE}.panes.every((p) => p.layers[0].deviation && p.layers[0].legendRefs?.hide)"
+                          f" && !{COMPARE}.running", 300)
+    c.settle(2)
+    sent = js(c, f"""{COMPARE}.panes.map((p) => {{ const s = p.layers[0].deviation.signed_sections;
+        if (!s) return null;
+        return {{ n: s.section.length, up: s.section.every((v, k) => !k || v > s.section[k - 1]),
+          same: ['too_big', 'too_small', 'worst', 'area', 'rim'].every((k) => s[k].length === s.section.length),
+          xyz: s.worst_xyz.length === 3 * s.section.length }}; }})""")
+    r.check('measured, each layer carries its error by section: ascending, every list as long',
+            measured and all(x and x['n'] > 0 and x['up'] and x['same'] and x['xyz'] for x in sent), sent)
+    hide = f'{COMPARE}.panes[0].layers[0].legendRefs.hide'
+
+    def center(expr):
+        b = js(c, f"(() => {{ const b = ({expr}).getBoundingClientRect(); return [b.left + b.width / 2, "
+                  f"b.top + b.height / 2]; }})()")
+        return b[0], b[1]
+
+    def mouse(kind, x, y, buttons=0):
+        c.send('Input.dispatchMouseEvent', type=kind, x=x, y=y, button='left' if kind != 'mouseMoved' else 'none',
+               buttons=buttons, clickCount=1 if kind != 'mouseMoved' else 0)
+        time.sleep(0.03)
+
+    def click(x, y):
+        mouse('mouseMoved', x, y)
+        mouse('mousePressed', x, y, 1)
+        mouse('mouseReleased', x, y)
+
+    closed = js(c, f"[{hide}.strip.hidden, {hide}.bySection.hidden]")
+    click(*center(f'{hide}.bySection'))
+    c.settle(1)
+    shown = js(c, f"""(() => {{ const h = {hide}, cv = h.canvas, dpr = window.devicePixelRatio || 1;
+        const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+        let painted = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) painted += 1;
+        const s = {COMPARE}.panes[0].layers[0].deviation.signed_sections;
+        return {{ open: !h.strip.hidden && {COMPARE}.panes[0].bySection, pressed: h.bySection.getAttribute('aria-pressed'),
+          other: {COMPARE}.panes[1].layers[0].legendRefs.hide.strip.hidden,
+          sharp: cv.width === Math.round(cv.clientWidth * dpr), painted, from: h.from.textContent, to: h.to.textContent,
+          first: s.section[0], last: s.section.at(-1), readout: h.readout.textContent,
+          inPane: cv.getBoundingClientRect().bottom <= {COMPARE}.panes[0].viewport.getBoundingClientRect().bottom + 1 }}; }})()""")
+    r.check('By section, shut at first, opens the strip in its own pane only, painted at the screen\'s pixels, '
+            'its ends the first and last annotated sections',
+            closed == [True, False] and shown['open'] and shown['pressed'] == 'true' and shown['other']
+            and shown['sharp'] and shown['painted'] > 0 and shown['from'] == str(shown['first'])
+            and shown['to'] == str(shown['last']) and 'full height' in shown['readout'] and shown['inPane'], shown)
+    # Point at the section with the tallest bar: the readout reads it.
+    target = js(c, f"""(() => {{ const s = {COMPARE}.panes[0].layers[0].deviation.signed_sections;
+        let k = 0; s.section.forEach((_, j) => {{ if (Math.max(s.too_big[j], s.too_small[j])
+          > Math.max(s.too_big[k], s.too_small[k])) k = j; }}); return s.section[k]; }})()""")
+    x, y = js(c, f"""(() => {{ const h = {hide}, b = h.canvas.getBoundingClientRect(), L = h.lanes;
+        return [b.left + ((%d - L.first + 0.5) / L.count) * b.width, b.top + b.height / 2]; }})()""" % target)
+    mouse('mouseMoved', x, y)
+    c.settle(1)
+    read = js(c, f'{hide}.readout.textContent')
+    r.check('pointing at a section reads its two means, shares and farthest point',
+            read.startswith(f'section {target}: ▲ ') and ' · ▼ ' in read, read)
+    if ctx.shots:
+        for width in (1440, 1024):
+            for scheme in ('dark', 'light'):
+                c.emulate('mac', width, 900, scheme)
+                c.settle(2)
+                js(c, f"{COMPARE}._refreshStrips()")
+                box = js(c, f"""(() => {{ const b = {COMPARE}.panes[0].layers[0].legend.getBoundingClientRect();
+                    return {{ x: b.left, y: b.top, width: b.width, height: b.height, scale: 1 }}; }})()""")
+                folder = Path(ctx.shots)
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / f'sectionstrip-{width}-{scheme}.png').write_bytes(c.shot(clip=box))
+        c.emulate('mac', 1440, 900)
+        c.settle(2)
+        x, y = js(c, f"""(() => {{ const h = {hide}, b = h.canvas.getBoundingClientRect(), L = h.lanes;
+            return [b.left + ((%d - L.first + 0.5) / L.count) * b.width, b.top + b.height / 2]; }})()""" % target)
+    # A click flies every pane (Sync cameras) to the section's farthest point and turns them about it.
+    click(x, y)
+    flown = c.wait_for(f"""(() => {{ const v = {COMPARE}, s = v.panes[0].layers[0].deviation.signed_sections;
+        const k = s.section.indexOf({target}), w = v.panes[0].renderer.toWorld(s.worst_xyz.slice(3 * k, 3 * k + 3), null);
+        return v.panes.every((p) => {{ const t = p.renderer.controls.target.toArray(), q = p.renderer.pivotPoint();
+          return q && t.every((x, k) => Math.abs(x - w[k]) < 1e-3) && q.every((x, k) => Math.abs(x - w[k]) < 1e-3); }}); }})()""", 10)
+    status = js(c, "document.querySelector('#compare-status')?.textContent || ''")
+    r.check('a click flies every pane to the section\'s farthest point and turns them about it, the status '
+            'saying which', flown and status.startswith(f'Pane 1: section {target}, too big '), status)
+    mouse('mouseMoved', x, y - 200)
+    c.settle(1)
+    kept = js(c, f'{hide}.readout.textContent')
+    r.check('the section flown to stays in the readout once the pointer leaves', kept.startswith(f'section {target}:'),
+            kept)
+    c.wait_for("""(() => { try { return Object.values(JSON.parse(localStorage.getItem('sbfsem:compare-settings')))
+        .some((s) => s.panes?.[0]?.bySection === true); } catch (e) { return false; } })()""", 5)
+    boot(c, ctx.url, keep=True)
+    c.emulate('mac', 1440, 900)
+    back = c.wait_for(f'{COMPARE} && {COMPARE}.panes[0]?.bySection === true && {COMPARE}.panes[1]?.bySection === false', 20)
+    r.check('after a reload the strip is open where it was left', back,
+            js(c, f'{COMPARE} && {COMPARE}.panes.map((p) => p.bySection)'))
+    boot(c, ctx.url)            # a clean page for the next section
+
 def comparetoolbar(c: Chrome, r: Report, ctx):
     r.start('compare: the text under the grid does not resize it')
     samples: dict[tuple[int, str], dict] = {}
@@ -6026,6 +6133,7 @@ SECTIONS = {
     'compareoptions': compareoptions,
     'errorthreshold': errorthreshold,
     'worstspots': worstspots,
+    'sectionstrip': sectionstrip,
     'comparetoolbar': comparetoolbar,
     'helpmovie': helpmovie,
     'settings': settings,
@@ -6067,7 +6175,7 @@ def main() -> int:
                         help='a large traced cell of --big-source, too big for a fine Outline detail')
     parser.add_argument('--big-source', default='RPC1')
     parser.add_argument('--only', help='comma list of: ' + ', '.join(SECTIONS))
-    parser.add_argument('--shots', help='annodepth: write its pictures (the 3D view) into this folder')
+    parser.add_argument('--shots', help='annodepth and sectionstrip: write their pictures into this folder')
     parser.add_argument('--launch-real-viking', action='store_true',
                         help="viking: hand the launch tab's viking:// and viking-test:// links to the operating "
                              "system, which starts Viking and Viking Test where they are installed (on a Mac with "

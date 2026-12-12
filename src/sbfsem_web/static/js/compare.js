@@ -60,7 +60,9 @@ import {
   curvePixelSeed, techniqueDefaults, hybridPathwayFor, DEFAULT_RENDER,
 } from './renderoptions.js';
 import { mostAccurateRender, techniqueGroups } from './renderpanel.js';
-import { signedErrorPaint, signedFaintGradient, worstSpots } from './errorpaint.js';
+import {
+  sectionAtFraction, sectionLanes, signedErrorPaint, signedFaintGradient, stripScale, stripSegments, worstSpots,
+} from './errorpaint.js';
 import {
   OptionsPanel, paneOptions, presetById, geometryOf, techniqueName, copyTuning, resetOptions,
   saveTuning,
@@ -461,6 +463,7 @@ export class CompareView {
       state: 'idle',          // the worst of the layers' (see _renderState)
       shift: false,           // the Position shift layer (shared settings, the strip)
       spots: false,           // the error map's Worst spots list is open (2.73.0)
+      bySection: false,       // the error map's By section strip is shown (2.74.0)
       shiftLayer: null,       // the Position shift layer this pane draws (shiftlayer.js)
       damagedDrawn: null,     // which cell load and copy its damaged-section rings are of
       zRange: null,           // { min, max } µm shown, null = all
@@ -2085,6 +2088,7 @@ export class CompareView {
       this._reshowFailure(pane);
     }
     this._syncErrorToggle();
+    this._refreshStrips();
     this._renderSummary();
     this._remember();
   }
@@ -2963,6 +2967,7 @@ export class CompareView {
         + rims + ' All distances are absolute.';
     let refs = layer.legendRefs;
     if (!refs || refs.kind !== 'error' || !!refs.stats !== !!d || refs.sides !== sides) {
+      refs?.hide?.observer?.disconnect();
       layer.legend.replaceChildren();
       const bar = document.createElement('div');
       bar.className = 'diff-bar';
@@ -3026,11 +3031,64 @@ export class CompareView {
           e.stopPropagation?.();
           this.setSpotsOpen(layer.pane, !layer.pane.spots);
         });
-        hide.row.append(word, hide.slider, hide.out, hide.spots);
+        // By section (2.74.0): the strip under the list, shown and hidden per pane.
+        hide.bySection = document.createElement('button');
+        hide.bySection.type = 'button';
+        hide.bySection.className = 'sections-toggle';
+        hide.bySection.textContent = 'By section';
+        help(hide.bySection, 'A strip of this render\'s error section by section, from the first annotated '
+          + 'section to the last: a red bar up where the render is too big there, a blue bar down where it '
+          + 'is too small, each as tall as the mean distance past the tolerance. Every pane\'s strip has '
+          + 'the same scale, the tallest bar in any of them. A vertex counts on the section of its nearest '
+          + 'annotation, a rim point on its own. A gray block is a run of sections with no annotation; the '
+          + 'surface that bridges it counts on the sections at its ends, so a hole in the annotations '
+          + 'shows as a spike on each side. Point at a section to read it; click to fly to its farthest '
+          + 'point.');
+        hide.bySection.addEventListener('click', (e) => {
+          e.stopPropagation?.();
+          this.setBySection(layer.pane, !layer.pane.bySection);
+        });
+        // The two buttons wrap together, under the slider in a narrow pane.
+        const buttons = document.createElement('span');
+        buttons.className = 'error-buttons';
+        buttons.append(hide.bySection, hide.spots);
+        // The slider shrinks before its label or value moves: the three stay on one line.
+        const within = document.createElement('span');
+        within.className = 'hide-within';
+        within.append(word, hide.slider, hide.out);
+        hide.row.append(within, buttons);
         hide.list = document.createElement('ol');
         hide.list.className = 'worst-spots';
         hide.list.hidden = true;
-        layer.legend.append(hide.row, hide.list);
+        hide.strip = document.createElement('div');
+        hide.strip.className = 'section-strip';
+        hide.strip.hidden = true;
+        hide.canvas = document.createElement('canvas');
+        hide.canvas.setAttribute('aria-label', 'The error by section: too big above, too small below');
+        const axis = document.createElement('div');
+        axis.className = 'section-axis';
+        hide.from = document.createElement('span');
+        hide.readout = document.createElement('span');
+        hide.readout.className = 'readout';
+        hide.to = document.createElement('span');
+        axis.append(hide.from, hide.readout, hide.to);
+        hide.strip.append(hide.canvas, axis);
+        const at = (e) => {
+          const box = hide.canvas.getBoundingClientRect?.();
+          return box && box.width > 0 ? sectionAtFraction(hide.lanes, (e.clientX - box.left) / box.width) : null;
+        };
+        hide.canvas.addEventListener('pointermove', (e) => this._stripHover(layer, at(e)));
+        hide.canvas.addEventListener('pointerleave', () => this._stripHover(layer, null));
+        hide.canvas.addEventListener('click', (e) => {
+          e.stopPropagation?.();
+          const section = at(e);
+          if (section !== null) this.flyToSection(layer, section);
+        });
+        if (typeof ResizeObserver !== 'undefined') {
+          hide.observer = new ResizeObserver(() => this._drawStrip(layer));
+          hide.observer.observe(hide.canvas);
+        }
+        layer.legend.append(hide.row, hide.list, hide.strip);
       }
       let stats = null;
       if (d) {
@@ -3052,6 +3110,7 @@ export class CompareView {
       refs.hide.out.textContent = thr > 0 ? `${thr.toFixed(thr < 0.1 ? 3 : 2)} µm` : 'off';
       refs.hide.row.classList.toggle('on', thr > 0);
       this._renderSpots(layer);
+      this._renderStrip(layer);
     }
     // The box being typed in keeps what the user typed.
     if (typeof document === 'undefined' || document.activeElement !== refs.pin) {
@@ -3157,18 +3216,190 @@ export class CompareView {
    */
   async flyToSpot(layer, spot) {
     const { pane } = layer;
-    const r = pane.renderer;
-    if (!this.panes.includes(pane) || !spot || typeof r.flyTo !== 'function') return false;
+    if (!this.panes.includes(pane) || !spot || typeof pane.renderer.flyTo !== 'function') return false;
     layer.spotFocus = { deviation: layer.deviation, rank: spot.rank };
     this._renderSpots(layer);
-    // The map's points are drawn under the layer's key, which names no volume (`L3`).
-    const point = r.toWorld(spot.xyz, null);
-    await r.flyTo(point, { distance: SPOT_VIEW_UM });
-    if (!this.panes.includes(pane) || !pane.layers.includes(layer)) return false;
-    r.setPivot?.(point);
+    if (!await this._flyAndTurn(layer, spot.xyz)) return false;
     this.onStatus(`Pane ${pane.index + 1}: worst spot ${spot.rank}, ${spot.side > 0 ? 'too big' : 'too small'} `
       + `by up to ${umText(spot.max)} µm` + (spot.section !== null ? ` at section ${spot.section}` : '')
       + ` — ${this.syncEnabled ? 'every pane turns' : 'it turns'} about the ringed point`);
+    return true;
+  }
+
+  /** Fly a layer's pane to `xyz` (µm, the mesh's frame) and turn about it there: the pivot's ring
+   * marks it, and with Sync cameras every pane goes too.  True when it got there. */
+  async _flyAndTurn(layer, xyz) {
+    const { pane } = layer;
+    const r = pane.renderer;
+    // The map's points are drawn under the layer's key, which names no volume (`L3`).
+    const point = r.toWorld(xyz, null);
+    await r.flyTo(point, { distance: SPOT_VIEW_UM });
+    if (!this.panes.includes(pane) || !pane.layers.includes(layer)) return false;
+    r.setPivot?.(point);
+    return true;
+  }
+
+  // -- the error by section (2.74.0) --------------------------------------------
+
+  /** Show or hide the By section strip of every error layer in `pane`; kept with the settings. */
+  setBySection(pane, on) {
+    if (!this.panes.includes(pane)) return;
+    pane.bySection = !!on;
+    for (const layer of pane.layers) this._renderStrip(layer);
+    this._remember();
+  }
+
+  /**
+   * A layer's By section strip (the server's `signed_sections`; errorpaint.js `sectionLanes`):
+   * the button on its Hide within row and, while its pane shows it, the strip, its ends and
+   * its readout.  The lanes are made again only when the map, the scale or the tolerance changed.
+   */
+  _renderStrip(layer) {
+    const hide = layer.legendRefs?.kind === 'error' ? layer.legendRefs.hide : null;
+    if (!hide?.strip) return;
+    const dev = layer.deviation;
+    const prof = dev?.signed_sections;
+    const scale = this._stripScale();
+    const tol = Number(dev?.signed?.tolerance_um);
+    const tolerance = Number.isFinite(tol) && tol > 0 ? tol : 0;
+    const was = hide.lanesFor;
+    if (!was || was.prof !== prof || was.scale !== scale || was.tolerance !== tolerance) {
+      hide.lanes = prof ? sectionLanes(prof, scale) : null;
+      hide.lanesFor = { prof, scale, tolerance };
+      if (was?.prof !== prof) hide.hover = null;
+    }
+    // A server before 2.74.0 sends none: no button.
+    const known = !!hide.lanes;
+    const open = known && !!layer.pane.bySection;
+    hide.bySection.hidden = !known;
+    hide.bySection.setAttribute('aria-pressed', String(open));
+    hide.bySection.classList.toggle('on', open);
+    hide.strip.hidden = !open;
+    if (!open) return;
+    hide.from.textContent = String(hide.lanes.first);
+    hide.to.textContent = String(hide.lanes.last);
+    this._stripReadout(layer);
+    this._drawStrip(layer);
+  }
+
+  /** What the strip's readout says: the section pointed at, else the one flown to, else the lanes. */
+  _stripReadout(layer) {
+    const hide = layer.legendRefs?.hide;
+    if (!hide?.readout || !hide.lanes) return;
+    const prof = layer.deviation?.signed_sections;
+    const focus = layer.sectionFocus?.deviation === layer.deviation ? layer.sectionFocus.section : null;
+    const section = hide.hover ?? focus;
+    const tol = hide.lanesFor?.tolerance || 0;
+    const past = tol > 0 ? `past ±${umText(tol)} µm` : '';
+    if (section === null || section === undefined) {
+      hide.readout.textContent = `▲ too big · ▼ too small, mean ${past}`.trimEnd()
+        + ` · full height ${umText(hide.lanes.scale)} µm`;
+      return;
+    }
+    const k = hide.lanes.row[section - hide.lanes.first] ?? -1;
+    if (k < 0) {
+      hide.readout.textContent = `section ${section}: no annotation`;
+      return;
+    }
+    const worst = prof.worst[k];
+    hide.readout.textContent = `section ${section}: ▲ ${umText(prof.too_big[k])} µm (${percentText(prof.too_big_share[k])})`
+      + ` · ▼ ${umText(prof.too_small[k])} µm (${percentText(prof.too_small_share[k])})`
+      + (worst ? ` · worst ${worst > 0 ? '+' : '−'}${umText(Math.abs(worst))} µm` : '');
+  }
+
+  /** The section pointed at on a layer's strip (null: none): the readout follows, and the mark. */
+  _stripHover(layer, section) {
+    const hide = layer.legendRefs?.hide;
+    if (!hide?.lanes || hide.hover === section) return;
+    hide.hover = section;
+    this._stripReadout(layer);
+    this._drawStrip(layer);
+  }
+
+  /** The scale every By section strip shares (errorpaint.js `stripScale`): the largest section
+   * mean past the tolerance in any measured error layer, 1 µm when none is past. */
+  _stripScale() {
+    return stripScale(this._allLayers().filter((l) => l.config.error && l.deviation?.signed_sections)
+      .map((l) => l.deviation.signed_sections)) ?? 1;
+  }
+
+  /** Every layer's By section strip, at the shared scale: after a map arrives, goes or is turned off. */
+  _refreshStrips() {
+    for (const layer of this._allLayers()) this._renderStrip(layer);
+  }
+
+  /** Paint a layer's strip at its width on screen: red bars up from the middle line and blue bars
+   * down from it, a gray block over sections with no annotation, and a mark on the section pointed
+   * at or flown to.  Nothing where there is no canvas to paint. */
+  _drawStrip(layer) {
+    const hide = layer.legendRefs?.hide;
+    const canvas = hide?.canvas;
+    if (!canvas || hide.strip.hidden || !hide.lanes || typeof canvas.getContext !== 'function') return;
+    const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    const w = Math.max(1, Math.round((canvas.clientWidth || 0) * dpr));
+    const lane = Math.round(11 * dpr);
+    const mid = Math.max(1, Math.round(dpr));
+    const h = 2 * lane + mid;
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+    const css = (rgba, k) => `rgba(${Math.round(rgba[4 * k] * 255)},${Math.round(rgba[4 * k + 1] * 255)},`
+      + `${Math.round(rgba[4 * k + 2] * 255)},${rgba[4 * k + 3].toFixed(3)})`;
+    const { lanes } = hide;
+    for (const seg of stripSegments(lanes, w)) {
+      const width = seg.x1 - seg.x0;
+      if (seg.big < 0 && seg.small < 0) {
+        // No annotation on these sections.
+        ctx.fillStyle = 'rgba(255,255,255,0.09)';
+        ctx.fillRect(seg.x0, 0, width, h);
+        continue;
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.fillRect(seg.x0, lane, width, mid);
+      const up = seg.big >= 0 ? Math.round(lanes.bigH[seg.big] * lane) : 0;
+      if (up > 0) {
+        ctx.fillStyle = css(lanes.big, seg.big);
+        ctx.fillRect(seg.x0, lane - up, width, up);
+      }
+      const down = seg.small >= 0 ? Math.round(lanes.smallH[seg.small] * lane) : 0;
+      if (down > 0) {
+        ctx.fillStyle = css(lanes.small, seg.small);
+        ctx.fillRect(seg.x0, lane + mid, width, down);
+      }
+    }
+    const focus = layer.sectionFocus?.deviation === layer.deviation ? layer.sectionFocus.section : null;
+    for (const [section, color] of [[focus, '#ffffff'], [hide.hover, 'rgba(255,255,255,0.7)']]) {
+      if (section === null || section === undefined) continue;
+      const x = Math.floor(((section - lanes.first + 0.5) * w) / lanes.count);
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.max(0, x - Math.round(dpr / 2)), 0, Math.max(1, Math.round(dpr)), h);
+    }
+  }
+
+  /**
+   * Fly to a section's farthest point (the server's `worst_xyz`) and turn about it, as a worst
+   * spot does; the strip marks the section.  Resolves true when it got there.
+   */
+  async flyToSection(layer, section) {
+    const { pane } = layer;
+    const prof = layer.deviation?.signed_sections;
+    const k = Array.isArray(prof?.section) ? prof.section.indexOf(section) : -1;
+    if (!this.panes.includes(pane) || k < 0 || typeof pane.renderer.flyTo !== 'function') return false;
+    const xyz = prof.worst_xyz.slice(3 * k, 3 * k + 3);
+    if (xyz.length < 3 || !xyz.every(Number.isFinite)) return false;
+    layer.sectionFocus = { deviation: layer.deviation, section };
+    this._stripReadout(layer);
+    this._drawStrip(layer);
+    if (!await this._flyAndTurn(layer, xyz)) return false;
+    const tol = Number(layer.deviation?.signed?.tolerance_um);
+    const past = Number.isFinite(tol) && tol > 0 ? ` past ±${umText(tol)} µm` : '';
+    const worst = prof.worst[k];
+    this.onStatus(`Pane ${pane.index + 1}: section ${section}, too big ${umText(prof.too_big[k])} µm and too small `
+      + `${umText(prof.too_small[k])} µm on average${past}`
+      + (worst ? `, its farthest point (${worst > 0 ? '+' : '−'}${umText(Math.abs(worst))} µm) ringed` : ', its middle ringed')
+      + ` — ${this.syncEnabled ? 'every pane turns' : 'it turns'} about it`);
     return true;
   }
 
@@ -4143,9 +4374,9 @@ export class CompareView {
   /**
    * Every setting of the view, as kept between visits: the panes and each one's layers (what
    * each is set to, never what it built), the layer each pane edits, its Position shift box,
-   * Worst spots list and Z range, Sync cameras, the focused pane, the pinned error scale, Hide
-   * within, and the Position shift strip's settings when they are the person's own (else the
-   * strip starts from the cell's).
+   * Worst spots list, By section strip and Z range, Sync cameras, the focused pane, the pinned
+   * error scale, Hide within, and the Position shift strip's settings when they are the
+   * person's own (else the strip starts from the cell's).
    */
   settings() {
     const sh = this._shift;
@@ -4156,6 +4387,7 @@ export class CompareView {
         editing: pane.editing,
         shift: !!pane.shift,
         spots: !!pane.spots,
+        bySection: !!pane.bySection,
         zRange: pane.zRange ? { ...pane.zRange } : null,
       })),
       sync: this.syncEnabled,
@@ -4188,6 +4420,7 @@ export class CompareView {
         const pane = this.panes[i];
         pane.shift = kept.shift;
         pane.spots = kept.spots;
+        pane.bySection = kept.bySection;
         pane.zRange = kept.zRange;
         this._resetPane(pane, kept.layers, { editing: kept.editing });
       }

@@ -3768,7 +3768,24 @@ ring marks the place, and with Sync cameras every pane goes with it, so you see 
 same place in each rendering. Hide within leaves out the spots whose worst is
 nearer than it. The list belongs to its pane (each error layer in it shows its
 own), shows four rows and scrolls, and whether it is open is kept with the
-settings. **All error layers share one scale**, so the same color means the same
+settings.
+
+**By section** (since 2.76.0), the button beside Worst spots, opens a strip of the
+render's error section by section, from the first annotated section to the last:
+a red bar up for how far the render is too big on that section and a blue bar down
+for how far it is too small, each the mean distance past the tolerance. Too big is
+read from the surface (a vertex counts on the section of its nearest annotation, by
+its area); too small from the rims (a rim point counts on its own annotation's
+section), as Worst spots reads them. Every pane's strip has the same scale, the
+tallest bar in any of them, given at the end of its readout. A gray block is a run
+of sections with no annotation, such as Inferior Monkey's 916 to 935: the surface
+that bridges it counts on the sections at its ends, so a render that bulges across
+the hole shows a spike on each side. Point at a section to read its two means, the
+share of each side past the tolerance and its farthest point; click it and every
+pane flies to that point and turns about it, as a worst spot does. The strip
+belongs to its pane, and whether it is open is kept with the settings.
+
+**All error layers share one scale**, so the same color means the same
 microns in every layer: by default the largest 98th percentile among the
 measured layers; type a value into the box at the right end of the color bar to
 pin it (both ends follow, in every layer), clear it to go back to automatic. The

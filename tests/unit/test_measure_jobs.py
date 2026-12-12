@@ -800,6 +800,16 @@ def test_a_deviation_result_says_how_the_error_arises(web):
     for s in spots:
         assert s.annotation_id in table.ids and s.section == table.sections[table.ids.index(s.annotation_id)]
         assert s.max >= s.mean > side.tolerance_um and len(s.xyz) == 3
+    # Section by section (2.74.0): every annotated section once, ascending, each list as long.
+    prof = result.signed_sections
+    assert prof.section == sorted(set(table.sections))
+    assert sum(prof.n_annotations) == len(table.ids)
+    n_sec = len(prof.section)
+    assert all(len(getattr(prof, k)) == n_sec for k in ("area", "too_big", "too_big_share", "rim", "too_small",
+                                                         "too_small_share", "worst"))
+    assert len(prof.worst_xyz) == 3 * n_sec
+    assert sum(prof.area) == pytest.approx(surface.area_um2 * (1 - side.hidden_share), rel=1e-3)
+    assert all(0 <= x <= 1 for x in prof.too_big_share + prof.too_small_share)
 
 
 def test_a_result_without_the_detail_reads_as_before():
@@ -827,7 +837,7 @@ def test_the_job_result_and_the_old_routes_keep_their_shape(web):
     assert old <= set(result)
     assert set(result) - old == {"axial_um", "rim_enclosed", "surface", "annotations", "z_profile", "spots", "bias",
                                  "vertex_signed_um", "rim_signed_um", "signed_scale_um", "signed",
-                                 "signed_spots"}
+                                 "signed_spots", "signed_sections"}
     assert {"tolerance_um", "too_big_share", "too_small_share", "too_big_mean_um", "too_small_mean_um",
             "mean_signed_um", "hidden_share"} == set(result["signed"])
     assert {"quantiles", "hist", "floor_um", "mean_um"} <= set(result["surface"])

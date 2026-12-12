@@ -778,3 +778,112 @@ export function worstSpots(spots, { threshold = 0, count = WORST_SPOTS } = {}) {
   });
   return { rows: rows.slice(0, count), hidden, total: all.length };
 }
+
+// -- the error by section (2.74.0) -------------------------------------------------------------
+
+/** The most sections a By section strip draws (a longer run is not a cell). */
+const MAX_STRIP_SECTIONS = 100000;
+/** A By section bar's opacity at no height; it is solid at full height. */
+export const STRIP_OPACITY = 0.5;
+
+/**
+ * The scale the By section strips share: the largest mean past the tolerance on either side of
+ * any section of any of `profiles` (the server's `signed_sections`), so a bar's height means the
+ * same microns in every pane.  Null when none is past.
+ */
+export function stripScale(profiles) {
+  let top = 0;
+  for (const prof of profiles) {
+    for (const key of ['too_big', 'too_small']) {
+      for (const v of prof?.[key] ?? []) if (v > top) top = v;
+    }
+  }
+  return top > 0 ? top : null;
+}
+
+/**
+ * Render compare's By section strip from the server's `signed_sections`: a column for each
+ * section from the first annotated to the last, in two lanes, too big above the middle and too
+ * small below it.  A lane's bar is the section's mean distance past the tolerance, its height
+ * that mean over `scale` (`stripScale`, at most 1), its color the map's red or blue, half
+ * opaque at no height and solid at full height.  `row[c]` is the entry of column c,
+ * -1 for a section with no annotation (a gap); `big` and `small` are four numbers an entry
+ * (the colors), `bigH` and `smallH` the heights, `bigUm` and `smallUm` the means.  Null
+ * without a usable profile.
+ */
+export function sectionLanes(profile, scale) {
+  const sec = profile?.section;
+  if (!Array.isArray(sec) || !sec.length) return null;
+  const n = sec.length;
+  const lists = ['too_big', 'too_small', 'too_big_share', 'too_small_share', 'worst', 'n_annotations'];
+  if (lists.some((k) => !Array.isArray(profile[k]) || profile[k].length !== n)) return null;
+  if (!Array.isArray(profile.worst_xyz) || profile.worst_xyz.length !== 3 * n) return null;
+  if (!sec.every(Number.isInteger) || sec.some((v, k) => k && v <= sec[k - 1])) return null;
+  const first = sec[0];
+  const last = sec[n - 1];
+  const count = last - first + 1;
+  if (count > MAX_STRIP_SECTIONS) return null;
+  const row = new Int32Array(count).fill(-1);
+  sec.forEach((v, k) => { row[v - first] = k; });
+  const s = scale > 0 ? scale : 1;
+  const height = (um) => Float32Array.from(um, (m) => (m > 0 ? Math.min(1, m / s) : 0));
+  const bigH = height(profile.too_big);
+  const smallH = height(profile.too_small);
+  // The side's own color, the map's at either end, opaque as the bar is tall: a short bar keeps its side.
+  const paint = (heights, rgb) => {
+    const rgba = new Float32Array(heights.length * 4);
+    heights.forEach((h, k) => {
+      rgba.set(rgb, 4 * k);
+      rgba[4 * k + 3] = STRIP_OPACITY + (1 - STRIP_OPACITY) * h;
+    });
+    return rgba;
+  };
+  const big = paint(bigH, SIGNED_STOPS[2]);
+  const small = paint(smallH, SIGNED_STOPS[0]);
+  return {
+    first, last, count, row, scale: s, big, small, bigH, smallH,
+    bigUm: profile.too_big.slice(), smallUm: profile.too_small.slice(),
+  };
+}
+
+/** The section under a point `fraction` (0 to 1) of the way along a strip, or null off it. */
+export function sectionAtFraction(lanes, fraction) {
+  if (!lanes || !(fraction >= 0) || !(fraction <= 1)) return null;
+  return lanes.first + Math.min(lanes.count - 1, Math.floor(fraction * lanes.count));
+}
+
+/**
+ * The strip's picture at `width` pixels: one segment a column when the sections fit, else one a
+ * pixel, which shows the worst of the columns it covers in each lane (a narrow pane loses no
+ * spike).  Each segment: `x0`, `x1` (pixels), `big` and `small` (entries, -1 where every
+ * section under it has no annotation).
+ */
+export function stripSegments(lanes, width) {
+  if (!lanes || !(width > 0)) return [];
+  const w = Math.max(1, Math.round(width));
+  const out = [];
+  if (lanes.count <= w) {
+    for (let c = 0; c < lanes.count; c += 1) {
+      const x0 = Math.floor((c * w) / lanes.count);
+      const x1 = Math.max(x0 + 1, Math.floor(((c + 1) * w) / lanes.count));
+      out.push({ x0, x1, big: lanes.row[c], small: lanes.row[c] });
+    }
+    return out;
+  }
+  // The larger mean distance past the tolerance wins the pixel.
+  const worse = (k, j, um) => (j < 0 || um[k] > um[j] ? k : j);
+  for (let px = 0; px < w; px += 1) {
+    const c0 = Math.floor((px * lanes.count) / w);
+    const c1 = Math.max(c0 + 1, Math.floor(((px + 1) * lanes.count) / w));
+    let big = -1;
+    let small = -1;
+    for (let c = c0; c < c1; c += 1) {
+      const k = lanes.row[c];
+      if (k < 0) continue;
+      big = worse(k, big, lanes.bigUm);
+      small = worse(k, small, lanes.smallUm);
+    }
+    out.push({ x0: px, x1: px + 1, big, small });
+  }
+  return out;
+}

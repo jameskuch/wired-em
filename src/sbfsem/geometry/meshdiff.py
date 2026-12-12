@@ -55,6 +55,7 @@ __all__ = [
     "enclosed_points_open",
     "error_spots",
     "rim_arcs",
+    "section_profile",
     "signed_spots",
     "mesh_difference",
     "nearest_annotation",
@@ -1276,6 +1277,37 @@ class SignedSpot:
 
 
 @dataclass(frozen=True)
+class SectionProfile:
+    """The error map by side, section by section (2.74.0), for the sections that
+    have annotations (``section``, ascending, each with ``n_annotations``).  A
+    vertex belongs to the section of its nearest annotation and a rim point to
+    its own annotation's, so a run of sections with no annotation has no row,
+    and the surface that bridges it is counted on the sections at its ends.
+
+    Too big is read from the surface as :func:`signed_spots` reads it: over the
+    ``area_um2`` of surface that can be seen, ``too_big_um`` is the mean distance
+    past the tolerance (0 within it) and ``too_big_share`` the share past it.
+    Too small is read from the rims: over the ``rim_um2`` of wall they stand for,
+    ``too_small_um`` and ``too_small_share`` likewise for the rim points the
+    render does not enclose.  ``worst_um`` is the farthest point of the section
+    (positive a vertex outside the solid, negative a rim point outside the
+    render; 0 where nothing is either) and ``worst_xyz`` where it is, or the
+    middle of the section's annotations where there is no such point.
+    """
+
+    section: np.ndarray
+    n_annotations: np.ndarray
+    area_um2: np.ndarray
+    too_big_um: np.ndarray
+    too_big_share: np.ndarray
+    rim_um2: np.ndarray
+    too_small_um: np.ndarray
+    too_small_share: np.ndarray
+    worst_um: np.ndarray
+    worst_xyz: np.ndarray
+
+
+@dataclass(frozen=True)
 class RimBias:
     """Which way the render is wrong, from the annotation rims it was tested on.
 
@@ -1855,6 +1887,93 @@ def signed_spots(
     return tuple(found)
 
 
+def _largest_by(slot: np.ndarray, value: np.ndarray, size: int) -> tuple[np.ndarray, np.ndarray]:
+    """For each of ``size`` slots, the largest ``value`` in it and the index
+    where it is (-inf and -1 for an empty slot)."""
+    best = np.full(size, -np.inf)
+    where = np.full(size, -1, dtype=np.int64)
+    if len(slot):
+        order = np.lexsort((value, slot))
+        ends = np.r_[slot[order][1:] != slot[order][:-1], True]
+        top = order[ends]
+        best[slot[top]] = value[top]
+        where[slot[top]] = top
+    return best, where
+
+
+def section_profile(
+    sections: np.ndarray, annotation_xyz: np.ndarray, xyz: np.ndarray, vertex_signed: np.ndarray,
+    area: np.ndarray, owner: np.ndarray, tolerance: float, rim_xyz: np.ndarray | None = None,
+    rim_signed: np.ndarray | None = None, rim_wall: np.ndarray | None = None,
+    rim_owner: np.ndarray | None = None, seen: np.ndarray | None = None,
+) -> SectionProfile:
+    """The error by side for each section that has annotations (:class:`SectionProfile`).
+
+    ``sections`` and ``annotation_xyz`` are each annotation's section and middle,
+    numbered as ``owner`` and ``rim_owner`` number them; ``seen`` leaves out
+    surface buried inside the render (all of it counts without it).  Without rim
+    sides too small is read from the surface inside the solid instead.
+    """
+    sections = np.asarray(sections, dtype=np.int64).ravel()
+    annotation_xyz = np.asarray(annotation_xyz, dtype=float).reshape(-1, 3)
+    xyz = np.asarray(xyz, dtype=float).reshape(-1, 3)
+    vertex_signed = np.asarray(vertex_signed, dtype=float).ravel()
+    owner = np.asarray(owner, dtype=np.int64).ravel()
+    weight = np.asarray(area, dtype=float).ravel()
+    if seen is not None:
+        weight = weight * np.asarray(seen, dtype=bool).ravel()
+    tol = max(float(tolerance), 0.0)
+    edge = tol * (1.0 + 1e-9) + 1e-12
+    label, slot_of = np.unique(sections, return_inverse=True)
+    size = len(label)
+
+    def mean(slot, wt, value) -> tuple[np.ndarray, np.ndarray]:
+        total = np.bincount(slot, weights=wt, minlength=size)
+        held = np.bincount(slot, weights=wt * value, minlength=size)
+        return total, np.divide(held, total, out=np.zeros(size), where=total > 0)
+
+    v_slot = slot_of[owner]
+    big = vertex_signed > edge
+    area_um2, too_big = mean(v_slot, weight, np.where(big, vertex_signed - tol, 0.0))
+    _, big_share = mean(v_slot, weight, big.astype(float))
+    if rim_signed is not None and rim_xyz is not None and rim_wall is not None and rim_owner is not None:
+        r_signed = np.asarray(rim_signed, dtype=float).ravel()
+        r_xyz = np.asarray(rim_xyz, dtype=float).reshape(-1, 3)
+        r_wall = np.asarray(rim_wall, dtype=float).ravel()
+        r_slot = slot_of[np.asarray(rim_owner, dtype=np.int64).ravel()]
+    else:
+        # Without rim sides: the surface inside the solid, by its area.
+        r_signed, r_xyz, r_wall, r_slot = vertex_signed, xyz, weight, v_slot
+    small = r_signed < -edge
+    rim_um2, too_small = mean(r_slot, r_wall, np.where(small, -r_signed - tol, 0.0))
+    _, small_share = mean(r_slot, r_wall, small.astype(float))
+    # The farthest point of each section, either side; a vertex buried in the render is not seen.
+    big_um, big_at = _largest_by(v_slot, np.where(weight > 0, vertex_signed, -np.inf), size)
+    small_um, small_at = _largest_by(r_slot, -r_signed, size)
+    middle = np.zeros((size, 3))
+    for k in range(3):
+        _, middle[:, k] = mean(slot_of, np.ones(len(sections)), annotation_xyz[:, k])
+    outward = np.maximum(big_um, 0.0) >= np.maximum(small_um, 0.0)
+    worst_um = np.where(outward, np.maximum(big_um, 0.0), -np.maximum(small_um, 0.0))
+    worst_xyz = middle.copy()
+    take_big = outward & (big_um > 0) & (big_at >= 0)
+    take_small = ~outward & (small_um > 0) & (small_at >= 0)
+    worst_xyz[take_big] = xyz[big_at[take_big]]
+    worst_xyz[take_small] = r_xyz[small_at[take_small]]
+    return SectionProfile(
+        section=label,
+        n_annotations=np.bincount(slot_of, minlength=size),
+        area_um2=area_um2,
+        too_big_um=too_big,
+        too_big_share=big_share,
+        rim_um2=rim_um2,
+        too_small_um=too_small,
+        too_small_share=small_share,
+        worst_um=worst_um,
+        worst_xyz=worst_xyz,
+    )
+
+
 def _rim_bias(rim_error: np.ndarray, enclosed: np.ndarray) -> RimBias:
     n = len(rim_error)
     fat, thin = rim_error[enclosed], rim_error[~enclosed]
@@ -1896,7 +2015,8 @@ class DeviationMap:
     render encloses the rim).  ``signed_scale_um`` is the 98th percentile of
     both sizes pooled, ``signed`` the surface's area on each side, and
     ``signed_spots`` the worst places on each side past the tolerance
-    (:func:`signed_spots`).
+    (:func:`signed_spots`), and ``sections`` the same error section by section
+    (:func:`section_profile`; only when the annotations' sections were given).
     """
 
     vertex_um: np.ndarray
@@ -1919,6 +2039,7 @@ class DeviationMap:
     signed_scale_um: float = 0.0
     signed: SignedError | None = None
     signed_spots: tuple[SignedSpot, ...] = ()
+    sections: SectionProfile | None = None
 
 
 def deviation_map(
@@ -1930,6 +2051,7 @@ def deviation_map(
     samples: int = 60_000,
     seed: int = 0,
     rim_sides: bool = True,
+    sections: np.ndarray | None = None,
 ) -> DeviationMap | None:
     """Where a rendered surface and its annotations disagree, for drawing.
 
@@ -1987,6 +2109,22 @@ def deviation_map(
     area = vertex_areas(mesh)
     owner = nearest.owner
     annotation_z = np.concatenate([centers[:, 2], [float(z) for _, z in polygons]])
+    # The wall a drawn rim point stands for: its stretch of rim (and the ones thinned
+    # out after it) times the slab, half a gap above and below.
+    rim_wall = rim_arcs(rims, rim_owner)[::stride] * stride * max(2.0 * floor, 1e-6)
+    profile = None
+    # Section by section (2.74.0), when the caller named each annotation's section.
+    if sections is not None and len(sections) == len(annotation_z):
+        # Each annotation's middle: a disc's center, an outline's centroid (an empty
+        # outline, which has no rim, the middle of its section's plane at the cell's).
+        middles = np.zeros((len(annotation_z), 3))
+        middles[:len(centers)] = centers.reshape(-1, 3)
+        fallback = mesh.vertices.mean(axis=0)
+        for j, (ring, z) in enumerate(polygons):
+            ring = np.asarray(ring, dtype=float).reshape(-1, 2)
+            middles[len(centers) + j] = (*(ring.mean(axis=0) if len(ring) else fallback[:2]), float(z))
+        profile = section_profile(sections, middles, mesh.vertices, vertex_signed, area, owner, floor,
+                                  shown, rim_signed, rim_wall, rim_owner[::stride], seen=~hidden)
     return DeviationMap(
         vertex_um=vertex_um,
         rim_xyz=shown,
@@ -2009,11 +2147,9 @@ def deviation_map(
         signed_scale_um=signed_scale,
         signed=_signed_stats(vertex_signed, area, floor, hidden),
         signed_spots=signed_spots(
-            mesh.vertices, vertex_signed, area, owner, floor, shown, rim_signed,
-            # The wall a drawn rim point stands for: its stretch of rim (and the ones
-            # thinned out after it) times the slab, half a gap above and below.
-            rim_arcs(rims, rim_owner)[::stride] * stride * max(2.0 * floor, 1e-6),
+            mesh.vertices, vertex_signed, area, owner, floor, shown, rim_signed, rim_wall,
             rim_owner[::stride]),
+        sections=profile,
     )
 
 

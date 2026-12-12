@@ -1889,12 +1889,24 @@ table.rep-matrix tbody tr:hover { background: none; }
 }
 .error-threshold.on { color: #dfe5ec; }
 /* The error map's Worst spots (2.73.0): a button at the row's end, the list under it; each row a flight. */
-.error-threshold .spots-toggle {
-  margin-left: auto; padding: 0 6px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px;
+.error-threshold { flex-wrap: wrap; row-gap: 2px; }
+.error-threshold .spots-toggle, .error-threshold .sections-toggle {
+  padding: 0 6px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px;
   background: none; color: #dfe5ec; font: inherit; cursor: pointer; pointer-events: auto; white-space: nowrap;
 }
-.error-threshold .spots-toggle:hover { border-color: rgba(255, 255, 255, 0.5); }
-.error-threshold > span:first-child { white-space: nowrap; }
+.error-threshold .error-buttons { display: flex; gap: 6px; margin-left: auto; }
+.error-threshold .sections-toggle.on { border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.12); }
+.error-threshold .spots-toggle:hover, .error-threshold .sections-toggle:hover { border-color: rgba(255, 255, 255, 0.5); }
+/* The error by section (2.74.0): two lanes, too big above and too small below, then the ends and a readout. */
+.section-strip { margin-top: 3px; pointer-events: auto; }
+.section-strip canvas { display: block; width: 100%; height: 23px; cursor: crosshair; }
+.section-axis {
+  display: flex; gap: 8px; justify-content: space-between; margin-top: 1px;
+  font-family: var(--mono); color: #b8c2cd;
+}
+.section-axis .readout { flex: 1 1 auto; min-width: 0; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #dfe5ec; }
+.error-threshold .hide-within { display: flex; align-items: center; gap: 6px; flex: 1 1 230px; min-width: 0; }
+.error-threshold .hide-within > span { white-space: nowrap; }
 /* Four rows, then it scrolls; a row is one line, cut short with … in a narrow pane (its help has it all). */
 .worst-spots {
   list-style: none; margin: 3px 0 1px; padding: 0; max-height: 5.9em; overflow-y: auto;
@@ -1916,7 +1928,11 @@ table.rep-matrix tbody tr:hover { background: none; }
   pointer-events: auto; accent-color: #9aa6b2; cursor: pointer;
 }
 .error-threshold.on input[type="range"] { accent-color: #dfe5ec; }
-.error-threshold output { min-width: 60px; }
+/* The legend is dark in either theme: the value is drawn on it, not in the page's input box. */
+.error-threshold output {
+  flex: none; min-width: 60px; padding: 0 6px; border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px; background: none; color: inherit;
+}
 .muted.error { color: var(--danger); }
 
 /* -- Job card and banner (jobcard.js) --------------------------------------- */

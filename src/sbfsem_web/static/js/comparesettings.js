@@ -3,7 +3,7 @@
 // Everything a person sets in Render compare -- how many panes, every layer of
 // every pane (its technique and every render option, color, opacity, show,
 // surface, wire, error, annotations, registration; a Difference's two panes and
-// scale), the layer each pane edits, its Position shift box, Worst spots list and Z range, Sync
+// scale), the layer each pane edits, its Position shift box, Worst spots list, By section strip and Z range, Sync
 // cameras, the focused pane, the pinned error scale and the Position shift
 // strip's settings -- is kept in this browser under the signed-in user's name
 // (`readSettings`, `writeSettings`: one entry per user in SETTINGS_KEY), and put
@@ -163,6 +163,7 @@ export function restoredSettings(raw) {
       editing: index(rawPane.editing, layers.length) ?? 0,
       shift: bool(rawPane.shift, false),
       spots: bool(rawPane.spots, false),
+      bySection: bool(rawPane.bySection, false),
       zRange,
     });
   }

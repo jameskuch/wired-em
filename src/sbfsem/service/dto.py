@@ -590,6 +590,31 @@ class DeviationSpotDTO(BaseModel):
     max: float
 
 
+class DeviationSectionsDTO(BaseModel):
+    """The error by side, section by section (2.74.0), one entry per list for
+    each ``section`` that has annotations (ascending; ``n_annotations`` of them).
+    A vertex counts on the section of its nearest annotation, a rim point on its
+    own annotation's.  Over the ``area`` (um2) of surface that can be seen there,
+    ``too_big`` is the mean distance past the tolerance (0 within it, microns)
+    and ``too_big_share`` the share past it; over the ``rim`` wall (um2) its
+    annotations' rim points stand for, ``too_small`` and ``too_small_share``
+    likewise for the points the render does not enclose.  ``worst`` is the
+    farthest point of the section (positive outside the solid, negative a rim
+    point outside the render, 0 where neither) and ``worst_xyz`` (flat, microns)
+    where it is, or the middle of the section's annotations."""
+
+    section: list[int]
+    n_annotations: list[int]
+    area: list[float]
+    too_big: list[float]
+    too_big_share: list[float]
+    rim: list[float]
+    too_small: list[float]
+    too_small_share: list[float]
+    worst: list[float]
+    worst_xyz: list[float]
+
+
 class DeviationSignedSpotDTO(BaseModel):
     """A place where the render is too big (``side`` 1) or too small (-1) past
     the tolerance (2.73.0): within 2 microns of ``xyz`` (a surface vertex when
@@ -666,7 +691,8 @@ class DeviationResultDTO(BaseModel):
     small; 0 where it is buried inside the render itself), ``rim_signed_um`` each displayed rim point's distance with its side
     (positive where the render encloses it), ``signed_scale_um`` the 98th
     percentile of both sizes pooled, ``signed`` the area on each side, and
-    ``signed_spots`` the worst places on each side past the tolerance.
+    ``signed_spots`` the worst places on each side past the tolerance, and
+    ``signed_sections`` the same error section by section.
     """
 
     mesh_id: str | None = None
@@ -691,6 +717,7 @@ class DeviationResultDTO(BaseModel):
     signed_scale_um: float | None = None
     signed: DeviationSignedDTO | None = None
     signed_spots: list[DeviationSignedSpotDTO] = Field(default_factory=list)
+    signed_sections: DeviationSectionsDTO | None = None
 
 
 class DiffResultDTO(BaseModel):

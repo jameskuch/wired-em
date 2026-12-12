@@ -699,8 +699,11 @@ surface, the error over it, the distances from its rim), `z_profile` (the same
 in 1 µm bins along the cell), `spots` (the places that carry the most excess
 volume, no two within 2 µm), `signed_spots` (2.73.0, `signed_spots`: the same
 by side past the tolerance, too big from the surface and too small from the
-rims, each rim point weighted by its stretch of rim, `rim_arcs`, times the slab)
-and `floor_um` (the error even a perfect render shows between sections). On the Voxel remesh of the five cells above the
+rims, each rim point weighted by its stretch of rim, `rim_arcs`, times the slab),
+`sections` (2.76.0, `section_profile`, when `deviation_map` is given each
+annotation's section: the same two sides section by section, a vertex on its
+nearest annotation's section and a rim point on its own, with each section's
+farthest point) and `floor_um` (the error even a perfect render shows between sections). On the Voxel remesh of the five cells above the
 area-weighted mean is within 1% of the sampled `surface_um` of
 `annotation_deviation` (c606 0.7594 against 0.7582, c1178 0.3928 against 0.3926,
 c19698 0.1096 against 0.1087, c74420 0.2569 against 0.2549, c2628 0.2007

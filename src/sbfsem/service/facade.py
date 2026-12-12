@@ -160,6 +160,7 @@ from .dto import (
     DeviationHistogramDTO,
     DeviationMapDTO,
     DeviationResultDTO,
+    DeviationSectionsDTO,
     DeviationSignedDTO,
     DeviationSignedSpotDTO,
     DeviationSpotDTO,
@@ -3856,7 +3857,9 @@ class SbfsemService:
                 return cached
             # Stopped by the page only while nobody else waits for it (as a build is).
             with progress.unstoppable_while(lambda: flight[1] > 1):
-                found = deviation_map(mesh, *self._annotation_ground_truth(neuron))
+                # Each annotation's section, for the error section by section (2.74.0).
+                found = deviation_map(mesh, *self._annotation_ground_truth(neuron),
+                                      sections=annotation_targets(neuron).sections)
             if found is not None:
                 with self._lock:
                     self._deviation_maps[map_key] = found
@@ -4262,6 +4265,16 @@ class SbfsemService:
                 mean=round(spot.mean_um, 4), max=round(spot.max_um, 4))
             for spot in found.signed_spots
         ]
+        # Section by section (2.74.0): Render compare's By section strip.
+        if found.sections is not None:
+            prof = found.sections
+            detail["signed_sections"] = DeviationSectionsDTO(
+                section=prof.section.astype(int).tolist(),
+                n_annotations=prof.n_annotations.astype(int).tolist(),
+                area=um(prof.area_um2), too_big=um(prof.too_big_um), too_big_share=share(prof.too_big_share),
+                rim=um(prof.rim_um2), too_small=um(prof.too_small_um),
+                too_small_share=share(prof.too_small_share),
+                worst=um(prof.worst_um), worst_xyz=um(prof.worst_xyz.ravel()))
         if found.bias is not None:
             bias = found.bias
             detail["bias"] = DeviationBiasDTO(

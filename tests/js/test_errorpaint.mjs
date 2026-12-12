@@ -646,6 +646,64 @@ test('worstSpots (2.73.0): the server\'s order, at most ten, the threshold leavi
   assert.equal(P.worstSpots(spots, { count: 3 }).rows.length, 3);
 });
 
+test('sectionLanes (2.74.0): a column a section, gaps -1, each lane a bar as tall as its mean over the scale', () => {
+  const prof = { section: [10, 11, 14], n_annotations: [1, 1, 2], area: [1, 1, 1], too_big: [0.1, 0, 0.5],
+    too_big_share: [0.2, 0, 1], rim: [1, 1, 1], too_small: [0, 0.3, 0], too_small_share: [0, 0.5, 0],
+    worst: [0.2, -0.4, 0.9], worst_xyz: [0, 0, 0, 1, 1, 1, 2, 2, 2] };
+  const lanes = P.sectionLanes(prof, 0.4);
+  assert.equal(lanes.first, 10);
+  assert.equal(lanes.last, 14);
+  assert.equal(lanes.scale, 0.4);
+  assert.deepEqual(Array.from(lanes.row), [0, 1, -1, -1, 2]);
+  // Heights over the scale, at most full; the colors the map's ramp at that height.
+  assert.deepEqual(Array.from(lanes.bigH), [0.25, 0, 1]);
+  assert.deepEqual(Array.from(lanes.smallH).map((v) => Number(v.toFixed(6))), [0, 0.75, 0]);
+  // The side's own color at either end of the map's, half opaque at no height and solid at full.
+  const [neg, , pos] = P.signedErrorPaint([-1, 0, 1], 1).reduce((a, v, i) => {
+    if (i % 4 === 0) a.push([]);
+    if (i % 4 < 3) a.at(-1).push(v);
+    return a;
+  }, []);
+  assert.deepEqual(Array.from(lanes.big.slice(8, 11)), pos);
+  assert.equal(lanes.big[11], 1);
+  assert.equal(lanes.big[3], P.STRIP_OPACITY + (1 - P.STRIP_OPACITY) * 0.25);
+  assert.deepEqual(Array.from(lanes.small.slice(4, 7)), neg);
+  assert.equal(Number(lanes.small[7].toFixed(6)), Number((P.STRIP_OPACITY + (1 - P.STRIP_OPACITY) * 0.75).toFixed(6)));
+  assert.ok(lanes.small[4] < lanes.small[6], 'too small is blue');
+  assert.ok(lanes.big[8] > lanes.big[10], 'too big is red');
+  // Bad profiles: none.
+  for (const bad of [null, {}, { ...prof, section: [] }, { ...prof, too_big: [1] }, { ...prof, section: [10, 10, 14] },
+    { ...prof, section: [10, 11.5, 14] }, { ...prof, worst_xyz: [0, 0] }, { ...prof, section: [0, 1, 200001] }]) {
+    assert.equal(P.sectionLanes(bad, 0.6), null, JSON.stringify(bad)?.slice(0, 60));
+  }
+  // Along the strip: the section under a point, ends included.
+  assert.equal(P.sectionAtFraction(lanes, 0), 10);
+  assert.equal(P.sectionAtFraction(lanes, 0.5), 12);
+  assert.equal(P.sectionAtFraction(lanes, 1), 14);
+  assert.equal(P.sectionAtFraction(lanes, -0.1), null);
+  assert.equal(P.sectionAtFraction(null, 0.5), null);
+  // The shared scale: the largest mean on either side of any profile, null when none is past.
+  assert.equal(P.stripScale([prof, { too_big: [0.2], too_small: [0.7] }, null]), 0.7);
+  assert.equal(P.stripScale([{ too_big: [0], too_small: [0] }]), null);
+  assert.equal(P.stripScale([]), null);
+});
+
+test('stripSegments: a column a section when they fit, else the worst of each pixel\'s columns in each lane', () => {
+  const lanes = P.sectionLanes({ section: [0, 1, 2, 3, 5], n_annotations: [1, 1, 1, 1, 1], area: [1, 1, 1, 1, 1],
+    too_big: [0.1, 0.4, 0, 0.2, 0.3], too_big_share: [0, 0, 0, 0, 0], rim: [1, 1, 1, 1, 1],
+    too_small: [0.3, 0, 0.1, 0, 0], too_small_share: [0, 0, 0, 0, 0], worst: [0, 0, 0, 0, 0],
+    worst_xyz: new Array(15).fill(0) }, 0.6);
+  // Six columns in twelve pixels: two each, the gap (4) empty in both lanes.
+  const wide = P.stripSegments(lanes, 12);
+  assert.deepEqual(wide.map((s) => [s.x0, s.x1, s.big, s.small]),
+    [[0, 2, 0, 0], [2, 4, 1, 1], [4, 6, 2, 2], [6, 8, 3, 3], [8, 10, -1, -1], [10, 12, 4, 4]]);
+  // Six columns in three pixels: the worst of each pair, lane by lane.
+  const narrow = P.stripSegments(lanes, 3);
+  assert.deepEqual(narrow.map((s) => [s.big, s.small]), [[1, 0], [3, 2], [4, 4]]);
+  assert.deepEqual(P.stripSegments(null, 10), []);
+  assert.deepEqual(P.stripSegments(lanes, 0), []);
+});
+
 let failed = 0;
 for (const [name, fn] of cases) {
   try {

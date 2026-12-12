@@ -890,6 +890,64 @@ def test_signed_spots_read_too_big_from_the_surface_and_too_small_from_the_rims(
     assert signed_spots(xyz, np.full(len(xyz), 0.04), area, owner, tol) == ()
 
 
+
+def test_section_profile_groups_the_error_by_side_by_the_annotations_sections():
+    from sbfsem.geometry.meshdiff import section_profile
+
+    # Four annotations on sections 7, 7, 9 and 12 (none on 8, 10, 11); a vertex counts on its owner's.
+    sections = np.array([7, 7, 9, 12])
+    middles = np.array([[0.0, 0, 0], [2, 0, 0], [0, 0, 1], [0, 0, 2]])
+    xyz = np.array([[0.0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 0, 1], [0, 1, 1], [0, 0, 2]])
+    owner = np.array([0, 1, 1, 2, 2, 3])
+    signed = np.array([0.30, 0.02, 0.10, -0.2, 0.06, 0.0])
+    area = np.array([1.0, 1.0, 2.0, 1.0, 3.0, 1.0])
+    tol = 0.05
+    # Rims: two on annotation 0 (one outside the render by 0.45), one on 3 (outside by 0.25), one on 2 inside.
+    rim_xyz = np.array([[0.0, 0.5, 0], [0, -0.5, 0], [0, 0.4, 2], [0, 0.4, 1]])
+    rim_signed = np.array([-0.45, 0.01, -0.25, 0.2])
+    rim_wall = np.array([0.5, 0.5, 1.0, 2.0])
+    rim_owner = np.array([0, 0, 3, 2])
+    prof = section_profile(sections, middles, xyz, signed, area, owner, tol, rim_xyz, rim_signed, rim_wall, rim_owner)
+    assert prof.section.tolist() == [7, 9, 12]
+    assert prof.n_annotations.tolist() == [2, 1, 1]
+    np.testing.assert_allclose(prof.area_um2, [4.0, 4.0, 1.0])
+    # Too big past the tolerance by area: section 7 (0.25 * 1 + 0.05 * 2) / 4; section 9 (0.01 * 3) / 4.
+    np.testing.assert_allclose(prof.too_big_um, [(0.25 + 0.1) / 4, 0.03 / 4, 0.0])
+    np.testing.assert_allclose(prof.too_big_share, [0.75, 0.75, 0.0])
+    # Too small from the rims alone: section 7 0.4 over half its wall, 12 0.2 over all of it, 9 none
+    # (its vertex inside the solid is the surface's, not counted again).
+    np.testing.assert_allclose(prof.rim_um2, [1.0, 2.0, 1.0])
+    np.testing.assert_allclose(prof.too_small_um, [0.2, 0.0, 0.2])
+    np.testing.assert_allclose(prof.too_small_share, [0.5, 0.0, 1.0])
+    # The farthest point: 7's rim 0.45 out beats its vertex 0.30; 9's vertex 0.06; 12's rim 0.25.
+    np.testing.assert_allclose(prof.worst_um, [-0.45, 0.06, -0.25])
+    np.testing.assert_allclose(prof.worst_xyz, [[0, 0.5, 0], [0, 1, 1], [0, 0.4, 2]])
+    # Buried surface is not seen: its area and its distance leave the section.
+    seen = np.array([True, True, False, True, True, True])
+    hid = section_profile(sections, middles, xyz, signed, area, owner, tol, rim_xyz, rim_signed, rim_wall, rim_owner,
+                          seen=seen)
+    np.testing.assert_allclose(hid.area_um2[0], 2.0)
+    np.testing.assert_allclose(hid.too_big_um[0], 0.25 / 2)
+    # Without rim sides too small is read from the surface; a section with nothing off rings its middle.
+    alone = section_profile(sections, middles, xyz, np.where(owner == 3, 0.0, signed), area, owner, tol)
+    np.testing.assert_allclose(alone.too_small_um, [0.0, 0.15 / 4, 0.0])
+    np.testing.assert_allclose(alone.worst_um, [0.30, -0.2, 0.0])
+    np.testing.assert_allclose(alone.worst_xyz[2], middles[3])
+
+
+def test_the_map_profiles_sections_only_when_it_is_told_them():
+    from sbfsem.geometry.meshdiff import deviation_map
+
+    mesh = _flat_grid(0.0, 6.0, 0.25, y1=6.0)
+    centers = np.array([[2.0, 2.0, 0.0], [4.0, 4.0, 0.0]])
+    radii = np.array([1.0, 1.0])
+    assert deviation_map(mesh, centers, radii).sections is None
+    assert deviation_map(mesh, centers, radii, sections=np.array([5])).sections is None, 'one too few'
+    prof = deviation_map(mesh, centers, radii, sections=np.array([5, 5])).sections
+    assert prof.section.tolist() == [5] and prof.n_annotations.tolist() == [2]
+    assert prof.area_um2[0] == pytest.approx(36.0)
+
+
 def test_the_map_names_its_new_stages():
     from sbfsem import progress
     from sbfsem.geometry.meshdiff import deviation_map

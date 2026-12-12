@@ -428,7 +428,12 @@ globalThis.fetch = async (url, init = {}) => {
             { side: 1, xyz: [1, 0, 0], section: 1514, annotation_id: 9001, excess_um3: 2.5, share: 0.6, mean: 0.2, max: 0.6 },
             { side: -1, xyz: [0, 1, 0], section: 1591, annotation_id: 9002, excess_um3: 1.2, share: 0.3, mean: 0.5, max: 1.5 },
             { side: 1, xyz: [0, 0, 1], section: null, annotation_id: null, excess_um3: 0.04, share: 0.1, mean: 0.06, max: 0.09 },
-          ] }) }) } };
+          ] }),
+          // Section by section (2.74.0): 1513 has no annotation.
+          ...(server.signedSections === null ? {} : { signed_sections: server.signedSections ?? {
+            section: [1511, 1512, 1514], n_annotations: [2, 1, 3], area: [1, 2, 3], too_big: [0.1, 0, 0.4],
+            too_big_share: [0.5, 0, 0.9], rim: [0.1, 0.1, 0.1], too_small: [0, 0.2, 0], too_small_share: [0, 0.3, 0],
+            worst: [0.3, -0.5, 0.9], worst_xyz: [1, 0, 0, 0, 1, 0, 0, 0, 1] } }) }) } };
     });
   }
   if (method === 'POST' && /mesh-diff-job$/.test(pathname)) {
@@ -3407,7 +3412,7 @@ test('Worst spots: a list by side under Hide within, per pane, kept; a row flies
   // and with Sync cameras the other pane turns about it too.
   const r0 = view.panes[0].renderer;
   rows()[1].fire('click', {});
-  await idle(view);
+  await until(() => /worst spot/.test(statuses.at(-1)?.[0] ?? ''), 'the flight to end');
   assert.deepEqual(r0.calls.filter((c) => c[0] === 'flyTo').at(-1), ['flyTo', [0, 1, 0], { distance: 8 }]);
   assert.deepEqual(r0.pivotPoint(), [0, 1, 0]);
   assert.deepEqual(view.panes[1].renderer.pivotPoint(), [0, 1, 0]);
@@ -3423,6 +3428,73 @@ test('Worst spots: a list by side under Hide within, per pane, kept; a row flies
   button.fire('click', {});
   assert.equal(list.hidden, true);
   assert.equal(view.panes[0].spots, false);
+});
+
+test('By section: a strip per pane, its ends and readout, a section flown to, kept; none from an older server', async () => {
+  resetServer({ deviationScale: 0.3 });
+  const { view, statuses } = makeView(2);
+  await view.build(record);
+  tick(view, 0);
+  tick(view, 1);
+  await idle(view);
+  const [a, b] = view.panes.map((p) => p.layers[0]);
+  const hide = a.legendRefs.hide;
+  assert.equal(hide.bySection.hidden, false);
+  assert.equal(hide.strip.hidden, true, 'hidden until asked');
+  assert.match(hide.bySection.dataset.help, /a hole in the annotations shows as a spike on each side/);
+  hide.bySection.fire('click', {});
+  assert.equal(view.panes[0].bySection, true);
+  assert.equal(hide.bySection.attrs.get('aria-pressed'), 'true');
+  assert.equal(hide.strip.hidden, false);
+  assert.equal(b.legendRefs.hide.strip.hidden, true, 'each pane its own');
+  // The ends are the first and last annotated sections; the lanes are the profile, painted as the map.
+  assert.equal(hide.from.textContent, '1511');
+  assert.equal(hide.to.textContent, '1514');
+  assert.deepEqual(Array.from(hide.lanes.row), [0, 1, -1, 2]);
+  // The scale every pane's strip shares: the largest mean in any (both panes have 0.4 here).
+  assert.equal(hide.lanes.scale, 0.4);
+  assert.deepEqual(Array.from(hide.lanes.bigH), [0.25, 0, 1]);
+  assert.equal(hide.readout.textContent, '▲ too big · ▼ too small, mean past ±0.035 µm · full height 0.40 µm');
+  // A taller bar in another pane rescales this one, and the readout says so.
+  b.deviation = { ...b.deviation, signed_sections: { ...b.deviation.signed_sections, too_small: [0, 0.8, 0] } };
+  view._refresh();
+  assert.equal(hide.lanes.scale, 0.8);
+  assert.deepEqual(Array.from(hide.lanes.bigH), [0.125, 0, 0.5]);
+  assert.match(hide.readout.textContent, /full height 0\.80 µm$/);
+  // Pointing at a section reads it; a gap says so; leaving goes back.
+  view._stripHover(a, 1514);
+  assert.equal(hide.readout.textContent, 'section 1514: ▲ 0.40 µm (90 %) · ▼ 0.000 µm (0 %) · worst +0.90 µm');
+  view._stripHover(a, 1512);
+  assert.equal(hide.readout.textContent, 'section 1512: ▲ 0.000 µm (0 %) · ▼ 0.20 µm (30 %) · worst −0.50 µm');
+  view._stripHover(a, 1513);
+  assert.equal(hide.readout.textContent, 'section 1513: no annotation');
+  view._stripHover(a, null);
+  assert.match(hide.readout.textContent, /^▲ too big/);
+  // A section flies every pane to its farthest point and turns about it; the readout keeps it.
+  const r0 = view.panes[0].renderer;
+  assert.equal(await view.flyToSection(a, 1512), true);
+  assert.deepEqual(r0.calls.filter((c) => c[0] === 'flyTo').at(-1), ['flyTo', [0, 1, 0], { distance: 8 }]);
+  assert.deepEqual(view.panes[1].renderer.pivotPoint(), [0, 1, 0]);
+  assert.match(hide.readout.textContent, /^section 1512:/);
+  assert.match(statuses.at(-1)[0], /^Pane 1: section 1512, too big 0\.000 µm and too small 0\.20 µm on average past ±0\.035 µm, its farthest point \(−0\.50 µm\) ringed — every pane turns about it$/);
+  assert.equal(await view.flyToSection(a, 1513), false, 'no annotation, nowhere to go');
+  // Kept per pane, and put back.
+  assert.deepEqual(view.settings().panes.map((p) => p.bySection), [true, false]);
+  const again = makeView(2).view;
+  assert.equal(again.applySettings(view.settings()), true);
+  assert.deepEqual(again.panes.map((p) => p.bySection), [true, false]);
+  hide.bySection.fire('click', {});
+  assert.equal(hide.strip.hidden, true);
+  // A server before it sends no profile: no button.
+  resetServer({ deviationScale: 0.3 });
+  server.signedSections = null;
+  const old = makeView(1).view;
+  await old.build(record);
+  tick(old, 0);
+  await idle(old);
+  old.setBySection(old.panes[0], true);
+  assert.equal(old.panes[0].layers[0].legendRefs.hide.bySection.hidden, true);
+  assert.equal(old.panes[0].layers[0].legendRefs.hide.strip.hidden, true);
 });
 
 test('Worst spots from a map with none past the tolerance, and from a server before them', async () => {
