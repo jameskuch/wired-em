@@ -18,6 +18,24 @@ import sys
 import numpy as np
 
 
+def poisson(points: np.ndarray, normals: np.ndarray, job: dict) -> tuple[np.ndarray, np.ndarray]:
+    """Screened Poisson reconstruction of oriented points (Kazhdan and Hoppe
+    2013): the job's octree ``depth``, screening weight ``point_weight``,
+    ``samples_per_node`` and box ``scale``."""
+    import pymeshlab
+
+    ms = pymeshlab.MeshSet()
+    ms.add_mesh(pymeshlab.Mesh(vertex_matrix=np.ascontiguousarray(points, dtype=np.float64),
+                               v_normals_matrix=np.ascontiguousarray(normals, dtype=np.float64)))
+    ms.generate_surface_reconstruction_screened_poisson(
+        depth=int(job["depth"]), scale=float(job["scale"]),
+        samplespernode=float(job["samples_per_node"]), pointweight=float(job["point_weight"]),
+        iters=8, preclean=False, threads=int(job.get("threads", 4)))
+    ms.meshing_remove_unreferenced_vertices()
+    out = ms.current_mesh()
+    return out.vertex_matrix(), out.face_matrix()
+
+
 def run(vertices: np.ndarray, faces: np.ndarray, job: dict) -> tuple[np.ndarray, np.ndarray]:
     import pymeshlab
 
@@ -60,7 +78,13 @@ def main() -> int:
     with np.load(io.BytesIO(sys.stdin.buffer.read()), allow_pickle=False) as data:
         vertices, faces = data["vertices"], data["faces"]
         job = json.loads(str(data["job"]))
-    new_vertices, new_faces = run(vertices, faces, job)
+        normals = data["normals"] if "normals" in data.files else None
+    if job["mode"] == "points":
+        if normals is None:
+            raise ValueError("a reconstruction from points needs their normals")
+        new_vertices, new_faces = poisson(vertices, normals, job)
+    else:
+        new_vertices, new_faces = run(vertices, faces, job)
     buffer = io.BytesIO()
     np.savez(buffer, vertices=np.asarray(new_vertices, dtype=np.float64),
              faces=np.asarray(new_faces, dtype=np.int64))

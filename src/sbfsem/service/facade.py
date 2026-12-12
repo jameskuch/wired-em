@@ -92,6 +92,14 @@ from ..geometry.meshdiff import (
     mesh_difference,
 )
 from ..geometry.meshops import bounding_box, clip_mesh, clip_mesh_by_stratification, flatten_ipl
+from ..geometry.poisson import (
+    OrientedPoints,
+    cap_points,
+    lateral_points,
+    plan_detail,
+    poisson_raw_budget,
+    reconstruct,
+)
 from ..geometry.primitives import synapse_ellipsoids, synapse_spheres
 from ..geometry.segmentation import dendrite_segmentation
 from ..geometry.unify import (
@@ -236,6 +244,7 @@ METHOD_NAMES = {
     "closedcurve": "closedcurve", "curve": "closedcurve", "outline": "closedcurve",
     "volume": "closedcurve",
     "hybrid": "hybrid", "mixed": "hybrid",
+    "poisson": "poisson", "screened": "poisson",
 }
 
 
@@ -430,7 +439,7 @@ def _uses_whole_cell_grid(method: str | None, options: dict) -> bool:
     remesh, Convolution or Ultraliser pathway under any method but Closed curve,
     which reads no pathway (a Hybrid's disc half reads it).  ``method`` None:
     decided by the pathway alone."""
-    if method is not None and str(method).lower() == "closedcurve":
+    if method is not None and str(method).lower() in ("closedcurve", "poisson"):
         return False
     return str(options.get("pathway", "")).lower() in FIELD_PATHWAYS
 
@@ -1787,6 +1796,8 @@ class SbfsemService:
         cells = neuron.get_cell_nodes()
         n = max(1, len(cells))
         method = str(method).lower()
+        if METHOD_NAMES.get(method) == "poisson":
+            return self._poisson_peak_mb(neuron, curve_options or {}, meshlab, meshlab_depth)
         estimate = 0.0
         voxels = 0.0
         curves = method in ("closedcurve", "curve", "outline", "volume")
@@ -1899,6 +1910,42 @@ class SbfsemService:
         if str(meshlab) != "none":
             estimate += self.MESHLAB_POISSON_MB if (
                 str(meshlab) == "poisson" and int(meshlab_depth) > 9) else self.MESHLAB_MB
+        return float(round(estimate))
+
+    #: A Screened Poisson build's price (2026-12-11, RPC1 c262 on the Mac): the
+    #: solver's child peaked at 1,513 to 1,949 MB drawing 1.7 to 2.3 million
+    #: triangles (about 200 MB and 750 bytes a raw triangle), and the build
+    #: process at 970 to 1,250 MB around it with the deviation measured (c262,
+    #: Inferior c1178, with the sections' union and the crumbs taken out).
+    POISSON_BASE_MB = 450.0
+    POISSON_CHILD_BASE_MB = 200.0
+    POISSON_BYTES_PER_RAW_FACE = 750.0
+
+    def _poisson_peak_mb(self, neuron: Neuron, options: Mapping[str, Any],
+                         meshlab_mode: str = "none", meshlab_depth: int = 9) -> float:
+        """What a Screened Poisson build of ``neuron`` peaks at: the build
+        process and the solver's child, which runs while the build waits, priced
+        at the triangles its plan draws (:func:`~sbfsem.geometry.poisson.plan_detail`)."""
+        faces = int(options.get("poisson_faces", self.MESH_OPTION_DEFAULTS["poisson_faces"]))
+        budget = poisson_raw_budget(faces)
+        raw = budget
+        try:
+            annotations, _how = _curve_outlines(
+                neuron, discs=True,
+                bridge_um=float(options.get("curve_bridge_um", BRIDGE_UM)),
+                link_bridge_um=float(options.get("curve_link_bridge_um", LINK_BRIDGE_UM)),
+                depth_um=float(options.get("tube_depth_um", 0.0) or 0.0))
+            if annotations:
+                plan = plan_detail(annotations, float(neuron.volume_scale[2]) / 1e3,
+                                   float(options.get("poisson_um", 0.0) or 0.0), raw_budget=budget)
+                raw = min(plan.raw_faces, budget)
+        except (KeyError, ValueError, TypeError):
+            raw = budget
+        estimate = (self.POISSON_BASE_MB + self.POISSON_CHILD_BASE_MB
+                    + raw * self.POISSON_BYTES_PER_RAW_FACE / 1e6)
+        if str(meshlab_mode) != "none":
+            estimate += self.MESHLAB_POISSON_MB if (
+                str(meshlab_mode) == "poisson" and int(meshlab_depth) > 9) else self.MESHLAB_MB
         return float(round(estimate))
 
     def _plan_options(self, field_options: Mapping[str, Any], *, pathway: str,
@@ -2624,6 +2671,9 @@ class SbfsemService:
         curve_link_bridge_um: float = LINK_BRIDGE_UM,
         curve_tie_um: float = 0.0,
         surface_smooth_um: float = 0.0,
+        poisson_um: float = 0.0,
+        poisson_weight: float = 4.0,
+        poisson_faces: int = 1_000_000,
         neuron: Neuron | None = None,
     ) -> MeshDTO:
         """Build (and cache) a renderable mesh for a neuron.
@@ -2650,6 +2700,7 @@ class SbfsemService:
             curve_avg_paths=curve_avg_paths, curve_links_um=curve_links_um,
             curve_bridge_um=curve_bridge_um, curve_link_bridge_um=curve_link_bridge_um,
             curve_tie_um=curve_tie_um, surface_smooth_um=surface_smooth_um,
+            poisson_um=poisson_um, poisson_weight=poisson_weight, poisson_faces=poisson_faces,
         ).dto()
 
     def render_buffers(
@@ -2792,6 +2843,14 @@ class SbfsemService:
         # Every method: smooth the finished surface over this length (um), moving
         # no annotation (sbfsem.geometry.curve_average.smooth_surface); 0 is off.
         "surface_smooth_um": 0.0,
+        # Screened Poisson (Kazhdan and Hoppe 2013) from the annotations: the
+        # finest octree cell (0: sized from the thinnest processes), the
+        # screening weight alpha (the paper's 4; 0 is unscreened Poisson), and
+        # the triangle cap the surface is decimated to (0 keeps them all).
+        # See sbfsem.geometry.poisson.
+        "poisson_um": 0.0,
+        "poisson_weight": 4.0,
+        "poisson_faces": 1_000_000,
     }
 
     #: Options a surface stored before they existed was built without, and the
@@ -2815,14 +2874,19 @@ class SbfsemService:
     READ_ONLY_BY: dict[str, tuple[str, ...]] = {
         # Smooth discs reaches every method that draws discs (2.7.0): Closed curve's
         # circles, and the tubes of Cylinder, Tube and Hybrid's disc half.
-        "curve_avg_discs": ("closedcurve", "cylinder", "curvemesh", "hybrid"),
-        "curve_links_um": ("closedcurve",),
-        "curve_tie_um": ("closedcurve",), "curve_avg_paths": ("closedcurve", "hybrid"),
-        "curve_bridge_um": ("closedcurve", "hybrid"), "curve_link_bridge_um": ("closedcurve", "hybrid"),
+        # Screened Poisson (2.55.0) reads the annotations as Closed curve does.
+        "curve_avg_discs": ("closedcurve", "cylinder", "curvemesh", "hybrid", "poisson"),
+        "curve_links_um": ("closedcurve", "poisson"),
+        "curve_tie_um": ("closedcurve",), "curve_avg_paths": ("closedcurve", "hybrid", "poisson"),
+        "curve_bridge_um": ("closedcurve", "hybrid", "poisson"),
+        "curve_link_bridge_um": ("closedcurve", "hybrid", "poisson"),
         # Exact tubes: the tubes of the disc methods (2.9.0).
         "exact_tube_deg": ("cylinder", "curvemesh", "hybrid"),
         # Tube depth: the same tubes, and Closed curve's disc links (2.49.0).
-        "tube_depth_um": ("closedcurve", "cylinder", "curvemesh", "hybrid"),
+        "tube_depth_um": ("closedcurve", "cylinder", "curvemesh", "hybrid", "poisson"),
+        # Screened Poisson's own: no other method reads them, so no other
+        # surface's key changes for their arrival (ground rule 12).
+        "poisson_um": ("poisson",), "poisson_weight": ("poisson",), "poisson_faces": ("poisson",),
     }
 
     @classmethod
@@ -3033,6 +3097,8 @@ class SbfsemService:
         # (Closed curve alone: Hybrid's discs are the Cylinder build's).
         bridge_um = float(opts["curve_bridge_um"])
         link_bridge_um = float(opts["curve_link_bridge_um"])
+        if method in ("poisson", "screened"):
+            return self._poisson_mesh(neuron, opts)
         if method in ("closedcurve", "curve", "outline", "volume"):
             mesh = self._curve_mesh(neuron, pixel_size_um, avg_discs=avg_discs,
                                     avg_paths=avg_paths, curve_um=float(opts["curve_links_um"]),
@@ -3213,6 +3279,59 @@ class SbfsemService:
             # outlines are made once per cell, not per setting): a raster with the
             # tubes' slices in it would make its next answer for the cell too big.
             mesh.meta.pop(CURVE_RASTER_META, None)
+        return mesh
+
+    #: The coarsest pixel the lids of a Screened Poisson build are read at, and
+    #: how many times coarser than the detail they are read (the solver weighs
+    #: points by their density, so lids need not be as dense as the outlines).
+    POISSON_CAP_MIN_PIXEL_UM = 0.05
+    POISSON_CAP_PIXELS_PER_DETAIL = 2.0
+
+    def _poisson_mesh(self, neuron: Neuron, opts: dict) -> Mesh:
+        """Screened Poisson reconstruction (:mod:`~sbfsem.geometry.poisson`) of
+        the annotations Closed curve reads: the traced outlines, and each disc
+        as its circle with the links between discs drawn through the sections
+        they cross.  Their points, with normals leaning by the surface's slope
+        between sections, plus lids where a section has nothing above or below
+        (read from the outline raster, whose bridges decide what continues), go
+        to the solver; the surface is decimated to Poisson's Face cap."""
+        annotations, how = _curve_outlines(
+            neuron, discs=True, avg_discs=float(opts["curve_avg_discs"]),
+            avg_paths=float(opts["curve_avg_paths"]), curve_um=float(opts["curve_links_um"]),
+            bridge_um=float(opts["curve_bridge_um"]),
+            link_bridge_um=float(opts["curve_link_bridge_um"]),
+            depth_um=float(opts["tube_depth_um"]))
+        if not annotations:
+            return EMPTY_MESH
+        dz = float(neuron.volume_scale[2]) / 1e3
+        face_cap = int(opts["poisson_faces"])
+        plan = plan_detail(annotations, dz, float(opts["poisson_um"]),
+                           raw_budget=poisson_raw_budget(face_cap))
+        progress.report("sampling the annotations")
+        lateral = lateral_points(annotations, dz, min(plan.detail_um, dz))
+        pixel = max(self.POISSON_CAP_PIXELS_PER_DETAIL * plan.detail_um,
+                    self.POISSON_CAP_MIN_PIXEL_UM)
+        volume = None
+        for _ in range(6):
+            try:
+                volume = build_curve_volume(annotations, volume_scale=neuron.volume_scale,
+                                            pixel_size_um=pixel, **how)
+                break
+            except ValueError:
+                # Over the raster's limits at this pixel: the lids are read
+                # coarser (they are only where a section ends).
+                pixel *= 2.0
+        caps = cap_points(volume) if volume is not None else OrientedPoints.empty()
+        del volume
+        progress.report("solving the screened Poisson equation")
+        mesh = reconstruct(OrientedPoints.join([lateral, caps]), plan.detail_um,
+                           point_weight=float(opts["poisson_weight"]))
+        del lateral, caps
+        if face_cap > 0 and len(mesh.faces) > face_cap:
+            progress.report("decimating")
+            mesh = mesh.decimate(face_cap / len(mesh.faces))
+        mesh.meta.update({"poisson_detail_um": plan.detail_um, "poisson_reason": plan.reason,
+                          "poisson_cap_pixel_um": float(pixel)})
         return mesh
 
     def _cylinder_mesh(

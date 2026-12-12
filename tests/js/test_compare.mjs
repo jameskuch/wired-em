@@ -1036,7 +1036,7 @@ test('every pane lists the shared presets, then Custom and Difference; MeshLab f
   const caps = { meshlabOff: false };
   const { view } = makeView(3, { caps: () => caps });
   const ids = ro.RENDER_PRESETS.map((p) => p.id);
-  assert.equal(ids.length, 13);
+  assert.equal(ids.length, 14);
   for (const i of [0, 1, 2]) {
     assert.deepEqual(paneSelect(view, i).options.map((o) => o.value), [...ids, 'custom', 'diff']);
   }
@@ -1045,7 +1045,7 @@ test('every pane lists the shared presets, then Custom and Difference; MeshLab f
   view.refreshCaps();
   for (const i of [0, 1, 2]) {
     const off = paneSelect(view, i).options.filter((o) => o.disabled).map((o) => o.value);
-    assert.deepEqual(off, ['voxel2_iso', 'voxel2_qem', 'voxel2_poisson']);
+    assert.deepEqual(off, ['poisson', 'voxel2_iso', 'voxel2_qem', 'voxel2_poisson']);
     assert.match(paneSelect(view, i).options.find((o) => o.value === 'voxel2_qem').title, /pymeshlab/);
   }
 });
@@ -1304,7 +1304,7 @@ test('the panel has the same controls as the 3D render, minus Clip IPL', () => {
   const { view } = makeOptionsView(2);
   view.panes[0].optsButton.click();
   const keys = ro.RENDER_FIELDS.filter((f) => f.ui && f.scope === 'geometry').map((f) => f.key);
-  assert.equal(keys.length, 34);   // Smooth surface µm and Exact tubes ° joined them (2.9.0), Tube depth µm 2.49.0
+  assert.equal(keys.length, 37);   // Smooth surface µm and Exact tubes ° joined them (2.9.0), Tube depth µm 2.49.0, Screened Poisson's three 2.55.0
   for (const key of keys) assert.ok(control(view, key), `${key} has a control`);
   assert.equal(control(view, 'clip_ipl'), null);
   // Same label and help as the schema gives the main panel.

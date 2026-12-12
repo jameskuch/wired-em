@@ -39,7 +39,8 @@ DEFAULT_RENDER_ORDER = [
     "ultra_inflate", "meshlab", "meshlab_edge_um", "meshlab_fraction", "meshlab_depth",
     "reduce_fraction", "pixel_size_um", "curve_avg_discs", "curve_avg_paths",
     "surface_smooth_um", "curve_links_um", "curve_tie_um", "curve_bridge_um",
-    "curve_link_bridge_um", "color_by_strata", "clip_ipl", "keep_above",
+    "curve_link_bridge_um", "poisson_um", "poisson_weight", "poisson_faces", "color_by_strata",
+    "clip_ipl", "keep_above",
 ]
 
 #: Today's TECH_KNOBS: what "Save technique defaults" stores.
@@ -51,7 +52,7 @@ TECH_KNOBS = [
     "meshlab", "meshlab_edge_um", "meshlab_fraction", "meshlab_depth",
     "reduce_fraction", "pixel_size_um", "curve_avg_discs", "curve_avg_paths",
     "surface_smooth_um", "curve_links_um", "curve_tie_um", "curve_bridge_um",
-    "curve_link_bridge_um",
+    "curve_link_bridge_um", "poisson_um", "poisson_weight", "poisson_faces",
 ]
 
 
@@ -155,7 +156,7 @@ def test_the_route_dependencies_return_what_they_declare():
 
 def test_field_keys_are_unique_and_in_default_render_order():
     keys = [f.key for f in schema.FIELDS]
-    assert len(keys) == len(set(keys)) == 41
+    assert len(keys) == len(set(keys)) == 44
     assert [f.key for f in schema.FIELDS if f.in_render] == DEFAULT_RENDER_ORDER
     # The page's one IPL depth method and its one flattened view are not a
     # cell's render options either.
@@ -176,7 +177,7 @@ def test_wire_and_scope_agree():
     explicit = {"method", "smooth_iterations", "reduce_fraction", "pixel_size_um"}
     assert {f.key for f in schema.FIELDS if "facade" in f.wire} == {
         f.key for f in schema.FIELDS if f.scope == "geometry"} - explicit
-    assert sum(1 for f in schema.FIELDS if f.scope == "geometry") == 35
+    assert sum(1 for f in schema.FIELDS if f.scope == "geometry") == 38
 
 
 # -- 2. the same defaults everywhere ------------------------------------------
@@ -271,7 +272,7 @@ def test_enum_choices_are_what_the_server_accepts():
     # schema lists the four the app offers.
     assert BY_KEY["method"].server_pattern() is None
     assert [v for v, _ in BY_KEY["method"].choices] == [
-        "cylinder", "curvemesh", "closedcurve", "hybrid"]
+        "cylinder", "curvemesh", "closedcurve", "hybrid", "poisson"]
     for f in schema.FIELDS:
         if f.kind == "enum":
             assert f.default in {v for v, _ in f.choices}, f.key
@@ -314,7 +315,7 @@ def test_the_methods_the_service_knows_are_the_schemas_and_their_aliases():
     for method in offered:
         assert canonical_method(method) == method, "a canonical name is its own"
     aliases = {"tube": "curvemesh", "curve": "closedcurve", "outline": "closedcurve",
-               "volume": "closedcurve", "mixed": "hybrid"}
+               "volume": "closedcurve", "mixed": "hybrid", "screened": "poisson"}
     assert {k: v for k, v in METHOD_NAMES.items() if k not in offered} == aliases
     for alias, canonical in aliases.items():
         assert canonical_method(alias) == canonical
@@ -343,7 +344,7 @@ def test_every_control_has_what_it_needs():
 
 def test_panel_slots_list_every_control_once_in_slot_order():
     listed = [k for keys in schema.PANEL_SLOTS.values() for k in keys]
-    assert len(listed) == len(set(listed)) == 35
+    assert len(listed) == len(set(listed)) == 38
     assert set(listed) == {f.key for f in schema.FIELDS if f.ui}
     for slot, keys in schema.PANEL_SLOTS.items():
         for key in keys:
@@ -351,12 +352,12 @@ def test_panel_slots_list_every_control_once_in_slot_order():
     ids = [i for f in schema.FIELDS for i in f.ids.values()]
     assert len(ids) == len(set(ids)), "an element id is claimed twice"
     # A wrapper and a control each, Decimate's readout, Clip IPL's side, the Voxel size's list.
-    assert len(ids) == 2 * 35 + 3
+    assert len(ids) == 2 * 38 + 3
     assert [f.key for f in schema.FIELDS if f.companion] == ["clip_ipl"]
     assert BY_KEY["clip_ipl"].companion == "keep_above"
 
 
-def test_the_technique_tuning_is_todays_twenty_nine_knobs():
+def test_the_technique_tuning_is_todays_thirty_two_knobs():
     assert [f.key for f in schema.FIELDS if f.tune] == TECH_KNOBS
     assert all(f.scope == "geometry" for f in schema.FIELDS if f.tune)
 
@@ -459,7 +460,7 @@ def test_the_inert_and_hidden_rules_are_the_measured_ones():
     ]
     assert [f.key for f in schema.FIELDS if "method" in f.show] == [
         "pixel_size_um", "curve_avg_discs", "curve_avg_paths", "curve_links_um", "curve_tie_um",
-        "curve_bridge_um", "curve_link_bridge_um"]
+        "curve_bridge_um", "curve_link_bridge_um", "poisson_um", "poisson_weight", "poisson_faces"]
 
     def passes(**options):
         return schema.field_state(options)["smooth_iterations"]
@@ -483,6 +484,20 @@ def test_the_inert_and_hidden_rules_are_the_measured_ones():
     assert not state["meshlab"].inert
     assert schema.field_state({"method": "cylinder"})["pixel_size_um"].hidden
     assert not schema.field_state({"method": "hybrid"})["pixel_size_um"].hidden
+    # Screened Poisson (2.55.0) reads no pathway, no Passes, no Decimate and no
+    # Voxel size: its own Detail, Fit and Face cap, and the annotation options.
+    poisson = schema.field_state({"method": "poisson", "pathway": "voxel2"})
+    for key in pathway_knobs:
+        assert poisson[key].inert or poisson[key].hidden, key
+    for key in ("smooth_iterations", "reduce_fraction"):
+        assert poisson[key].inert and "Screened Poisson" in poisson[key].why, key
+    assert poisson["pixel_size_um"].hidden
+    for key in ("poisson_um", "poisson_weight", "poisson_faces", "curve_avg_discs",
+                "curve_avg_paths", "curve_links_um", "curve_bridge_um", "curve_link_bridge_um"):
+        assert not poisson[key].hidden and not poisson[key].inert, key
+    assert poisson["curve_tie_um"].hidden
+    for method in ("cylinder", "closedcurve", "hybrid"):
+        assert schema.field_state({"method": method})["poisson_um"].hidden, method
     # Hidden fields are never also greyed, and MeshLab is disabled only where the server lacks it.
     off = schema.field_state({}, {"meshlabOff": True})
     assert off["meshlab"].disabled and "pymeshlab" in off["meshlab"].title
@@ -532,10 +547,12 @@ def test_ultraliser_smooths_itself_and_wrap_uses_the_envelope():
 def test_the_averaging_strengths_show_only_where_the_method_reads_them():
     """Closed curve draws a cell's discs as circles and its traced outlines; Cylinder, Tube
     and Hybrid's disc half build tubes through the discs, which Disc avg averages first
-    (2.7.0), and only Closed curve and Hybrid draw traced outlines.  Off is the default
-    everywhere, in the library and in the app."""
+    (2.7.0), and only Closed curve and Hybrid draw traced outlines.  Screened Poisson (2.55.0)
+    reads Closed curve's discs and outlines, so both.  Off is the default everywhere, in the
+    library and in the app."""
     for method, discs, paths in (("closedcurve", True, True), ("hybrid", True, True),
-                                 ("cylinder", True, False), ("curvemesh", True, False)):
+                                 ("cylinder", True, False), ("curvemesh", True, False),
+                                 ("poisson", True, True)):
         state = schema.field_state({"method": method})
         assert (not state["curve_avg_discs"].hidden) is discs, method
         assert (not state["curve_avg_paths"].hidden) is paths, method
@@ -545,8 +562,8 @@ def test_the_averaging_strengths_show_only_where_the_method_reads_them():
         assert f.default == 0.0 and f.app_value() == 0.0 and f.tune and f.slot == "strip", key
         assert f.help.strip() and f.min == 0, key
     assert BY_KEY["curve_avg_discs"].show == {
-        "method": ("closedcurve", "cylinder", "curvemesh", "hybrid")}
-    assert BY_KEY["curve_avg_paths"].show == {"method": ("closedcurve", "hybrid")}
+        "method": ("closedcurve", "cylinder", "curvemesh", "hybrid", "poisson")}
+    assert BY_KEY["curve_avg_paths"].show == {"method": ("closedcurve", "hybrid", "poisson")}
 
 
 def test_the_closed_curve_reaches_show_only_where_the_method_reads_them():
@@ -610,7 +627,7 @@ def test_a_pathway_knobs_help_names_exactly_the_pathways_that_show_it():
 # -- 6. the presets ------------------------------------------------------------
 PRESET_IDS = [
     "voxel2", "voxel", "convolution", "ultraliser", "original", "adaptive", "wrap", "tube",
-    "closedcurve", "hybrid", "voxel2_iso", "voxel2_qem", "voxel2_poisson",
+    "closedcurve", "hybrid", "poisson", "voxel2_iso", "voxel2_qem", "voxel2_poisson",
 ]
 
 
@@ -623,9 +640,9 @@ def _valid_value(key: str, value: Any) -> bool:
     return False
 
 
-def test_there_is_one_list_of_thirteen_presets():
+def test_there_is_one_list_of_fourteen_presets():
     assert [p.id for p in schema.PRESETS] == PRESET_IDS
-    assert len({p.label for p in schema.PRESETS}) == 13
+    assert len({p.label for p in schema.PRESETS}) == 14
     seen: set[tuple[str, str, str]] = set()
     for p in schema.PRESETS:
         identity = (p.method, p.pathway, p.meshlab())
@@ -645,12 +662,15 @@ def test_presets_are_valid_options_and_plain_ones_force_nothing():
         if p.requires is None:
             # A plain preset keeps whatever MeshLab default the user saved for the technique.
             assert not p.set, p.id
+        elif p.method == "poisson":
+            # Screened Poisson's solver is MeshLab's; it sets no MeshLab mode.
+            assert p.requires == "meshlab" and not p.set, p.id
         else:
             assert p.requires in schema.REQUIRES and set(p.set) == {"meshlab"}, p.id
             assert p.set["meshlab"] != "none", p.id
     assert [p.id for p in schema.PRESETS if p.requires] == [
-        "voxel2_iso", "voxel2_qem", "voxel2_poisson"]
-    assert [p.id for p in schema.PRESETS if p.short] == ["ultraliser"]
+        "poisson", "voxel2_iso", "voxel2_qem", "voxel2_poisson"]
+    assert [p.id for p in schema.PRESETS if p.short] == ["ultraliser", "poisson"]
 
 
 def test_the_tube_is_one_cached_mesh_in_the_app_and_unsmoothed_in_the_measurements():
@@ -683,5 +703,5 @@ def test_visibility_fixture_is_the_evaluators_output():
     shipped = (ROOT / "tests" / "fixtures" / "render_visibility.json").read_text(encoding="utf-8")
     assert shipped == schema.fixture_source()
     cases = json.loads(shipped)
-    assert len(cases) == 2 * 4 * 7 * 4
+    assert len(cases) == 2 * 5 * 7 * 4
     assert {c["ctx"]["meshlabOff"] for c in cases} == {True, False}

@@ -188,12 +188,13 @@ V2 = {"method": "cylinder", "pathway": "voxel2"}
 CC = {"method": "closedcurve"}
 #: c1178 is traced with outlines and discs: the viewer loads it on Hybrid.
 HY = {"method": "hybrid", "pathway": "voxel2", "pixel_size_um": 0.1}
+PO = {"method": "poisson"}
 MOVIES: tuple[Movie, ...] = (
-    Movie("method", "c1178-top", ("cylinder", "curvemesh", "closedcurve", "hybrid"),
+    Movie("method", "c1178-top", ("cylinder", "curvemesh", "closedcurve", "hybrid", "poisson"),
           {"pathway": "voxel2", "pixel_size_um": 0.1},
-          labels=("Cylinder", "Tube", "Closed curve", "Hybrid"),
+          labels=("Cylinder", "Tube", "Closed curve", "Hybrid", "Screened Poisson"),
           less="the discs alone (outlines read as discs of their stored radius)",
-          more="the traced outlines and the discs, one surface"),
+          more="the traced outlines and the discs, one surface held to them"),
     Movie("pathway", "c118-soma",
           ("original", "adaptive_taubin", "voxel", "voxel2", "convolution", "ultraliser", "wrap"),
           {"method": "cylinder"},
@@ -266,6 +267,16 @@ MOVIES: tuple[Movie, ...] = (
           less="a straight band from disc to disc", more="long links curve through the chain"),
     Movie("curve_tie_um", "c1178-ties", (0.0, 1.0, 5.0), {**CC, "pixel_size_um": 0.25},
           less="separate bodies stay apart", more="bodies this close are joined"),
+    # Screened Poisson (2.55.0): its finest cell, its fit to the annotations, its triangles.
+    Movie("poisson_um", "c1178-left", (0.4, 0.2, 0.1, 0.0), PO,
+          labels=("0.4", "0.2", "0.1", "0 (automatic)"),
+          less="coarse cells: thin processes rounded or lost", more="cells sized to the thinnest processes"),
+    Movie("poisson_weight", "c1178-level", (0.0, 1.0, 4.0, 16.0), PO,
+          labels=("0 (unscreened)", "1", "4", "16"),
+          less="averaged: thin processes thinned or broken", more="held to the outlines, their steps kept as ridges"),
+    Movie("poisson_faces", "c1178-wall", (50_000, 200_000, 1_000_000, 0), PO,
+          labels=("50,000", "200,000", "1,000,000", "0 (no cap)"),
+          less="few triangles: facets", more="every triangle the solver drew"),
     Movie("meshlab", "c118-fork", ("none", "isotropic", "qem", "poisson"), V2,
           labels=("none", "isotropic", "quadric", "Poisson"),
           less="the technique's own triangles", more="a new surface fitted to the vertices"),
@@ -510,12 +521,12 @@ def _technique(movie: Movie) -> str:
     base = {**movie.base}
     method = base.get("method", "cylinder")
     names = {"cylinder": "Cylinder", "curvemesh": "Tube", "closedcurve": "Closed curve",
-             "hybrid": "Hybrid"}
+             "hybrid": "Hybrid", "poisson": "Screened Poisson"}
     pathways = {"original": "Original", "adaptive_taubin": "Adaptive ring + Taubin",
                 "voxel": "Voxel remesh orig", "voxel2": "Voxel remesh",
                 "convolution": "Convolution surface", "ultraliser": "Ultraliser", "wrap": "Wrap"}
     words = names.get(method, method)
-    if method != "closedcurve" and movie.key not in ("pathway",):
+    if method not in ("closedcurve", "poisson") and movie.key not in ("pathway",):
         words += f", {pathways.get(base.get('pathway', 'voxel2'), base.get('pathway'))}"
     return words
 

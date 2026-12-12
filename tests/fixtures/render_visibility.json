@@ -33,7 +33,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -73,7 +76,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -113,7 +119,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -153,7 +162,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -193,7 +205,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -232,7 +247,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -271,7 +289,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -310,7 +331,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -345,7 +369,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {}
@@ -377,7 +404,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {}
@@ -409,7 +439,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {}
@@ -441,7 +474,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {}
@@ -478,7 +514,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -516,7 +555,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -554,7 +596,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -592,7 +637,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -629,7 +677,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -665,7 +716,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -701,7 +755,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -737,7 +794,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -769,7 +829,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -801,7 +864,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -833,7 +899,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -865,7 +934,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -900,7 +972,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -933,7 +1008,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -966,7 +1044,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -999,7 +1080,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1040,7 +1124,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
@@ -1081,7 +1168,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
@@ -1122,7 +1212,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
@@ -1163,7 +1256,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
@@ -1204,7 +1300,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1243,7 +1342,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1282,7 +1384,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1321,7 +1426,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1356,7 +1464,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {}
@@ -1388,7 +1499,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {}
@@ -1420,7 +1534,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {}
@@ -1452,7 +1569,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {}
@@ -1489,7 +1609,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1527,7 +1650,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1565,7 +1691,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1603,7 +1732,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1640,7 +1772,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1676,7 +1811,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1712,7 +1850,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1748,7 +1889,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1780,7 +1924,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -1812,7 +1959,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -1844,7 +1994,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -1876,7 +2029,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -1911,7 +2067,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1944,7 +2103,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -1977,7 +2139,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -2010,7 +2175,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -2045,7 +2213,10 @@
    "ultra_inflate",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2083,7 +2254,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2121,7 +2295,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2159,7 +2336,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2197,7 +2377,10 @@
    "ultra_inflate",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2235,7 +2418,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2273,7 +2459,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2311,7 +2500,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2345,7 +2537,10 @@
    "ultra_inflate",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2383,7 +2578,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2421,7 +2619,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2459,7 +2660,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2502,7 +2706,10 @@
    "ultra_inflate",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2540,7 +2747,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2578,7 +2788,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2616,7 +2829,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2653,7 +2869,10 @@
    "ultra_inflate",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2691,7 +2910,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2729,7 +2951,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2767,7 +2992,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2801,7 +3029,10 @@
    "conv_support",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2839,7 +3070,10 @@
    "voxel2_blend_um",
    "conv_support",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2877,7 +3111,10 @@
    "voxel2_blend_um",
    "conv_support",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2915,7 +3152,10 @@
    "voxel2_blend_um",
    "conv_support",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2956,7 +3196,10 @@
    "ultra_inflate",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -2994,7 +3237,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -3032,7 +3278,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -3070,7 +3319,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -3118,7 +3370,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3154,7 +3409,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3190,7 +3448,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3226,7 +3487,10 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3262,7 +3526,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3297,7 +3564,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3332,7 +3602,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3367,7 +3640,10 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3398,7 +3674,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {}
@@ -3426,7 +3705,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {}
@@ -3454,7 +3736,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {}
@@ -3482,7 +3767,10 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {}
@@ -3515,7 +3803,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3549,7 +3840,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3583,7 +3877,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3617,7 +3914,10 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3650,7 +3950,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3682,7 +3985,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3714,7 +4020,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3746,7 +4055,10 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3774,7 +4086,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -3802,7 +4117,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -3830,7 +4148,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -3858,7 +4179,10 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -3889,7 +4213,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3918,7 +4245,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3947,7 +4277,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -3976,10 +4309,1140 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "original",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "original",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "original",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "original",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "adaptive_taubin",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "adaptive_taubin",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "adaptive_taubin",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "adaptive_taubin",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel2",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_blend_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel2",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_blend_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel2",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_blend_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel2",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_blend_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "convolution",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "convolution",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "convolution",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "convolution",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "ultraliser",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "conv_support",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "ultraliser",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "conv_support",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "ultraliser",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "conv_support",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "ultraliser",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "conv_support",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "wrap",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "wrap",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "wrap",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {}
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "wrap",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": false
+  },
+  "hidden": [
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
  },
@@ -4017,7 +5480,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4059,7 +5525,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4101,7 +5570,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4143,7 +5615,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4185,7 +5660,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4226,7 +5704,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4267,7 +5748,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4308,7 +5792,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4345,7 +5832,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {
@@ -4379,7 +5869,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {
@@ -4413,7 +5906,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {
@@ -4447,7 +5943,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {
@@ -4486,7 +5985,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4526,7 +6028,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4566,7 +6071,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4606,7 +6114,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4645,7 +6156,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4683,7 +6197,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4721,7 +6238,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4759,7 +6279,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4793,7 +6316,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -4827,7 +6353,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -4861,7 +6390,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -4895,7 +6427,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -4932,7 +6467,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -4967,7 +6505,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5002,7 +6543,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5037,7 +6581,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5080,7 +6627,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
@@ -5123,7 +6673,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
@@ -5166,7 +6719,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
@@ -5209,7 +6765,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
@@ -5252,7 +6811,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5293,7 +6855,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5334,7 +6899,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5375,7 +6943,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5412,7 +6983,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {
@@ -5446,7 +7020,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {
@@ -5480,7 +7057,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {
@@ -5514,7 +7094,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {
@@ -5553,7 +7136,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5593,7 +7179,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5633,7 +7222,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5673,7 +7265,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5712,7 +7307,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5750,7 +7348,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5788,7 +7389,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5826,7 +7430,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -5860,7 +7467,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -5894,7 +7504,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -5928,7 +7541,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -5962,7 +7578,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -5999,7 +7618,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -6034,7 +7656,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -6069,7 +7694,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -6104,7 +7732,10 @@
    "curve_links_um",
    "curve_tie_um",
    "curve_bridge_um",
-   "curve_link_bridge_um"
+   "curve_link_bridge_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -6141,7 +7772,10 @@
    "ultra_inflate",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6181,7 +7815,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6221,7 +7858,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6261,7 +7901,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6301,7 +7944,10 @@
    "ultra_inflate",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6341,7 +7987,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6381,7 +8030,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6421,7 +8073,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6457,7 +8112,10 @@
    "ultra_inflate",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6497,7 +8155,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6537,7 +8198,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6577,7 +8241,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6622,7 +8289,10 @@
    "ultra_inflate",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6662,7 +8332,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6702,7 +8375,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6742,7 +8418,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6781,7 +8460,10 @@
    "ultra_inflate",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6821,7 +8503,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6861,7 +8546,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6901,7 +8589,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6937,7 +8628,10 @@
    "conv_support",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -6977,7 +8671,10 @@
    "voxel2_blend_um",
    "conv_support",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -7017,7 +8714,10 @@
    "voxel2_blend_um",
    "conv_support",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -7057,7 +8757,10 @@
    "voxel2_blend_um",
    "conv_support",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -7100,7 +8803,10 @@
    "ultra_inflate",
    "meshlab_edge_um",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -7140,7 +8846,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_fraction",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -7180,7 +8889,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_depth"
+   "meshlab_depth",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -7220,7 +8932,10 @@
    "ultra_lambda",
    "ultra_inflate",
    "meshlab_edge_um",
-   "meshlab_fraction"
+   "meshlab_fraction",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
@@ -7270,7 +8985,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7308,7 +9026,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7346,7 +9067,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7384,7 +9108,10 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7422,7 +9149,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7459,7 +9189,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7496,7 +9229,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7533,7 +9269,10 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7566,7 +9305,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {
@@ -7596,7 +9338,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {
@@ -7626,7 +9371,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {
@@ -7656,7 +9404,10 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {},
   "disabled": {
@@ -7691,7 +9442,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7727,7 +9481,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7763,7 +9520,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7799,7 +9559,10 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7834,7 +9597,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7868,7 +9634,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7902,7 +9671,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7936,7 +9708,10 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -7966,7 +9741,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -7996,7 +9774,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -8026,7 +9807,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -8056,7 +9840,10 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "smooth_iterations": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this.",
@@ -8089,7 +9876,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -8120,7 +9910,10 @@
    "meshlab_fraction",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -8151,7 +9944,10 @@
    "meshlab_edge_um",
    "meshlab_depth",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
@@ -8182,10 +9978,1196 @@
    "meshlab_edge_um",
    "meshlab_fraction",
    "curve_links_um",
-   "curve_tie_um"
+   "curve_tie_um",
+   "poisson_um",
+   "poisson_weight",
+   "poisson_faces"
   ],
   "inert": {
    "tube_depth_um": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; this pathway ignores it."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "original",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "original",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "original",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "original",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "adaptive_taubin",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "adaptive_taubin",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "adaptive_taubin",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "adaptive_taubin",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "tie_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel2",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_blend_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel2",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_blend_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel2",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_blend_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel2",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_blend_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "voxel",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "convolution",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "convolution",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "convolution",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "convolution",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel_smooth_um",
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "ultraliser",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "conv_support",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "ultraliser",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "conv_support",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "ultraliser",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "conv_support",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "ultraliser",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "ring_arc_um",
+   "wrap_spacing_um",
+   "wrap_blend",
+   "wrap_reject_sigma",
+   "wrap_passes",
+   "voxel2_blend_um",
+   "conv_support",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel2_faces": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "exact_tube_deg": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "wrap",
+   "meshlab": "none"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "wrap",
+   "meshlab": "isotropic"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_fraction",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "wrap",
+   "meshlab": "qem"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_depth",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
+  },
+  "disabled": {
+   "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
+  }
+ },
+ {
+  "options": {
+   "method": "poisson",
+   "pathway": "wrap",
+   "meshlab": "poisson"
+  },
+  "ctx": {
+   "meshlabOff": true
+  },
+  "hidden": [
+   "voxel2_um",
+   "voxel2_faces",
+   "voxel2_blend_um",
+   "exact_tube_deg",
+   "conv_support",
+   "ultra_soma",
+   "ultra_smooth",
+   "ultra_lambda",
+   "ultra_inflate",
+   "meshlab_edge_um",
+   "meshlab_fraction",
+   "pixel_size_um",
+   "curve_tie_um"
+  ],
+  "inert": {
+   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "voxel_smooth_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "tie_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"

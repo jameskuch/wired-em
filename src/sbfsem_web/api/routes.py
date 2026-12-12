@@ -912,6 +912,9 @@ def mesh_params(
     curve_link_bridge_um: float = Query(5.0, ge=0, le=50),
     curve_tie_um: float = Query(0.0, ge=0, le=20),
     surface_smooth_um: float = Query(0.0, ge=0, le=2),
+    poisson_um: float = Query(0.0, ge=0, le=1.0),
+    poisson_weight: float = Query(4.0, ge=0, le=32.0),
+    poisson_faces: int = Query(1_000_000, ge=0, le=5_000_000),
     clip_z: float | None = None,
     clip_ipl: float | None = None,
     keep_above: bool = True,
@@ -932,6 +935,9 @@ def mesh_params(
         "curve_link_bridge_um": curve_link_bridge_um,
         "curve_tie_um": curve_tie_um,
         "surface_smooth_um": surface_smooth_um,
+        "poisson_um": poisson_um,
+        "poisson_weight": poisson_weight,
+        "poisson_faces": poisson_faces,
         "clip_z": clip_z,
         "clip_ipl": clip_ipl,
         "keep_above": keep_above,
@@ -1368,6 +1374,9 @@ class MeshOptionsBody(BaseModel):
     curve_link_bridge_um: float = Field(default=5.0, ge=0, le=50)
     curve_tie_um: float = Field(default=0.0, ge=0, le=20)
     surface_smooth_um: float = Field(default=0.0, ge=0, le=2)
+    poisson_um: float = Field(default=0.0, ge=0, le=1.0)
+    poisson_weight: float = Field(default=4.0, ge=0, le=32.0)
+    poisson_faces: int = Field(default=1_000_000, ge=0, le=5_000_000)
 
 
 class AttachedRenderBody(MeshOptionsBody):
@@ -2420,6 +2429,9 @@ def _geometry_options(
     curve_link_bridge_um: float = Query(5.0, ge=0, le=50),
     curve_tie_um: float = Query(0.0, ge=0, le=20),
     surface_smooth_um: float = Query(0.0, ge=0, le=2),
+    poisson_um: float = Query(0.0, ge=0, le=1.0),
+    poisson_weight: float = Query(4.0, ge=0, le=32.0),
+    poisson_faces: int = Query(1_000_000, ge=0, le=5_000_000),
 ) -> dict:
     """The full mesh-geometry option set, for exports that must match the
     on-screen mesh instead of silently rebuilding with the defaults.
@@ -2447,6 +2459,8 @@ def _geometry_options(
         "curve_links_um": curve_links_um, "curve_bridge_um": curve_bridge_um,
         "curve_link_bridge_um": curve_link_bridge_um, "curve_tie_um": curve_tie_um,
         "surface_smooth_um": surface_smooth_um,
+        "poisson_um": poisson_um, "poisson_weight": poisson_weight,
+        "poisson_faces": poisson_faces,
     }
 
 

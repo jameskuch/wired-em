@@ -133,9 +133,13 @@ def test_the_disk_key_carries_the_version_and_every_option(tmp_path, monkeypatch
     # Every option is in the key -- the closed-curve averaging ones too, once they are on.
     # While they are off they are left out: a surface stored before they existed is the
     # one asked for with them off, and the deploy that added them kept every one.
+    # An option only other methods read stays out of a Cylinder key at any value
+    # (Screened Poisson's three, 2.55.0, joined no other surface's key).
     stored = {k: v for k, v in SbfsemService.MESH_OPTION_DEFAULTS.items()
-              if k not in SbfsemService.UNKEYED_AT_OFF}
+              if k not in SbfsemService.UNKEYED_AT_OFF
+              and "cylinder" in SbfsemService.READ_ONLY_BY.get(k, ("cylinder",))}
     assert dict(key[5]) == stored, "every option is in the key"
+    assert {"poisson_um", "poisson_weight", "poisson_faces"}.isdisjoint(dict(key[5]))
     # The Closed curve options of 2026-10-16 (curved links, joined bodies, and the two
     # bridges that were constants) join them, each left out at the value every surface
     # stored before it was built with: off, or the constant's own value.

@@ -36,7 +36,7 @@ const BASELINE_KEYS = [
   'ultra_lambda', 'ultra_inflate', 'meshlab', 'meshlab_edge_um', 'meshlab_fraction',
   'meshlab_depth', 'reduce_fraction', 'pixel_size_um', 'curve_avg_discs', 'curve_avg_paths',
   'surface_smooth_um', 'curve_links_um', 'curve_tie_um', 'curve_bridge_um', 'curve_link_bridge_um',
-  'color_by_strata', 'clip_ipl', 'keep_above',
+  'poisson_um', 'poisson_weight', 'poisson_faces', 'color_by_strata', 'clip_ipl', 'keep_above',
 ];
 
 // The hash of normalizeRender and renderSignature over 5,000 seeded inputs,
@@ -50,8 +50,9 @@ const BASELINE_KEYS = [
 // became 5 um (2.6.2), when Kernel R/d's box stopped at 2.5 (2.7.1: b3220d8c...;
 // a wider kernel loses the soma, convolution.MAX_PANEL_SUPPORT), and when Smooth surface
 // joined the keys (2.9.0: d6b841e4..., then 902aab8c...), and Exact tubes after it
-// (cf4ebfd0...), and Tube depth after that (2.49.0).
-const GOLDEN = '855d755992d1f97f04394fc52e4ddfc7f65c5ec41eddd7a3dd4429d032a4b32e';
+// (cf4ebfd0...), and Tube depth after that (2.49.0: 855d7559...), and Screened Poisson's
+// Detail, Fit and Face cap (2.55.0).
+const GOLDEN = 'df06aecf030eb687cba062e01651cded2dd77befe825533639b6238d8fa75e64';
 
 function mulberry32(a) {
   return () => {
@@ -101,7 +102,7 @@ test('DEFAULT_RENDER has the old 29 keys in the old order with the six closed-cu
   assert.ok(Object.isFrozen(DEFAULT_RENDER));
   // A blank Clip IPL is `undefined`, and the key is there (the signature lists it).
   assert.ok('clip_ipl' in DEFAULT_RENDER && DEFAULT_RENDER.clip_ipl === undefined);
-  assert.equal(Object.keys(normalizeRender({})).length, 38);
+  assert.equal(Object.keys(normalizeRender({})).length, 41);
   // The averaging and the curved links are off until asked for, the viewer joins a Closed
   // curve surface's bodies up to 5 um apart (2.6.2; the API joins none), and the bridges
   // reach as far as they did when they were constants.
@@ -159,7 +160,8 @@ test('the bounds are the old twenty-one and the six closed-curve ones, with the 
     meshlab_fraction: [0.02, 1], meshlab_depth: [5, 11, true], pixel_size_um: [0.005, 1],
     curve_avg_discs: [0, 3], curve_avg_paths: [0, 2], curve_links_um: [0, 20],
     curve_tie_um: [0, 20], curve_bridge_um: [0, 10], curve_link_bridge_um: [0, 50],
-    surface_smooth_um: [0, 2],
+    surface_smooth_um: [0, 2], poisson_um: [0, 1], poisson_weight: [0, 32],
+    poisson_faces: [0, 5000000, true],
   };
   const expected = Object.fromEntries(Object.entries(old).map(
     ([k, [min, max, int]]) => [k, int ? { min, max, int } : { min, max }]));
@@ -167,10 +169,10 @@ test('the bounds are the old twenty-one and the six closed-curve ones, with the 
 });
 
 test('the key lists the app uses are derived from the schema', () => {
-  assert.equal(ro.TECH_KNOBS.length, 32);
+  assert.equal(ro.TECH_KNOBS.length, 35);
   assert.equal(ro.TECH_KNOBS[0], 'smooth_iterations');
-  assert.equal(ro.TECH_KNOBS.at(-1), 'curve_link_bridge_um');
-  assert.equal(ro.MESH_OPTION_KEYS.length, 35);
+  assert.equal(ro.TECH_KNOBS.at(-1), 'poisson_faces');
+  assert.equal(ro.MESH_OPTION_KEYS.length, 38);
   assert.ok(ro.MESH_OPTION_KEYS.includes('method') && !ro.MESH_OPTION_KEYS.includes('clip_ipl'));
   assert.deepEqual(ro.EXPORT_KEYS, ro.MESH_OPTION_KEYS);
   assert.ok(ro.EXPORT_KEYS.includes('pixel_size_um'));
@@ -181,8 +183,8 @@ test('the key lists the app uses are derived from the schema', () => {
 const FIXTURE = JSON.parse(fs.readFileSync(
   path.join(here, '..', 'fixtures', 'render_visibility.json'), 'utf8'));
 
-test('fieldState equals the Python evaluator for all 224 states', () => {
-  assert.equal(FIXTURE.length, 224);
+test('fieldState equals the Python evaluator for all 280 states', () => {
+  assert.equal(FIXTURE.length, 280);
   for (const c of FIXTURE) {
     const got = ro.fieldState(c.options, c.ctx);
     const where = JSON.stringify(c.options) + JSON.stringify(c.ctx);
@@ -348,15 +350,15 @@ test('visibleKeys lists the controls a state shows, in schema order', () => {
 // -- the form builder's pure decisions (renderform.js) ----------------------------
 const form = await load('renderform.js');
 
-test('describeControls: what each of the 35 fields is made of', () => {
+test('describeControls: what each of the 38 fields is made of', () => {
   const ui = RENDER_FIELDS.filter((f) => f.ui);
-  assert.equal(ui.length, 35);
+  assert.equal(ui.length, 38);
   const spec = (key) => form.describeControls(ui.find((f) => f.key === key));
   const tags = ui.map((f) => form.describeControls(f).map((s) => s.tag).join('+'));
   assert.equal(tags.filter((t) => t === 'select').length, 5);          // the enums
   assert.equal(tags.filter((t) => t === 'input+output').length, 1);    // Decimate
   assert.equal(tags.filter((t) => t === 'input+select').length, 2);    // Clip IPL, the Voxel size
-  assert.equal(tags.filter((t) => t === 'input').length, 27);
+  assert.equal(tags.filter((t) => t === 'input').length, 30);
   for (const f of ui) {
     assert.equal(form.describeControls(f)[0].role, 'control', f.key);
   }
@@ -465,10 +467,10 @@ test('a Voxel size typed into its box: what reads, what reverts, what shows', ()
 });
 
 // -- the named techniques ----------------------------------------------------------
-test('there are thirteen presets: the old ten, then the three MeshLab ones', () => {
+test('there are fourteen presets: the old ten, Screened Poisson, then the three MeshLab ones', () => {
   assert.deepEqual(ro.RENDER_PRESETS.map((p) => p.id), [
     'voxel2', 'voxel', 'convolution', 'ultraliser', 'original', 'adaptive', 'wrap', 'tube',
-    'closedcurve', 'hybrid', 'voxel2_iso', 'voxel2_qem', 'voxel2_poisson']);
+    'closedcurve', 'hybrid', 'poisson', 'voxel2_iso', 'voxel2_qem', 'voxel2_poisson']);
   // What the bottom-bar picker listed before it read this list.
   const before = [
     ['voxel2', 'Voxel remesh', 'cylinder', 'voxel2'],
@@ -485,8 +487,10 @@ test('there are thirteen presets: the old ten, then the three MeshLab ones', () 
   assert.deepEqual(
     ro.RENDER_PRESETS.slice(0, 10).map((p) => [p.id, p.label, p.method, p.pathway]), before);
   for (const p of ro.RENDER_PRESETS.slice(0, 10)) assert.deepEqual(p.set, {}, p.id);
-  assert.deepEqual(ro.RENDER_PRESETS.filter((p) => p.requires).map((p) => p.set.meshlab),
-    ['isotropic', 'qem', 'poisson']);
+  // Screened Poisson needs MeshLab's solver and sets no MeshLab mode of its own.
+  assert.deepEqual(ro.RENDER_PRESETS.filter((p) => p.requires).map((p) => [p.id, p.set.meshlab]),
+    [['poisson', undefined], ['voxel2_iso', 'isotropic'], ['voxel2_qem', 'qem'],
+      ['voxel2_poisson', 'poisson']]);
 });
 
 test('matchPreset: method, pathway and MeshLab mode, then method and pathway, then Custom', () => {
@@ -502,6 +506,11 @@ test('matchPreset: method, pathway and MeshLab mode, then method and pathway, th
   assert.equal(id({ pathway: 'wrap', meshlab: 'qem' }), 'wrap');
   assert.equal(id({ method: 'curvemesh', pathway: 'original' }), 'tube');
   assert.equal(id({ method: 'closedcurve', pathway: 'original' }), 'closedcurve');
+  // A method that reads no pathway is its technique whatever the pathway says: Closed
+  // curve picked from the Method list keeps the app's Voxel remesh pathway (2.55.0).
+  assert.equal(id({ method: 'closedcurve', pathway: 'voxel2' }), 'closedcurve');
+  assert.equal(id({ method: 'poisson', pathway: 'voxel2' }), 'poisson');
+  assert.equal(id({ method: 'poisson', pathway: 'original' }), 'poisson');
   assert.equal(id({ method: 'hybrid', pathway: 'voxel' }), 'hybrid');
   assert.equal(id({ method: 'hybrid', pathway: 'voxel2' }), 'custom');
   assert.equal(id({ pathway: 'bogus' }), 'custom');

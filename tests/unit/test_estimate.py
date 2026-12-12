@@ -347,8 +347,10 @@ def test_a_fine_voxel_typed_under_the_old_floor_has_a_key_of_its_own():
         # An option a stored surface was built without is left out at the value it was built with.
         return k in off and ((not v) if not off[k] else v == off[k])
 
-    def before(options) -> tuple:
-        return tuple(sorted((k, v) for k, v in options.items() if not unkeyed(k, v)))
+    def before(options, method="cylinder") -> tuple:
+        # Screened Poisson's own options (2.55.0) are in no other method's key.
+        return tuple(sorted((k, v) for k, v in options.items() if not unkeyed(k, v)
+                            and method in SbfsemService.READ_ONLY_BY.get(k, (method,))))
 
     for unchanged in (0.0, 0.04, 0.05, 0.3):
         options = {**grid, "voxel2_um": unchanged}
@@ -358,7 +360,7 @@ def test_a_fine_voxel_typed_under_the_old_floor_has_a_key_of_its_own():
     for method, pathway in (("cylinder", "original"), ("cylinder", "voxel"), ("curvemesh", "original"),
                             ("closedcurve", "voxel2"), ("hybrid", "adaptive_taubin")):
         options = {**grid, "pathway": pathway, "voxel2_um": 0.03}
-        assert key(options, method) == before(options), (method, pathway)
+        assert key(options, method) == before(options, method), (method, pathway)
 
 
 def test_the_build_gate_prices_a_fine_voxel_typed_under_the_old_floor(c943):

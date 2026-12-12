@@ -137,6 +137,9 @@ export function costChip(record, options) {
     } else if (options.method === 'closedcurve') {
       help += ' Halving Voxel size multiplies the grid about eightfold; 0.10 µm is four times '
         + 'lighter than 0.05 µm.';
+    } else if (options.method === 'poisson') {
+      help += ' A coarser Detail µm, or a lower Face cap (which coarsens the automatic '
+        + 'detail), builds faster: halving the detail draws about four times the triangles.';
     }
     if (seconds > 120) help += ' The pane waits the whole time.';
   }

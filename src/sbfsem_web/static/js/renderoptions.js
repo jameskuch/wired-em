@@ -7,10 +7,10 @@
 // the names every importer already uses.
 
 import {
-  RENDER_FIELDS, RENDER_SLOTS, RENDER_REQUIRES, RENDER_PRESETS,
+  RENDER_FIELDS, RENDER_SLOTS, RENDER_REQUIRES, RENDER_PRESETS, RENDER_PATHWAYLESS,
 } from './render-schema.js';
 
-export { RENDER_FIELDS, RENDER_SLOTS, RENDER_REQUIRES, RENDER_PRESETS };
+export { RENDER_FIELDS, RENDER_SLOTS, RENDER_REQUIRES, RENDER_PRESETS, RENDER_PATHWAYLESS };
 
 /** Every field by key. */
 export const FIELD_BY_KEY = Object.freeze(
@@ -241,11 +241,16 @@ export function techniqueDefaults(method, pathway) {
  * on all three first, then on method and pathway alone, so Original with
  * MeshLab isotropic on still reads Original instead of Custom (as it always
  * did), while Voxel remesh with qem reads Voxel remesh + MeshLab quadric.
+ * The pathway is not asked of a method that reads none (RENDER_PATHWAYLESS).
  */
 export function matchPreset(options) {
   const { method, pathway } = options;
   const meshlab = options.meshlab ?? 'none';
-  const same = RENDER_PRESETS.filter((p) => p.method === method && p.pathway === pathway);
+  // A method that reads no pathway (Closed curve, Screened Poisson) is its
+  // preset whatever the pathway says: picked from the Method list it keeps the
+  // app's Voxel remesh pathway, and read "Custom…" until 2.55.0.
+  const any = RENDER_PATHWAYLESS.includes(method);
+  const same = RENDER_PRESETS.filter((p) => p.method === method && (any || p.pathway === pathway));
   return same.find((p) => (p.set.meshlab ?? 'none') === meshlab) ?? same[0] ?? null;
 }
 
@@ -300,6 +305,7 @@ export function curvePixelSeed(record, options) {
 // product.
 const SERVER_FACTOR = 5;
 const SECONDS_PER_ANNOTATION = { cylinder: 0.00155, curvemesh: 0.00006 };
+const POISSON_SECONDS_PER_ANNOTATION = 0.022;
 // Voxel remesh rebuilds the thick segments from a distance field.  With the
 // disc-loft field this is cheap -- c1178 measured 5.3s against 4.2s, c4010
 // 18.1s against 17.5s -- because each z-slice of a loft is scalar arithmetic.
@@ -337,6 +343,14 @@ export function estimateBuildSeconds(record, options) {
       + (o.curve_links_um > 0 ? 0.1 : 0) + (o.curve_tie_um > 0 ? 0.3 : 0);
     // Sections carrying a closed curve, which is far fewer than annotations.
     return per * Math.max(n / 20, 1) * SERVER_FACTOR * averaging;
+  }
+  if (o.method === 'poisson') {
+    // Screened Poisson (2.55.0) is timed on its own, not through SERVER_FACTOR: its
+    // solve runs on four threads on both machines. On the server (2026-12-11, the job
+    // from its start to the finished surface, automatic detail, 1,000,000 Face cap)
+    // RPC1 c262 (3,206 annotations) took 71.6 s and Inferior c943 (189) 5.4 s; on this
+    // Mac 20 s and 2.4 s.
+    return POISSON_SECONDS_PER_ANNOTATION * n;
   }
   const rate = SECONDS_PER_ANNOTATION[o.method] ?? SECONDS_PER_ANNOTATION.cylinder;
   return rate * n * SERVER_FACTOR * (PATHWAY_COST[o.pathway] ?? 1);

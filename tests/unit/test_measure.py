@@ -72,8 +72,10 @@ def test_techniques_are_the_apps_presets_and_keep_their_old_meanings():
                        ("voxel2_poisson", "poisson")):
         assert technique_options(name) == {
             "method": "cylinder", "pathway": "voxel2", "meshlab": mode}
+    # Screened Poisson from the annotations (2.55.0) reads no pathway.
+    assert technique_options("poisson") == {"method": "poisson", "pathway": "original"}
     assert set(measure.TECHNIQUES) == set(PINNED_TECHNIQUES) | {
-        "voxel2_iso", "voxel2_qem", "voxel2_poisson"}
+        "voxel2_iso", "voxel2_qem", "voxel2_poisson", "poisson"}
 
 
 def test_measure_render_reports_every_number(c943):

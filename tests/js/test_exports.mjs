@@ -249,9 +249,9 @@ test('an export link carries every geometry option of the render, and not its lo
   assert.equal(params.get('voxel2_um'), '0.07');
   assert.equal(params.get('meshlab'), 'qem');
   assert.ok(!params.has('color_by_strata'));
-  // 35 geometry options (Smooth surface µm and Exact tubes ° joined them, 2.9.0; Tube
-  // depth µm, 2.49.0), none dropped by the link
-  assert.equal([...params.keys()].length, 35);
+  // 38 geometry options (Smooth surface µm and Exact tubes ° joined them, 2.9.0; Tube
+  // depth µm, 2.49.0; Screened Poisson's three, 2.55.0), none dropped by the link
+  assert.equal([...params.keys()].length, 38);
 });
 
 test('an export of a clipped render carries the clip, so the file is the surface on screen', () => {

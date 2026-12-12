@@ -520,19 +520,19 @@ Not every control applies to every method, and the ones that do not are grayed
 with a note rather than silently ignored (measured on c1178: the mesh is the
 same, vertex for vertex, with the option changed):
 
-| | Cylinder (Line3) | Tube (curveToMesh) | Closed curve | Hybrid |
-|---|---|---|---|---|
-| Smoothing (Passes) | yes, but **ignored** under Ultraliser, which smooths itself | **ignored** under Original (MATLAB skipped it for curveToMesh); **used** under every other pathway but Ultraliser (up to 5.2 µm of movement under Adaptive + Taubin) | **ignored** | as Cylinder |
-| Decimate | yes | yes | **ignored** — use Voxel size | yes |
-| Voxel size | — | — | yes | yes |
-| Smooth discs ×r | yes (since 2.7.0) | yes (since 2.7.0) | yes | yes: its discs, before their tubes are built |
-| Smooth outlines µm | — | — | yes | yes: its traced outlines |
-| Smooth surface µm | yes | yes | yes | yes |
-| Exact tubes ° | under Voxel remesh and Ultraliser | under Voxel remesh and Ultraliser | **hidden**: no tubes | its discs, under Voxel remesh and Ultraliser |
-| Tube depth µm | under Voxel remesh and Ultraliser | under Voxel remesh and Ultraliser | yes: its disc links | its discs, under Voxel remesh and Ultraliser |
-| Curve links µm, Join bodies µm | — | — | yes | **hidden**: Hybrid's discs are the Cylinder build's, which ties its own pieces (Tie gaps) |
-| Bridge skips µm, Follow links µm (More menu) | — | — | yes | yes: its traced outlines and their links |
-| Pathway, its knobs and Order | yes | yes | **ignored**: no pathway is used | yes |
+| | Cylinder (Line3) | Tube (curveToMesh) | Closed curve | Hybrid | Screened Poisson |
+|---|---|---|---|---|---|
+| Smoothing (Passes) | yes, but **ignored** under Ultraliser, which smooths itself | **ignored** under Original (MATLAB skipped it for curveToMesh); **used** under every other pathway but Ultraliser (up to 5.2 µm of movement under Adaptive + Taubin) | **ignored** | as Cylinder | **ignored**: Fit α sets how closely it follows the annotations |
+| Decimate | yes | yes | **ignored** — use Voxel size | yes | **ignored**: use its Face cap |
+| Voxel size | — | — | yes | yes | — (Detail µm) |
+| Smooth discs ×r | yes (since 2.7.0) | yes (since 2.7.0) | yes | yes: its discs, before their tubes are built | yes |
+| Smooth outlines µm | — | — | yes | yes: its traced outlines | yes |
+| Smooth surface µm | yes | yes | yes | yes | yes |
+| Exact tubes ° | under Voxel remesh and Ultraliser | under Voxel remesh and Ultraliser | **hidden**: no tubes | its discs, under Voxel remesh and Ultraliser | **hidden**: no tubes |
+| Tube depth µm | under Voxel remesh and Ultraliser | under Voxel remesh and Ultraliser | yes: its disc links | its discs, under Voxel remesh and Ultraliser | yes: its disc links |
+| Curve links µm, Join bodies µm | — | — | yes | **hidden**: Hybrid's discs are the Cylinder build's, which ties its own pieces (Tie gaps) | Curve links yes; Join bodies **hidden** |
+| Bridge skips µm, Follow links µm (More menu) | — | — | yes | yes: its traced outlines and their links | yes |
+| Pathway, its knobs and Order | yes | yes | **ignored**: no pathway is used | yes | **ignored**: no pathway is used |
 
 A control the technique ignores also counts as unchanged: picking the technique a
 cell already has, or **Defaults**, says *Those cells already use these settings*
@@ -1660,6 +1660,47 @@ surveyed cells span 0.56 µm or less, and c1178's longest cross 22 sections, 1.9
 µm: Follow links 1.5 µm drops them, and c1178 at 0.1 µm is 5 bodies instead of 2.
 Neither changes the body count of c1178, c16137 or c2628 upward of its default
 (Bridge skips 3 µm on c1178 and 2 µm on c2628 build the same surface).
+
+### Screened Poisson
+
+**Screened Poisson** fits one surface to points taken from the annotations
+themselves (Kazhdan and Hoppe, *Screened Poisson Surface Reconstruction*,
+ACM TOG 32(3), 2013), where the other techniques blur a raster or a set of
+tubes and contour it. It reads what Closed curve reads: each traced outline
+as its outline, each disc as its circle, and each link through the sections
+it crosses. Each section's outlines are united first, then sampled along
+their edge. Each point carries a normal that leans by how the cell widens or
+narrows to the next section, and lids are added where a section has nothing
+above or below. The solver's grid is fine only where the annotations are, so
+a thin process costs no more than its own surface.
+
+It is the technique for cells whose processes are thinner than Closed
+curve's raster can hold. RPC1 c262, traced in outlines with processes 0.1 to
+0.5 µm across, measured (mean distance between surface and annotations, and
+the pieces the surface came out in):
+
+| Technique | Distance | Pieces | Build |
+|---|---|---|---|
+| Closed curve at 0.25 µm (what the app seeds it with) | 0.201 µm | 84 | 1.1 s |
+| Hybrid at 0.25 µm | 0.139 µm | 106 | |
+| Voxel remesh (reads every outline as a disc) | 0.260 µm | 1 | |
+| Voxel remesh + MeshLab Poisson (given the finished surface) | 0.260 µm | 1 | |
+| **Screened Poisson** | **0.026 µm** | **6** | **23 s (72 s on the server)** |
+
+On Inferior c1178 (discs and outlines) it is one body at 0.071 µm (Voxel
+remesh 0.593), on c943 (discs only) 0.119 µm in 2.5 s.
+
+| Control | Default | What it does |
+|---|---|---|
+| **Detail µm** | 0, automatic | The finest feature kept: the size of the solver's finest cell. Automatic is half the radius of the cell's thinnest annotations, at most 0.1 µm, made coarser if the surface would run past three times the Face cap (c262: 0.042 µm). Halving it draws about four times the triangles: c262 at 0.088 µm is 0.5 M triangles, 0.041 µm, 7 s. |
+| **Fit α** | 4 | How strongly the surface is held to the points (the paper's screening weight; 0 is the unscreened method). c262: 0 → 0.032 µm, 1 → 0.025, 4 → 0.023, 8 → 0.022. A higher α also sharpens the ridges between sections, which are in the outlines themselves. |
+| **Face cap** | 1,000,000 | The surface is decimated to it, and the automatic detail is held to three times it. c262: none (2.4 M) 0.023 µm, 1 M 0.026, 400 k 0.037 in 11 s. |
+
+Smooth discs ×r, Smooth outlines µm, Curve links µm, Tube depth µm and the
+More menu's Bridge skips and Follow links apply as under Closed curve, and
+Smooth surface µm as under every technique. It needs MeshLab on the server
+(as the MeshLab remesh does); where the server lacks it, the preset is
+greyed out.
 
 ### MeshLab remeshing
 

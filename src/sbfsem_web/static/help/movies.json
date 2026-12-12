@@ -413,7 +413,7 @@
   "key": "method",
   "variant": null,
   "image": "method.webp",
-  "frames": 4,
+  "frames": 5,
   "width": 316,
   "height": 178,
   "view": "Inferior c1178, the soma's top: traced outlines below, discs above",
@@ -422,34 +422,39 @@
    "cylinder",
    "curvemesh",
    "closedcurve",
-   "hybrid"
+   "hybrid",
+   "poisson"
   ],
   "labels": [
    "Cylinder",
    "Tube",
    "Closed curve",
-   "Hybrid"
+   "Hybrid",
+   "Screened Poisson"
   ],
   "faces": [
    400000,
    400000,
-   1106248,
-   829988
+   1107328,
+   854115,
+   1000000
   ],
   "seconds": [
-   5.3,
-   5.1,
-   4.2,
-   6.1
+   5.2,
+   5.2,
+   4.5,
+   6.7,
+   20.9
   ],
   "deviation_um": [
-   0.672,
-   0.672,
-   0.076,
-   0.154
+   0.644,
+   0.644,
+   0.07,
+   0.127,
+   0.062
   ],
   "less": "the discs alone (outlines read as discs of their stored radius)",
-  "more": "the traced outlines and the discs, one surface",
+  "more": "the traced outlines and the discs, one surface held to them",
   "technique": "Cylinder, Voxel remesh"
  },
  "pathway": {
@@ -557,6 +562,135 @@
   "less": "a coarse raster: blocky, fast",
   "more": "a fine raster: section-by-section detail",
   "technique": "Closed curve"
+ },
+ "poisson_faces": {
+  "key": "poisson_faces",
+  "variant": null,
+  "image": "poisson_faces.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, 3 µm of the soma's traced wall, close up",
+  "label": "Face cap",
+  "values": [
+   50000,
+   200000,
+   1000000,
+   0
+  ],
+  "labels": [
+   "50,000",
+   "200,000",
+   "1,000,000",
+   "0 (no cap)"
+  ],
+  "faces": [
+   50000,
+   200000,
+   1000000,
+   1880814
+  ],
+  "seconds": [
+   9.1,
+   9.0,
+   20.2,
+   18.4
+  ],
+  "deviation_um": [
+   0.156,
+   0.109,
+   0.062,
+   0.056
+  ],
+  "less": "few triangles: facets",
+  "more": "every triangle the solver drew",
+  "technique": "Screened Poisson"
+ },
+ "poisson_um": {
+  "key": "poisson_um",
+  "variant": null,
+  "image": "poisson_um.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, the process leaving the soma's left end",
+  "label": "Detail µm",
+  "values": [
+   0.4,
+   0.2,
+   0.1,
+   0.0
+  ],
+  "labels": [
+   "0.4",
+   "0.2",
+   "0.1",
+   "0 (automatic)"
+  ],
+  "faces": [
+   71368,
+   279936,
+   1000000,
+   1000000
+  ],
+  "seconds": [
+   5.0,
+   6.8,
+   14.3,
+   20.3
+  ],
+  "deviation_um": [
+   0.185,
+   0.111,
+   0.069,
+   0.062
+  ],
+  "less": "coarse cells: thin processes rounded or lost",
+  "more": "cells sized to the thinnest processes",
+  "technique": "Screened Poisson"
+ },
+ "poisson_weight": {
+  "key": "poisson_weight",
+  "variant": null,
+  "image": "poisson_weight.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, thin processes climbing at a shallow angle, from the side",
+  "label": "Fit α",
+  "values": [
+   0.0,
+   1.0,
+   4.0,
+   16.0
+  ],
+  "labels": [
+   "0 (unscreened)",
+   "1",
+   "4",
+   "16"
+  ],
+  "faces": [
+   1000000,
+   1000000,
+   1000000,
+   1000000
+  ],
+  "seconds": [
+   17.6,
+   19.6,
+   20.5,
+   20.6
+  ],
+  "deviation_um": [
+   0.074,
+   0.068,
+   0.062,
+   0.058
+  ],
+  "less": "averaged: thin processes thinned or broken",
+  "more": "held to the outlines, their steps kept as ridges",
+  "technique": "Screened Poisson"
  },
  "post_order": {
   "key": "post_order",

@@ -25,6 +25,10 @@ def _auth_off(tmp_path_factory):
     # anonymous volume tree for the organizations in the background, over the
     # network; the tests of that turn it on with a stand-in for the server.
     patch.setenv("SBFSEM_VIKING_ORGANIZATIONS", "0")
+    # The screened Poisson solver on several threads gives the same surface to
+    # within 3e-14 um, not bit for bit; on one it is the same bytes every run,
+    # which the tests that compare builds byte for byte need (2.55.0).
+    patch.setenv("SBFSEM_POISSON_THREADS", "1")
     yield
     patch.undo()
 

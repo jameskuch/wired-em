@@ -52,6 +52,7 @@ from typing import Any
 __all__ = [
     "FIELDS",
     "PANEL_SLOTS",
+    "PATHWAYLESS_METHODS",
     "PRESETS",
     "REQUIRES",
     "Field",
@@ -208,7 +209,7 @@ def _plain(value: Any) -> Any:
 # the panel is now generated from them.
 _HELP: dict[str, str] = {
     "method": (
-        "How the surface is built from the annotations. Cylinder (Line3) fits a tangent frame per annotation and aligns each ring — the most faithful, and about 25x the work of Tube. Tube sweeps a variable-radius tube along the centerline. Closed curve rasterizes traced outlines into a voxel grid and runs marching cubes; a cell's discs join in as circles of their own radius, with the links between them (all of it, for a cell traced only with discs). Hybrid unions the closed-curve volume with a Cylinder build of the disc annotations — the only method that shows every annotation of a structure traced with both kinds (blood vessels, for example). Under Voxel remesh and Ultraliser the outlines join the discs' field and the two are one surface (Inferior c1178: 5 separate sheets became 1, its disc-drawn soma top no longer a shell of its own sitting on the traced soma); under the other pathways the two halves are laid side by side."
+        "How the surface is built from the annotations. Cylinder (Line3) fits a tangent frame per annotation and aligns each ring — the most faithful, and about 25x the work of Tube. Tube sweeps a variable-radius tube along the centerline. Closed curve rasterizes traced outlines into a voxel grid and runs marching cubes; a cell's discs join in as circles of their own radius, with the links between them (all of it, for a cell traced only with discs). Hybrid unions the closed-curve volume with a Cylinder build of the disc annotations — the only method that shows every annotation of a structure traced with both kinds (blood vessels, for example). Under Voxel remesh and Ultraliser the outlines join the discs' field and the two are one surface (Inferior c1178: 5 separate sheets became 1, its disc-drawn soma top no longer a shell of its own sitting on the traced soma); under the other pathways the two halves are laid side by side. Screened Poisson (Kazhdan and Hoppe 2013) reads the same annotations as Closed curve — traced outlines, and each disc as its circle with its links — as points on the surface, each facing out, and fits one watertight surface held to the points rather than averaged over them, on an octree that is fine only where the annotations are: thin processes keep their width and the soma costs no more than its surface. Disc, traced and mixed cells take the same three settings. RPC1 c262 (traced and disc processes 0.1 to 0.5 µm across): 0.026 µm from the annotations in 6 pieces, where Closed curve at 0.25 µm is 0.201 in 84, Hybrid 0.139 and Voxel remesh 0.260; Inferior c1178: 0.071 in one, Voxel remesh 0.593. It takes longer: about 20 s for either here."
     ),
     "pathway": (
         "How the surface is built and finished, measured on c1178 (soma faceting = mean angle between neighboring faces; volume against the analytic lofted-cone value of 13,563 µm³).\n"
@@ -346,6 +347,15 @@ _HELP: dict[str, str] = {
     "curve_link_bridge_um": (
         "Closed curve and Hybrid. A Viking link between two annotations more than a section apart says the process carries on through the sections between them, and it is followed through them, branch by branch: a disc's run, or the two traced outlines interpolated. This is the most Z, in µm, a link is followed across; a longer one is taken for a stray and not drawn. 5 µm, the default (a constant until 2026-10-16): the 1,597 section-skipping links of 18 surveyed cells span 0.56 µm or less, and Inferior c1178's three longest cross 22 untraced sections, 1.98 µm. Lower it to drop such a link; 0 follows none across a skip. A link to the next section skips nothing and is always drawn."
     ),
+    "poisson_um": (
+        "Screened Poisson: the finest octree cell, in microns. 0 (automatic) sizes it from the annotations: half the radius of the thinnest 2 % of processes, at most 0.1 µm, coarser when the surface would draw more triangles than its budget (three times the Face cap, at most 3 million). The octree is refined only where the annotations are, so a thin process gets fine cells and the soma costs no more than its surface. Halving it draws about four times the triangles. RPC1 c262: automatic 0.042 µm, 2.4 million triangles before the cap, 0.023 µm from the annotations, 20 s; 0.088 µm, 0.5 million, 0.041 µm, 7 s."
+    ),
+    "poisson_weight": (
+        "Screened Poisson: how strongly the surface is held to the annotations, the paper's screening weight α. 0 is the original, unscreened Poisson reconstruction, which averages: on RPC1 c262 it sat 0.032 µm from the annotations, in 7 pieces. The paper's 4, the default, holds the surface to them: 0.023 µm, 6 pieces (1: 0.025; 8: 0.022). The higher it is, the more closely the surface follows each outline's step from one section to the next, as ridges (edge sharpness on c262: 0.37 at 0, 0.66 at 1, 1.22 at 4, 1.49 at 8)."
+    ),
+    "poisson_faces": (
+        "Screened Poisson: the most triangles the surface keeps; quadric decimation takes the rest off where the surface is flattest. It also sets the budget the automatic Detail is held to (three times the cap), so a lower cap builds faster. 0 keeps all of them (the automatic Detail then draws at most 3 million). RPC1 c262: 2.4 million drawn, 0.023 µm from the annotations, 20 s; 0.026 µm at 1,000,000 (the default); 0.037 µm at 400,000, 11 s."
+    ),
     "post_order": (
         "Smoothing and decimation both run after the mesh is built, and the order changes the result. Smooth first works on the full-resolution mesh and gives a far better surface — measured on c1178 at 30% decimation, 26° faceting smoothing first against 53° decimating first. Decimate first is cheaper, because the smoother then has fewer vertices to move. Adaptive rings is not part of this choice: it happens during generation, before either."
     ),
@@ -374,6 +384,7 @@ _METHODS = (
     ("curvemesh", "Tube (curveToMesh)"),
     ("closedcurve", "Closed curve volume"),
     ("hybrid", "Hybrid (discs + curves)"),
+    ("poisson", "Screened Poisson"),
 )
 
 # Pathway order is the dropdown's, not PATHWAYS'.
@@ -417,12 +428,19 @@ def _ids(wrapper: str, control: str, **more: str) -> dict[str, str]:
 # voxel2's, the kernel support the convolution surface's, and the soma proxy and
 # smoothing knobs Ultraliser's; MeshLab has one knob per mode.
 
+#: The methods that read no pathway: their surface is not built by one.
+PATHWAYLESS_METHODS = ("closedcurve", "poisson")
+
 #: The reason the closed-curve method gives for every pathway option.
 _NO_PATHWAY: tuple[Mapping[str, Any], ...] = ({
     "when": {"method": ("closedcurve",)},
     "why": "The closed-curve method builds its surface from a voxel grid, so it has no "
            "pathway and ignores this.",
-},)
+}, {
+    "when": {"method": ("poisson",)},
+    "why": "Screened Poisson fits its surface to points on the annotations, so it has no "
+           "pathway and ignores this.",
+})
 
 #: In the order of the browser's ``DEFAULT_RENDER`` (the undo history compares
 #: the JSON of the controls, so that order is not free to change), with the
@@ -446,6 +464,9 @@ FIELDS: tuple[Field, ...] = (
         inert=(
             {"when": {"method": ("closedcurve",)},
              "why": "The closed-curve method builds its surface from a voxel grid and ignores this."},
+            {"when": {"method": ("poisson",)},
+             "why": "Screened Poisson fits its surface to the annotations and ignores this; "
+                    "Fit α sets how closely."},
             {"when": {"method": ("curvemesh",), "pathway": ("original",)},
              "why": "The tube method under the Original pathway is not smoothed (MATLAB skipped "
                     "it for curveToMesh) and ignores this."},
@@ -626,7 +647,9 @@ FIELDS: tuple[Field, ...] = (
         min=0.1, max=1, step=0.05, server=(("gt", 0), ("le", 1)), slot="strip", tune=True,
         wire=_GEOMETRY_ARGS,
         inert=({"when": {"method": ("closedcurve",)},
-                "why": "The closed-curve method ignores this; use Voxel size to control detail."},),
+                "why": "The closed-curve method ignores this; use Voxel size to control detail."},
+               {"when": {"method": ("poisson",)},
+                "why": "Screened Poisson ignores this; its Face cap sets the triangles."}),
         ids=_ids("reduce-field", "reduce-frac", out="reduce-out"),
     ),
     # Typed or picked (2026-10-16).  The floor is 0.005 um: 5 nm is the native XY
@@ -649,13 +672,13 @@ FIELDS: tuple[Field, ...] = (
     Field(
         "curve_avg_discs", "float", "Smooth discs ×r", 0.0, help=_HELP["curve_avg_discs"],
         min=0, max=3, step=0.1, slot="strip", tune=True, wire=_GEOMETRY,
-        show={"method": ("closedcurve", "cylinder", "curvemesh", "hybrid")},
+        show={"method": ("closedcurve", "cylinder", "curvemesh", "hybrid", "poisson")},
         ids=_ids("curve-avg-discs-field", "curve-avg-discs"),
     ),
     Field(
         "curve_avg_paths", "float", "Smooth outlines µm", 0.0, help=_HELP["curve_avg_paths"],
         min=0, max=2, step=0.05, slot="strip", tune=True, wire=_GEOMETRY,
-        show={"method": ("closedcurve", "hybrid")},
+        show={"method": ("closedcurve", "hybrid", "poisson")},
         ids=_ids("curve-avg-paths-field", "curve-avg-paths"),
     ),
     Field(
@@ -666,7 +689,7 @@ FIELDS: tuple[Field, ...] = (
     Field(
         "curve_links_um", "float", "Curve links µm", 0.0, help=_HELP["curve_links_um"],
         min=0, max=20, step=0.25, slot="strip", tune=True, wire=_GEOMETRY,
-        show={"method": ("closedcurve",)},
+        show={"method": ("closedcurve", "poisson")},
         ids=_ids("curve-links-field", "curve-links"),
     ),
     Field(
@@ -678,15 +701,34 @@ FIELDS: tuple[Field, ...] = (
     Field(
         "curve_bridge_um", "float", "Bridge skips µm", 1.0, help=_HELP["curve_bridge_um"],
         min=0, max=10, step=0.1, slot="more", tune=True, wire=_GEOMETRY,
-        show={"method": ("closedcurve", "hybrid")},
+        show={"method": ("closedcurve", "hybrid", "poisson")},
         ids=_ids("curve-bridge-field", "curve-bridge"),
     ),
     Field(
         "curve_link_bridge_um", "float", "Follow links µm", 5.0,
         help=_HELP["curve_link_bridge_um"],
         min=0, max=50, step=0.5, slot="more", tune=True, wire=_GEOMETRY,
-        show={"method": ("closedcurve", "hybrid")},
+        show={"method": ("closedcurve", "hybrid", "poisson")},
         ids=_ids("curve-link-bridge-field", "curve-link-bridge"),
+    ),
+    # 2.55.0: Screened Poisson (Kazhdan and Hoppe 2013) from the annotations.
+    Field(
+        "poisson_um", "float", "Detail µm", 0.0, help=_HELP["poisson_um"],
+        min=0, max=1, step=0.005, slot="strip", tune=True, wire=_GEOMETRY,
+        show={"method": ("poisson",)},
+        ids=_ids("poisson-um-field", "poisson-um"),
+    ),
+    Field(
+        "poisson_weight", "float", "Fit α", 4.0, help=_HELP["poisson_weight"],
+        min=0, max=32, step=0.5, slot="strip", tune=True, wire=_GEOMETRY,
+        show={"method": ("poisson",)},
+        ids=_ids("poisson-weight-field", "poisson-weight"),
+    ),
+    Field(
+        "poisson_faces", "int", "Face cap", 1_000_000, help=_HELP["poisson_faces"],
+        min=0, max=5_000_000, step=50_000, slot="strip", tune=True, wire=_GEOMETRY,
+        show={"method": ("poisson",)},
+        ids=_ids("poisson-faces-field", "poisson-faces"),
     ),
     Field(
         "color_by_strata", "bool", "Color by strata", False, scope="view", wire=_VIEW, ui=False,
@@ -733,7 +775,7 @@ FIELDS: tuple[Field, ...] = (
 PANEL_SLOTS: dict[str, tuple[str, ...]] = {
     "strip": (
         "method", "pathway", "smooth_iterations", "reduce_fraction", "pixel_size_um",
-        "curve_avg_discs", "curve_avg_paths", "surface_smooth_um", "curve_links_um", "curve_tie_um",
+        "poisson_um", "poisson_weight", "poisson_faces", "curve_avg_discs", "curve_avg_paths", "surface_smooth_um", "curve_links_um", "curve_tie_um",
         "voxel_smooth_um", "tie_um", "voxel2_um", "voxel2_faces", "voxel2_blend_um", "exact_tube_deg",
         "tube_depth_um", "conv_support", "ultra_soma", "ultra_smooth", "ultra_lambda", "ultra_inflate",
         "ring_arc_um", "wrap_spacing_um", "wrap_blend",
@@ -816,6 +858,9 @@ PRESETS: tuple[Preset, ...] = (
            measure_set={"pixel_size_um": 0.25}),
     Preset("hybrid", "Hybrid (discs + curves)", "hybrid", "voxel",
            measure_set={"pixel_size_um": 0.25}),
+    # Kazhdan's solver is MeshLab's: offered only where the server has it.
+    Preset("poisson", "Screened Poisson (annotations)", "poisson", "original",
+           short="Screened Poisson", requires="meshlab"),
     Preset("voxel2_iso", "Voxel remesh + MeshLab isotropic", "cylinder", "voxel2",
            set={"meshlab": "isotropic"}, requires="meshlab"),
     Preset("voxel2_qem", "Voxel remesh + MeshLab quadric", "cylinder", "voxel2",
@@ -884,9 +929,13 @@ def field_state(
 def match_preset(options: Mapping[str, Any]) -> Preset | None:
     """The named technique a set of options is, as the browser's ``matchPreset``
     names it: the presets of its method and pathway, the one with its MeshLab
-    mode first; ``None`` for a method and pathway no preset has."""
-    same = [p for p in PRESETS
-            if p.method == options.get("method") and p.pathway == options.get("pathway")]
+    mode first; ``None`` for a method and pathway no preset has.  A method that
+    reads no pathway (Closed curve, Screened Poisson) is its preset whatever the
+    pathway says: picked from the Method list, it keeps the app's Voxel remesh
+    pathway, and was "Custom…" until 2.55.0."""
+    method = options.get("method")
+    same = [p for p in PRESETS if p.method == method
+            and (method in PATHWAYLESS_METHODS or p.pathway == options.get("pathway"))]
     meshlab = options.get("meshlab", "none") or "none"
     for preset in same:
         if preset.meshlab() == meshlab:
@@ -895,7 +944,8 @@ def match_preset(options: Mapping[str, Any]) -> Preset | None:
 
 
 #: Options whose 0 is a setting of its own, as their help says.
-_ZERO_MEANS = {"voxel2_um": "automatic", "voxel2_faces": "no cap"}
+_ZERO_MEANS = {"voxel2_um": "automatic", "voxel2_faces": "no cap", "poisson_um": "automatic",
+               "poisson_faces": "no cap"}
 
 
 def option_text(f: Field, value: Any) -> str:
@@ -1018,6 +1068,9 @@ def js_source() -> str:
         "",
         "// What a control says when the server lacks the optional feature it needs.",
         "export const RENDER_REQUIRES = " + json.dumps(REQUIRES, ensure_ascii=False) + ";",
+        "",
+        "// The methods that read no pathway (a preset of theirs matches any pathway).",
+        "export const RENDER_PATHWAYLESS = " + json.dumps(list(PATHWAYLESS_METHODS)) + ";",
         "",
         "// The named techniques, in the order the pickers list them.",
         "export const RENDER_PRESETS = [",
