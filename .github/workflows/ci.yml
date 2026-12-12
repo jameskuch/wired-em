@@ -3,13 +3,15 @@
 # The checks that gate a deploy are the ones in deploy/redeploy.sh: pytest, ruff
 # on src and tests, and mypy. GitHub's Ubuntu and macOS runners carry node, which
 # tests/unit/test_js.py needs (it skips without it). Windows joins the matrix
-# once the suite has been run there.
+# once the suite has been run there. "Run workflow" on the Actions page (the
+# workflow_dispatch trigger) runs it again without a push.
 name: CI
 
 on:
   push:
     branches: [main, master]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
