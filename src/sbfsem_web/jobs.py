@@ -38,7 +38,8 @@ request waiting on it asks it to stop, and it stops at its next
 between its stages and blocks (a Voxel remesh within about a second, Inferior
 c1178 on a Mac), in its build process too (the facade passes the stop on), and a
 Screened Poisson or MeshLab build kills the solver's child process; nothing of a
-stopped build is cached.  Until 2.56.4 a running build could not be stopped: on
+stopped build is cached; an error map or a difference stops between its blocks
+of points the same way (2.56.5).  Until 2.56.4 a running build could not be stopped: on
 2026-12-12 Screened Poisson builds the page had let go of ran for 20 minutes and
 kept the server's four cores busy.  Work between its steps runs on (numpy cannot
 be interrupted), and a build another request is waiting on keeps going.

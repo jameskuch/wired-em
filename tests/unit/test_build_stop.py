@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -310,3 +311,95 @@ def test_a_stop_taken_back_reaches_the_build_process(monkeypatch, tmp_path):
     with progress.stoppable(lambda: wanted["stop"]):
         assert facade.SbfsemService._await_build(future, path) == "built"
     assert seen == [True, False, True]
+
+
+# -- measurements: error maps and differences ------------------------------------------
+
+def test_an_error_map_stops_between_its_blocks(svc_factory):
+    """An error map of a large cell takes minutes (7 million triangles: 11 to 13
+    on the server); asked to stop, it stops at its next block of points, and
+    nothing of it is kept."""
+    svc = svc_factory(0)
+    neuron = svc.neuron(943, "i")
+    options = {"method": "cylinder", "pathway": "voxel2"}
+    svc.mesh_for(neuron, options)                       # built outside the stop
+    asked = threading.Event()
+    heard: list[str] = []
+
+    def listen(stage, done, total):
+        heard.append(stage)
+        if done is not None and stage.startswith("vertices:"):
+            asked.set()
+
+    with progress.reporting(listen), progress.stoppable(asked.is_set), \
+            pytest.raises(progress.Stopped):
+        svc.deviation_buffers(neuron, options)
+    assert heard[-1].startswith("vertices:")            # no further stage began
+    assert not svc._deviation_maps and not svc._deviations
+    # Asked again without a stop, it is measured whole.
+    assert svc.deviation_buffers(neuron, options) is not None
+    assert len(svc._deviation_maps) == 1
+
+
+def test_a_difference_stops_between_its_blocks(svc_factory):
+    svc = svc_factory(0)
+    neuron = svc.neuron(943, "i")
+    a = {"method": "cylinder", "pathway": "voxel2"}
+    b = {"method": "cylinder", "pathway": "original"}
+    svc.mesh_for(neuron, a)
+    svc.mesh_for(neuron, b)
+    asked = threading.Event()
+    heard: list[str] = []
+
+    def listen(stage, done, total):
+        heard.append(stage)
+        if done is not None and "which side" in stage:
+            asked.set()
+
+    with progress.reporting(listen), progress.stoppable(asked.is_set), \
+            pytest.raises(progress.Stopped):
+        svc.diff_buffers(neuron, a, b, sign="enclosure", both=True)
+    assert "which side" in heard[-1] and not svc._differences
+
+
+def test_an_error_map_another_request_waits_on_keeps_going(svc_factory, monkeypatch):
+    from sbfsem.service import facade
+
+    svc = svc_factory(0)
+    neuron = svc.neuron(943, "i")
+    options = {"method": "cylinder", "pathway": "voxel2"}
+    mesh = svc.mesh_for(neuron, options)
+    measured = []
+    the_map = SimpleNamespace(vertex_um=np.zeros(mesh.n_vertices))
+
+    def slow_map(*args, **kwargs):
+        for _ in range(100):
+            progress.check_stop()
+            time.sleep(0.01)
+        measured.append(1)
+        return the_map
+
+    monkeypatch.setattr(facade, "deviation_map", slow_map)
+    asked = threading.Event()
+    results: dict[str, object] = {}
+
+    def mine():
+        try:
+            with progress.stoppable(asked.is_set):
+                results["mine"] = svc._cached_deviation_map(neuron, options, mesh)
+        except progress.Stopped as exc:
+            results["mine"] = exc
+
+    def theirs():
+        results["theirs"] = svc._cached_deviation_map(neuron, options, mesh)
+
+    a = threading.Thread(target=mine)
+    a.start()
+    assert _until(lambda: _flight_users(svc) == 1)
+    b = threading.Thread(target=theirs)
+    b.start()
+    assert _until(lambda: _flight_users(svc) == 2)
+    asked.set()
+    a.join(10)
+    b.join(10)
+    assert results == {"mine": the_map, "theirs": the_map} and measured == [1]

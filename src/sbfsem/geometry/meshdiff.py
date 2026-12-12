@@ -30,7 +30,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
-from ..progress import report
+from ..progress import check_stop, report
 from .mesh import Mesh
 
 __all__ = [
@@ -400,11 +400,14 @@ def _nearest_discs(pts: np.ndarray, centers: np.ndarray, radii: np.ndarray,
     classes = [sel for sel in (np.flatnonzero(which == c) for c in range(len(DISC_CLASS_EDGES) + 1))
                if len(sel)]
     passes = len(classes)
+    # Every report here is also where a measurement asked to stop (the page's
+    # Stop) stops: between blocks of points and between stages.
     for number, sel in enumerate(classes):
         cc, rr = centers[sel], radii[sel]
         brute = _block(len(sel), DISC_PAIR_BYTES)
         if len(sel) <= DISC_BRUTE_MAX:
             for s in range(0, n, brute):
+                check_stop()
                 report(stage, number * n + s, passes * n)
                 hi = min(s + brute, n)
                 _merge(found, s, hi, *_brute_discs(pts[s:hi], cc, rr, sel))
@@ -414,6 +417,7 @@ def _nearest_discs(pts: np.ndarray, centers: np.ndarray, radii: np.ndarray,
         r_max = float(rr.max())
         step = min(KERNEL_BLOCK_MAX, _block(k, DISC_PAIR_BYTES))
         for s in range(0, n, step):
+            check_stop()
             report(stage, number * n + s, passes * n)
             hi = min(s + step, n)
             p = pts[s:hi]
@@ -430,6 +434,7 @@ def _nearest_discs(pts: np.ndarray, centers: np.ndarray, radii: np.ndarray,
                     least[part], own[part], dr_best[part], dz_best[part] = \
                         _brute_discs(p[part], cc, rr, sel)
             _merge(found, s, hi, least, own, dr_best, dz_best)
+    check_stop()
     report(stage, passes * n, passes * n)
 
 
@@ -488,6 +493,7 @@ def _nearest_outlines(pts: np.ndarray, polygons: list[tuple[np.ndarray, float]],
     reach = float(found.dist.max())
     ordered = sorted(rings, key=lambda item: item[2])
     for number, (index, ring, z) in enumerate(ordered):
+        check_stop()
         report(stage, number, len(ordered))
         lo, hi = np.searchsorted(sorted_z, [z - reach, z + reach])
         if lo == hi:
@@ -533,6 +539,7 @@ def _nearest_outlines(pts: np.ndarray, polygons: list[tuple[np.ndarray, float]],
                 found.owner[won] = n_discs + index
                 found.radial[won] = d_plane[better]
                 found.axial[won] = np.abs(gap[better])
+    check_stop()
     report(stage, len(ordered), len(ordered))
 
 
@@ -811,6 +818,7 @@ def _crossing_counts(points: np.ndarray, mesh: Mesh, first_faces: int, *, cell_u
     splits = np.flatnonzero(np.diff(sorted_cells)) + 1
     groups = np.split(porder, splits)
     for number, group in enumerate(groups):
+        check_stop()
         report(stage, number, len(groups))
         c = int(pcell[group[0]])
         if c < 0:
@@ -853,6 +861,7 @@ def _crossing_counts(points: np.ndarray, mesh: Mesh, first_faces: int, *, cell_u
             signed = above * facing[None, :]
             first[sel] = signed[:, :split_at].sum(axis=1)
             rest[sel] = signed[:, split_at:].sum(axis=1)
+    check_stop()
     report(stage, len(groups), len(groups))
     return first, rest
 
@@ -915,6 +924,7 @@ def _solid_angle_sums(points: np.ndarray, tri: np.ndarray, *, stage: str) -> np.
     step = _block(len(tri), SOLID_ANGLE_PAIR_BYTES)
     blocks = range(0, len(points), step)
     for number, s in enumerate(blocks):
+        check_stop()
         report(stage, number, len(blocks))
         p = points[s:s + step]
         px, py, pz = p[:, 0:1], p[:, 1:2], p[:, 2:3]
@@ -929,6 +939,7 @@ def _solid_angle_sums(points: np.ndarray, tri: np.ndarray, *, stage: str) -> np.
         bc = bx * cx + by * cy + bz * cz
         ca = cx * ax + cy * ay + cz * az
         out[s:s + step] = (2.0 * np.arctan2(triple, la * lb * lc + ab * lc + bc * la + ca * lb)).sum(axis=1)
+    check_stop()
     report(stage, len(blocks), len(blocks))
     return out / (4.0 * np.pi)
 
@@ -1039,6 +1050,7 @@ def annotation_deviation(
     # Direction 1: the rendered surface, area-uniform, against the
     # annotations.  Only the random area samples — the appended mesh vertices
     # would over-weight densely tessellated regions in an area integral.
+    check_stop()
     report("samples: sampling the surface")
     pts, normals = sample_surface(mesh, samples, seed=seed)
     area_pts = pts[:samples]
@@ -1053,6 +1065,7 @@ def annotation_deviation(
 
     # Direction 2: every annotation's rim against the surface, measured to
     # the same sample set the mesh-to-mesh diff uses.
+    check_stop()
     report("rims: distance to the surface")
     spacing = 0.5 * float(np.sqrt(mesh.surface_area() / len(pts)))
     rims, _owner = _rim_points(centers, radii, polygons, max(spacing, 0.25))
@@ -1523,6 +1536,7 @@ def deviation_map(
     nearest = nearest_annotation(mesh.vertices, centers, radii, polygons, stage="vertices")
     vertex_um = nearest.dist
 
+    check_stop()
     report("rims: sampling the surface")
     pts, _normals = sample_surface(mesh, samples, seed=seed)
     spacing = 0.5 * float(np.sqrt(mesh.surface_area() / len(pts)))
@@ -1536,6 +1550,7 @@ def deviation_map(
     enclosed = None
     if rim_sides and len(shown):
         enclosed = enclosed_points(shown, mesh, stage="rims: which side of the surface")
+    check_stop()
     report("summarizing the error")
     area = vertex_areas(mesh)
     owner = nearest.owner
@@ -1589,6 +1604,7 @@ def _signed_distance(
     ``name`` is the reference's letter in the stage names the enclosure test
     reports.
     """
+    check_stop()
     report(f"difference: sampling mesh {name}")
     points, normals = sample_surface(reference, samples, seed=seed)
     distance, index = cKDTree(points).query(source.vertices, workers=-1)
@@ -1604,6 +1620,7 @@ def _signed_distance(
         # against the Original, 2026-10-16): enclosed_points_open closes the
         # open ends first, and places the points under a fan that would be a
         # sheet which was never there by the winding number of the surface.
+        check_stop()
         report(f"difference: closing the open ends of mesh {name}")
         inside, overruled = enclosed_points_open(
             source.vertices, reference, stage=f"difference: which side of mesh {name}")

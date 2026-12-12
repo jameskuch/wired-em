@@ -3719,13 +3719,15 @@ class SbfsemService:
                 return self._deviations[dev_key]
         # An error map and a difference that start together both end here;
         # the 70 CPU-seconds are spent once.
-        with self._single_flight(("deviation", *dev_key)):
+        with self._single_flight(("deviation", *dev_key)) as flight:
             with self._lock:
                 if dev_key in self._deviations:
                     self._deviations.move_to_end(dev_key)
                     return self._deviations[dev_key]
-            dev = self._deviation_dto(
-                annotation_deviation(mesh, *self._annotation_ground_truth(neuron)))
+            # Stopped by the page only while nobody else waits for it (as a build is).
+            with progress.unstoppable_while(lambda: flight[1] > 1):
+                dev = self._deviation_dto(
+                    annotation_deviation(mesh, *self._annotation_ground_truth(neuron)))
             with self._lock:
                 self._deviations[dev_key] = dev
                 while len(self._deviations) > 64:
@@ -3771,11 +3773,13 @@ class SbfsemService:
         cached = held()
         if cached is not None:
             return cached
-        with self._single_flight(("deviation-map", *map_key)):
+        with self._single_flight(("deviation-map", *map_key)) as flight:
             cached = held()
             if cached is not None:
                 return cached
-            found = deviation_map(mesh, *self._annotation_ground_truth(neuron))
+            # Stopped by the page only while nobody else waits for it (as a build is).
+            with progress.unstoppable_while(lambda: flight[1] > 1):
+                found = deviation_map(mesh, *self._annotation_ground_truth(neuron))
             if found is not None:
                 with self._lock:
                     self._deviation_maps[map_key] = found
@@ -3837,14 +3841,16 @@ class SbfsemService:
         cached = held()
         if cached is not None and (not both or cached.distance_b_um is not None):
             return answer(cached)
-        with self._single_flight(("difference", *diff_key)):
+        with self._single_flight(("difference", *diff_key)) as flight:
             cached = held()
             if cached is not None and (not both or cached.distance_b_um is not None):
                 return answer(cached)
-            if cached is not None:
-                diff = add_reverse(cached, mesh_a, mesh_b, samples=samples)
-            else:
-                diff = mesh_difference(mesh_a, mesh_b, samples=samples, sign=sign, both=both)
+            # Stopped by the page only while nobody else waits for it (as a build is).
+            with progress.unstoppable_while(lambda: flight[1] > 1):
+                if cached is not None:
+                    diff = add_reverse(cached, mesh_a, mesh_b, samples=samples)
+                else:
+                    diff = mesh_difference(mesh_a, mesh_b, samples=samples, sign=sign, both=both)
             with self._lock:
                 self._differences[diff_key] = diff
                 while len(self._differences) > self.DIFFERENCE_CACHE_SIZE:
