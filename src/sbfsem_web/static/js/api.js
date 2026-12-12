@@ -344,13 +344,18 @@ const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
 /**
  * A finished mesh job's binary reply as the job `JSON.parse` would give of its
- * JSON: the same keys and numbers, with `mesh.vertices` a Float64Array, `faces`
+ * JSON: the same keys and numbers, with `mesh.vertices` a Float32Array, `faces`
  * a Uint32Array and `vertex_data` a Float64Array or null.  A vertex travels as
  * int32 steps of 1e-4 µm, the JSON's own fourth decimal, and `k / 1e4` in
  * float64 is exactly the number the JSON text parses to (a division: `k * 1e-4`
- * is not always).  Kept in float64, as the JSON was: the Section view, the
- * level sets and picking work on these numbers, and only the GPU buffer
- * narrows them to float32.
+ * is not always).  The vertices are kept as float32, that number narrowed as
+ * the GPU's buffer narrows it, because the GPU buffer is all the page makes of
+ * them: the drawn surface takes this array as its positions (render3d.js
+ * `meshPositions`), so the page holds a surface's vertices once, at 4 bytes a
+ * number, where it held them twice, at 8 in the mesh cache and 4 in the
+ * geometry (RC1 c9025 at 0.0125 µm, 18.9 million triangles: 216 MiB less,
+ * 2026-12-12).  Picking reads the geometry's float32 positions, and the
+ * Section view and the level sets are not given a cell's surface.
  */
 export function decodeMeshReply(buffer) {
   const headerLength = new DataView(buffer).getUint32(0, true);
@@ -365,7 +370,7 @@ export function decodeMeshReply(buffer) {
   };
   const [at, count] = arrays.vertices;
   const steps = new Int32Array(buffer, start + at, count);
-  const vertices = new Float64Array(count);
+  const vertices = new Float32Array(count);
   for (let i = 0; i < count; i += 1) {
     const k = steps[i];
     vertices[i] = k === NEGATIVE_ZERO ? -0 : k / 1e4;

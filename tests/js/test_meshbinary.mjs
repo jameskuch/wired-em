@@ -8,6 +8,9 @@
 // tests/unit/test_mesh_binary.py checks the fixture is what the encoder makes
 // today.  The decoded job must hold exactly the numbers JSON.parse gives, bit
 // for bit: the sign of a zero, and `k / 1e4` where `k * 1e-4` would differ.
+// The vertices are those numbers narrowed to float32 (2.75.0), as the GPU's
+// buffer narrows them: the drawn surface shares the array (render3d.js
+// `meshPositions`), so float32 is all the page ever makes of them.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -50,9 +53,9 @@ function sameAsJson(decoded, parsed) {
     if (['vertices', 'faces', 'vertex_data'].includes(key)) continue;
     assert.deepEqual(mesh[key], want[key], key);
   }
-  assert.ok(mesh.vertices instanceof Float64Array, 'vertices stay float64');
+  assert.ok(mesh.vertices instanceof Float32Array, 'vertices as the GPU takes them');
   assert.ok(mesh.faces instanceof Uint32Array);
-  sameNumbers(mesh.vertices, want.vertices, 'vertices');
+  sameNumbers(mesh.vertices, want.vertices.map(Math.fround), 'vertices');
   sameNumbers(mesh.faces, want.faces, 'faces');
   if (want.vertex_data === null) {
     assert.equal(mesh.vertex_data, null);
@@ -87,10 +90,21 @@ for (const [name, reply] of Object.entries(fixture)) {
 test('the tricky coordinates: both zeros, int32\'s ends, steps where k * 1e-4 differs', () => {
   const { mesh } = decodeMeshReply(bufferOf(fixture.tricky.binary));
   assert.ok(Object.is(mesh.vertices[0], 0) && Object.is(mesh.vertices[1], -0));
-  assert.equal(mesh.vertices[4], 0.0003);
+  assert.equal(mesh.vertices[4], Math.fround(0.0003));
   assert.notEqual(3 * 1e-4, 0.0003, 'the reason the page divides');
-  assert.equal(mesh.vertices[10], 214748.3647);
-  assert.equal(mesh.vertices[11], -214748.3647);
+  assert.equal(mesh.vertices[10], Math.fround(214748.3647));
+  assert.equal(mesh.vertices[11], Math.fround(-214748.3647));
+});
+
+test('a vertex is the JSON\'s number narrowed once, never off by more than float32 at its size', () => {
+  // Narrowed from k / 1e4 in float64, not from a float32 division: the one rounding
+  // the GPU buffer made of the float64 vertices before 2.75.0.
+  const { mesh } = decodeMeshReply(bufferOf(fixture.tricky.binary));
+  const want = JSON.parse(fixture.tricky.json).mesh.vertices;
+  for (let i = 0; i < want.length; i += 1) {
+    assert.ok(Object.is(mesh.vertices[i], Math.fround(want[i])), `vertex number ${i}`);
+    assert.ok(Math.abs(mesh.vertices[i] - want[i]) <= Math.abs(want[i]) * 2 ** -24, `vertex number ${i} within half a float32 step`);
+  }
 });
 
 test('the decoded arrays are their own: the reply\'s buffer can go', () => {

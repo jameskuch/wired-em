@@ -60,7 +60,7 @@ test('the levels: plain, amber for a long wait or a large share of the memory, r
   assert.deepEqual(est.warnings(estimate()), [
     'about 1 min 44 s on the server',
     '6.1 GB of the 9.0 GB the server gives a build, so it builds alone',
-    'about 575 MB more in this tab']);
+    'about 575 MB more in the browser']);
 });
 
 test('the size a cell is built at: the finest that fits, only ever coarser than asked', () => {
@@ -83,7 +83,7 @@ test('why, in one phrase: the limit that sets the size, and how many more', () =
     '≈ 9.5 GB of server memory against the 9.0 GB it gives a build');
   assert.equal(est.mainReason(estimate()), '');
   assert.equal(est.overReasons(estimate({ over: ['page'], tab_mb: 2600 }))[0],
-    '≈ 2.6 GB more in this tab, past the 2.4 GB a cell may add');
+    '≈ 2.6 GB more in the browser (the tab and its GPU), past the 2.4 GB a cell may add');
 });
 
 test('the chip: one cell, several, past a limit', () => {

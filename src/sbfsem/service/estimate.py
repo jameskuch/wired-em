@@ -59,8 +59,8 @@ How each number is made:
   a million triangles there.
 * **The page**: ``DOWNLOAD_BYTES_PER_TRIANGLE`` of the binary reply it collects
   (``sbfsem_web.mesh_binary``, since 2.15.0) and ``TAB_BYTES_PER_TRIANGLE`` of
-  the tab's memory (c2628 at 0.025 um: 37 -> 620 MB), held to
-  ``PAGE_TAB_LIMIT_MB``.  Until 2.71.0 the page was held to 500 MB of JSON
+  the browser's memory, the tab's and its GPU's (RC1 c9025 at 0.0125 um,
+  measured 2026-12-12), held to ``PAGE_TAB_LIMIT_MB``.  Until 2.71.0 the page was held to 500 MB of JSON
   text, the longest string V8 parses (536,870,888 characters, 2026-10-16), which
   the page has not read since it collects the binary.
 * **The voxel faces**: ``closed_curve.MAX_SURFACE`` (10 million), and for Closed
@@ -175,16 +175,26 @@ JOIN_TIME = 0.3
 SERVE_BASE_MB = 65.0
 SERVE_BYTES_PER_TRIANGLE = 28.0
 
-#: The page: the binary reply it collects and the memory its tab grows by.  The
-#: reply is a vertex's three int32 steps and a triangle's three uint32 indices
-#: (``sbfsem_web.mesh_binary``), with about half a vertex a triangle: 18 bytes.
+#: The page: the binary reply it collects and the memory the browser grows by.
+#: The reply is a vertex's three int32 steps and a triangle's three uint32
+#: indices (``sbfsem_web.mesh_binary``), with about half a vertex a triangle: 18
+#: bytes.
 DOWNLOAD_BYTES_PER_TRIANGLE = 18.0
-TAB_BYTES_PER_TRIANGLE = 60.0
-#: The most a cell may add to its tab: about 40 million triangles, more than the
-#: most voxel faces a build may have makes of traced outlines (20 million at 1.4
-#: to 1.6 triangles a face).  The page has read the binary reply since 2.15.0, so
-#: no string bounds it; what bounds it is the tab's memory (a 64-bit tab keeps
-#: typed arrays outside its JavaScript heap).
+#: What a triangle adds to the browser: the tab's memory and the GPU's copy,
+#: which on a Mac is the machine's memory too.  Measured 2026-12-12 on RC1
+#: c9025 at 0.0125 um, 18,897,270 triangles, in Chrome for Testing on an Apple
+#: M4 Max (WebGL through ANGLE Metal), each process's ``footprint`` from the page
+#: with no cell to the cell drawn and after a forced garbage collection: with the
+#: vertices kept once, as float32 (2.75.0), the tab +617 to +704 MB and the GPU
+#: process +871 to +1,062 MB, 84 to 89 bytes a triangle in all; with them kept
+#: twice before it, the tab +750 to +819 MB and 87 to 100 in all.  60 until
+#: 2.75.0, from the tab alone.
+TAB_BYTES_PER_TRIANGLE = 90.0
+#: The most a cell may add to the browser: about 27 million triangles, which a
+#: Closed curve build of traced outlines reaches at about 17 million voxel faces
+#: (1.6 triangles a face).  The page has read the binary reply since 2.15.0, so
+#: no string bounds it; what bounds it is the machine's memory (a 64-bit tab
+#: keeps typed arrays outside its JavaScript heap).
 PAGE_TAB_LIMIT_MB = 2400.0
 
 #: Production's seconds: a fixed start, each outline, each million triangles

@@ -24,7 +24,7 @@ export const TAB_HEAP_MB = 512;
 
 /** What each limit is called in a sentence. */
 const LIMIT_WORDS = {
-  voxels: 'raster voxels', faces: 'voxel faces', memory: 'server memory', page: 'tab memory',
+  voxels: 'raster voxels', faces: 'voxel faces', memory: 'server memory', page: 'browser memory',
 };
 
 // -- numbers in words ---------------------------------------------------------------
@@ -74,7 +74,7 @@ export function warnings(e) {
   if (limit && e.server_mb > SERVER_SHARE * limit) {
     out.push(`${mbText(e.server_mb)} of the ${mbText(limit)} the server gives a build, so it builds alone`);
   }
-  if (e.tab_mb > TAB_HEAP_MB) out.push(`about ${mbText(e.tab_mb)} more in this tab`);
+  if (e.tab_mb > TAB_HEAP_MB) out.push(`about ${mbText(e.tab_mb)} more in the browser`);
   return out;
 }
 
@@ -93,7 +93,7 @@ export function overReasons(e) {
     voxels: `≈ ${countText(e.voxels)} raster voxels against the limit of ${countText(l.voxels)}`,
     faces: `≈ ${countText(e.faces)} voxel faces against the limit of ${countText(l.faces)}`,
     memory: `≈ ${mbText(e.server_mb)} of server memory against the ${mbText(l.memory_mb)} it gives a build`,
-    page: `≈ ${mbText(e.tab_mb)} more in this tab, past the ${mbText(l.tab_mb)} a cell may add`,
+    page: `≈ ${mbText(e.tab_mb)} more in the browser (the tab and its GPU), past the ${mbText(l.tab_mb)} a cell may add`,
   };
   return (e.over || []).map((k) => words[k] || k);
 }
@@ -147,7 +147,7 @@ export function cellLine(name, e) {
     `the build peaks at ≈ ${mbText(e.peak_mb)} and sending it adds ≈ ${mbText(e.serve_mb)}:`
       + ` ${mbText(e.server_mb)} of the ${mbText(l.memory_mb)} this server gives a build`,
     `≈ ${secondsText(e.seconds)} on the server`,
-    `the page downloads ≈ ${mbText(e.download_mb)} and its tab grows by ≈ ${mbText(e.tab_mb)}`,
+    `the page downloads ≈ ${mbText(e.download_mb)} and the browser grows by ≈ ${mbText(e.tab_mb)}, the tab and its GPU`,
   ];
   let line = `${parts.join('; ')}.`;
   if (e.over?.length) {
@@ -201,7 +201,7 @@ export function estimateChip(entries, { cells = '' } = {}) {
     + ' 2 % on the cells measured); a face is 1.4 to 2 triangles, this cell\'s own where a contoured'
     + ' raster of it says. Seconds are the production'
     + ` server's. Amber past ${LONG_WAIT_S} s, past half the server's memory for builds, or past`
-    + ` ${mbText(TAB_HEAP_MB)} in this tab; red past a limit.`;
+    + ` ${mbText(TAB_HEAP_MB)} in the browser; red past a limit.`;
   if (list.some((x) => x.estimate.approximate)) {
     help += '\n\nApproximate for now: scaled further than it should be while the server makes a'
       + ' raster of the cell at 0.1 µm (one at a time); asked again in a moment.';

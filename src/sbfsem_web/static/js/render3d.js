@@ -112,6 +112,18 @@ function meshIndex(faces) {
   return ArrayBuffer.isView(faces) ? new THREE.BufferAttribute(faces, 1) : faces;
 }
 
+/** A mesh's vertices as a geometry's positions.  A finished render's arrive as
+ * a Float32Array (api.js `decodeMeshReply`) and are used as they are, shared
+ * with the mesh cache, so the page holds them once; anything else (a JSON
+ * answer's Array, a Float64Array) is copied into float32, as
+ * `Float32BufferAttribute` always copies.  Nothing writes into a surface's
+ * positions, so the cached mesh is never changed. */
+function meshPositions(vertices) {
+  return vertices instanceof Float32Array
+    ? new THREE.BufferAttribute(vertices, 3)
+    : new THREE.Float32BufferAttribute(vertices, 3);
+}
+
 /** three.js raycasts hidden objects too; keep only hits whose whole parent
  * chain is visible, so a hidden cell can never swallow a click. */
 function visibleHits(hits) {
@@ -985,7 +997,7 @@ export class Renderer3D {
     if (!mesh || !mesh.n_faces) return null;
 
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(mesh.vertices, 3));
+    geometry.setAttribute('position', meshPositions(mesh.vertices));
     geometry.setIndex(meshIndex(mesh.faces));
     geometry.computeVertexNormals();
 
@@ -2342,7 +2354,7 @@ export class Renderer3D {
     for (const { mesh, color, type, opacity, visible } of meshesByType) {
       if (!mesh || !mesh.n_faces) continue;
       const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(mesh.vertices, 3));
+      geometry.setAttribute('position', meshPositions(mesh.vertices));
       geometry.setIndex(meshIndex(mesh.faces));
       geometry.computeVertexNormals();
       const child = new THREE.Mesh(geometry, new THREE.MeshPhongMaterial({
@@ -3143,7 +3155,7 @@ export class Renderer3D {
       this.scene.add(this.contextGroup);
     }
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(mesh.vertices, 3));
+    geometry.setAttribute('position', meshPositions(mesh.vertices));
     geometry.setIndex(meshIndex(mesh.faces));
     geometry.computeVertexNormals();
     const object = new THREE.Mesh(geometry, new THREE.MeshPhongMaterial({

@@ -162,6 +162,18 @@ def test_the_page_limit_is_the_tabs_memory_not_a_string(service, monkeypatch):
     assert _estimate(service, answer["finest_um"])["tab_mb"] <= 0.95 + 0.5  # rounded to MB
 
 
+def test_the_page_is_priced_at_what_c9025_measured_in_the_browser(service):
+    """RC1 c9025 at 0.0125 um, 18,897,270 triangles, added 1,586 to 1,678 MB to Chrome on
+    a Mac (the tab and its GPU, 2026-12-12, 2.75.0's page); the estimate counted 60 bytes
+    a triangle, the tab's alone before the vertices were kept once: 1,134 MB."""
+    measured_tri, measured_mb = 18_897_270, 1_678
+    assert estimate.TAB_BYTES_PER_TRIANGLE * measured_tri / 1e6 >= measured_mb
+    assert estimate.TAB_BYTES_PER_TRIANGLE * measured_tri / 1e6 <= 1.1 * measured_mb, "not far over it"
+    answer = _estimate(service, 0.05)
+    assert answer["tab_mb"] == pytest.approx(
+        estimate.TAB_BYTES_PER_TRIANGLE * answer["triangles"] / 1e6, abs=0.6)
+
+
 def test_averaging_costs_memory_and_time(service):
     plain = _estimate(service, 0.02)
     averaged = _estimate(service, 0.02, curve_avg_paths=0.25)

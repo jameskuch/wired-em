@@ -298,8 +298,8 @@ def layers(c: Chrome, r: Report):
     r.check(f"a recolor is much cheaper than a rebuild at {out['faces']:,} faces",
             out['recolorMs'] * 5 < out['rebuildMs'], f"{out['recolorMs']} ms against {out['rebuildMs']} ms")
 
-    # A finished render arrives as typed arrays (api.js decodeMeshReply): Float64Array
-    # vertices and vertex_data, Uint32Array faces.  three.js's setIndex takes only an
+    # A finished render arrives as typed arrays (api.js decodeMeshReply): Float32Array
+    # vertices (2.75.0; Float64Array before), Float64Array vertex_data, Uint32Array faces.  three.js's setIndex takes only an
     # Array or an attribute; a bare Uint32Array left the normals at zero and broke the
     # draw and every pick.  The same sheet both ways must draw and pick the same.
     typed = js(c, """(() => {
@@ -307,13 +307,14 @@ def layers(c: Chrome, r: Report):
       const sheet = window.__sheet(40);
       const plain = { ...sheet, vertices: Array.from(sheet.vertices),
         vertex_data: Array.from({ length: sheet.n_vertices }, (_, i) => (i % 17) / 17) };
-      const typed = { ...plain, vertices: Float64Array.from(plain.vertices), faces: Uint32Array.from(plain.faces),
+      const typed = { ...plain, vertices: Float32Array.from(plain.vertices), faces: Uint32Array.from(plain.faces),
         vertex_data: Float64Array.from(plain.vertex_data) };
       const out = {};
       for (const [key, mesh] of [['A/1', plain], ['T/1', typed]]) {
         x.setMesh(key, mesh, { color: '#2f6fed', opacity: 1 });
         const g = x._meshPart(key, 'surface').geometry;
-        out[key] = { index: Array.from(g.index.array).join(), count: g.index.count,
+        out[key] = { shared: g.getAttribute('position').array === mesh.vertices,
+          index: Array.from(g.index.array).join(), count: g.index.count,
           normals: Array.from(g.getAttribute('normal').array).join(),
           colors: Array.from(g.getAttribute('color')?.array || []).join() };
       }
@@ -333,11 +334,13 @@ def layers(c: Chrome, r: Report):
       const result = {
         faces: plain.n_faces, sameIndex: a.index === t.index && a.count === t.count && t.count === plain.faces.length,
         sameNormals: a.normals === t.normals && /[1-9]/.test(t.normals), sameColors: a.colors === t.colors && t.colors.length > 0,
-        ray: [a.ray, t.ray], near: [a.near, t.near],
+        ray: [a.ray, t.ray], near: [a.near, t.near], shared: [a.shared, t.shared],
       };
       x.dispose(); x.__div.remove(); return result;
     })()""")
     r.check('typed-array faces build the same index as an Array', typed['sameIndex'], typed)
+    r.check('a Float32Array mesh is drawn from its own array, an Array mesh from a copy',
+            typed['shared'] == [False, True], typed['shared'])
     r.check('typed-array mesh: the same normals, not zero', typed['sameNormals'], typed)
     r.check('typed-array vertex_data colors the surface as an Array does', typed['sameColors'], typed)
     r.check('typed-array mesh: a ray and the pixel pick land where they do on the Array mesh',

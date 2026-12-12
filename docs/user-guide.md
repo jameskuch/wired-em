@@ -1202,7 +1202,8 @@ traced cell is worth (2.71.0, at the request of a user who found RC1 c9025 most
 faithful at the finest size the list had). It is minutes of the server and most of
 its memory: c9025 at 0.0125 µm is 13.4 million voxel faces and 18.9 million
 triangles, built on production in 96 s with the service at 4.3 GB at its peak
-(the estimate says 6.5 GB and 141 s), and a 340 MB download, with **Join gaps** off (at the app's 5 µm, joining its bodies keeps the 10 million faces and needs more memory than the server gives; the row under the controls offers *Join gaps off*). Apply asks first for any outline build estimated at more
+(the estimate says 6.5 GB and 141 s), and a 340 MB download that adds about 1.6 GB to the
+browser on a Mac (the tab 0.6 to 0.7 GB, the GPU 0.9 to 1.1 GB), with **Join gaps** off (at the app's 5 µm, joining its bodies keeps the 10 million faces and needs more memory than the server gives; the row under the controls offers *Join gaps off*). Apply asks first for any outline build estimated at more
 than half the memory the server gives builds, saying what each needs and what the
 server is building now; such a build waits until the server's other builds and the
 machine itself have its memory free (a heavy build also waits for the machine, as
@@ -1221,12 +1222,16 @@ is built — "≈ 9.6 M tri · 3.6 GB · 1 min 14 s" is RPC1 c2628 at 0.025 µm:
 triangles, the server's memory (the build plus sending it) and the production
 server's seconds; the reasoning, cell by cell, is in its hover. It turns amber
 past a minute, past half the memory the server gives builds (such a build waits
-for the others and runs alone) or past 512 MB in the tab, and red past a limit,
-naming the finest size that fits. Besides the voxels and the faces, the page has
-a limit of its own: a cell may add at most 2.4 GB to its tab (about 40 million
-triangles). Until 2.71.0 it was 500 MB of JSON text, the longest string Chrome
-parses, which the page has not read since it began collecting meshes as binary
-(2.15.0). Apply,
+for the others and runs alone) or past 512 MB in the browser, and red past a
+limit, naming the finest size that fits. Besides the voxels and the faces, the
+page has a limit of its own: a cell may add at most 2.4 GB to the browser, the
+tab's memory and its GPU's (about 27 million triangles at 90 bytes each,
+measured on RC1 c9025's 18.9 million: the tab grew by 0.6 to 0.7 GB and Chrome's
+GPU process by 0.9 to 1.1 GB, which on a Mac is the machine's memory too). Until
+2.75.0 the page counted 60 bytes a triangle, the tab's alone, and kept each
+vertex twice; until 2.71.0 the limit was 500 MB of JSON text, the longest string
+Chrome parses, which the page has not read since it began collecting meshes as
+binary (2.15.0). Apply,
 loading a cell and Render compare build each cell at the finest size that fits
 *that* cell, so a small cell keeps a size a large one cannot, and a notice names
 each cell and its size; when every selected cell ends at one size the box shows
@@ -1263,7 +1268,7 @@ row's last line). The server answers it from the selected cells' estimates
 without building:
 
 - **Closed curve and Hybrid: an Outline detail past a limit** (the raster's voxels, its
-  voxel faces, the server's memory, the tab's memory). **Outline detail** is marked; the first
+  voxel faces, the server's memory, the browser's memory). **Outline detail** is marked; the first
   fix is the finest size that fits every selected cell (each cell's own is named).
   When the limit is the server's memory and **Join gaps** or the smoothing (Smooth
   discs, Smooth outlines) is on, each of which only adds memory, it is marked too, and
@@ -2089,7 +2094,7 @@ for the undo, so the cell comes back from them instead of being downloaded
 again (on a local server, undoing the ✕ on c1178 took about 0.3 s where
 downloading its surface again took 1.9 s, and **Unload all** then Undo of
 c1178 and c21768 took about 0.6 s where it took 3.6 s). They are kept in a
-bounded cache of up to about 200 MB of the tab's memory, the least recently
+bounded cache of up to about 100 MB of the tab's memory, the least recently
 used going first (five or six large cells, or a few hundred small ones), and
 they go when the cell is loaded again as other data, when **Open…** replaces the
 workspace, or on **Rebuild all renders**.

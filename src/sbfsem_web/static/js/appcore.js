@@ -73,11 +73,12 @@ export function meshWeight(mesh) {
 }
 
 /**
- * What the tab keeps: 24 million numbers, up to about 200 MB of its memory (a
- * number is 4 to 8 bytes: a face index 4, a coordinate 8, in a JavaScript array
- * or the typed arrays a finished render arrives in).  Five or six large cells,
- * or a few hundred small ones.  The renderer holds its own copies of what is on
- * screen; this is what comes on top of them.
+ * What the tab keeps: 24 million numbers, about 100 MB of its memory in the
+ * typed arrays a finished render arrives in (4 bytes a number: a face index, a
+ * coordinate as float32 since 2.75.0; a JSON answer's are 8 in a JavaScript
+ * array).  Five or six large cells, or a few hundred small ones.  A surface on
+ * screen shares its vertices and faces with the renderer, so what this costs on
+ * top of the renderer is the surfaces not drawn.
  */
 export const MESH_CACHE_LIMIT = 24_000_000;
 
