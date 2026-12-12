@@ -158,6 +158,7 @@ from .dto import (
     DeviationHistogramDTO,
     DeviationMapDTO,
     DeviationResultDTO,
+    DeviationSignedDTO,
     DeviationSpotDTO,
     DeviationSurfaceDTO,
     DeviationZProfileDTO,
@@ -3932,6 +3933,19 @@ class SbfsemService:
                       "rim_um": _round_um(found.rim_um)}
             if "axial_um" in detail:
                 arrays["axial_um"] = detail.pop("axial_um")
+            # The error by side (2.63.0): too big outside the annotated solid, too small inside.
+            if found.vertex_signed_um is not None:
+                arrays["vertex_signed_um"] = _round_um(found.vertex_signed_um)
+            if found.rim_signed_um is not None:
+                arrays["rim_signed_um"] = _round_um(found.rim_signed_um)
+            if found.signed is not None:
+                side = found.signed
+                detail["signed_scale_um"] = found.signed_scale_um
+                detail["signed"] = DeviationSignedDTO(
+                    tolerance_um=side.tolerance_um, too_big_share=side.too_big_share,
+                    too_small_share=side.too_small_share, too_big_mean_um=side.too_big_mean_um,
+                    too_small_mean_um=side.too_small_mean_um, mean_signed_um=side.mean_signed_um,
+                    hidden_share=side.hidden_share)
             return ResultBuffers(DeviationResultDTO(
                 mesh_id=mesh.meta.get("mesh_id"),
                 n_vertices=mesh.n_vertices,

@@ -605,6 +605,27 @@ class DeviationBiasDTO(BaseModel):
     signed_mean_um: float = 0.0
 
 
+class DeviationSignedDTO(BaseModel):
+    """The surface against the annotated solid, by side: every annotation filled
+    and half the gap between annotated sections thick above and below its plane.
+    Outside it the render is too big, inside it too small; within
+    ``tolerance_um`` of its boundary (the error a perfect render still shows
+    between sections) a vertex counts as on it.  Shares are of the surface's
+    area; the means are of the distance on each side, by area, as positive
+    numbers; ``mean_signed_um`` is the signed mean over the whole surface.
+    Surface buried inside the render itself (a tube inside the soma) is not
+    seen and not scored: the shares and means are of the rest, and
+    ``hidden_share`` is its share of the area."""
+
+    tolerance_um: float
+    too_big_share: float
+    too_small_share: float
+    too_big_mean_um: float | None = None
+    too_small_mean_um: float | None = None
+    mean_signed_um: float = 0.0
+    hidden_share: float = 0.0
+
+
 class DeviationResultDTO(BaseModel):
     """:class:`DeviationMapDTO` without the geometry, for a job.
 
@@ -619,6 +640,11 @@ class DeviationResultDTO(BaseModel):
     displayed rim point the render encloses and 0 for each it does not;
     ``surface``, ``annotations``, ``z_profile``, ``spots`` and ``bias`` are the
     error by area, by annotation, along Z, at its worst places, and by side.
+    ``vertex_signed_um`` is each vertex's signed distance to the annotated solid
+    (positive outside, where the surface is too big; negative inside, too
+    small; 0 where it is buried inside the render itself), ``rim_signed_um`` each displayed rim point's distance with its side
+    (positive where the render encloses it), ``signed_scale_um`` the 98th
+    percentile of both sizes pooled, and ``signed`` the area on each side.
     """
 
     mesh_id: str | None = None
@@ -638,6 +664,10 @@ class DeviationResultDTO(BaseModel):
     z_profile: DeviationZProfileDTO | None = None
     spots: list[DeviationSpotDTO] = Field(default_factory=list)
     bias: DeviationBiasDTO | None = None
+    vertex_signed_um: list[float] = Field(default_factory=list)
+    rim_signed_um: list[float] = Field(default_factory=list)
+    signed_scale_um: float | None = None
+    signed: DeviationSignedDTO | None = None
 
 
 class DiffResultDTO(BaseModel):

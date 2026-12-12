@@ -99,7 +99,7 @@ own, and a slow build is held back by a gate on ``api.mesh`` rather than waited 
   status line) never resizes the grid or the renders in it: the grid is one height at 480 to 1920 px
   whether the toolbar is idle, running (the clock at 3 s, 41 s, 1 min 05 s and 12 min 05 s), done, noting
   something, or failing with a long message, in both themes; the text has a row of its own under the controls
-  where less than 760 px are left beside them (a window narrower than about 1,850 px with c943) and sits beside
+  where less than 760 px are left beside them (a window narrower than about 1,890 px) and sits beside
   them where 760 are left, the switch to the pixel where the controls end; the controls do not move when the
   text changes; and a text that is cut short has the whole of it on hover.
 * ``settings`` -- the Settings tab (settings.js) sits at the far end of the tab row; on a freshly started
@@ -2858,7 +2858,8 @@ TOOLBAR_WIDTHS = (480, 700, 900, 1000, 1140, 1440, 1920)
 # 2.6.1, `.compare-texts`' flex-basis): a run of three panes is a 519 px summary at 12 min 05 s and a 219 px status
 # line, 750 px with the gap between them, so both read in full beside the controls.  The window that leaves this
 # much follows the controls: 1,639 px with the five of 2.6.1, 1,849 px since Report... (2.21.0) and
-# Registrations... (2.24.0) made them 210 px wider.  So the check holds the switch to where the controls end,
+# Registrations... (2.24.0) made them 210 px wider, about 1,890 px (1,893 with c8232) since the Annotations
+# toggle stacked over Error (2.63.0) widened that item to the longer word.  So the check holds the switch to where the controls end,
 # not to a window width.
 TOOLBAR_TEXT_ROOM = 760
 
@@ -3006,7 +3007,7 @@ def comparetoolbar(c: Chrome, r: Report, ctx):
     wide = plain[1920]
     expected = math.ceil(wide['controlsRight'] + wide['gap'] + TOOLBAR_TEXT_ROOM + wide['padRight'] - 0.05)
     r.check(f'the text is a row of its own, under the controls, where less than {TOOLBAR_TEXT_ROOM} px are left beside them '
-            '(a window narrower than about 1,850 px with c943), and beside the controls where that much is left, at 1920 px '
+            '(a window narrower than about 1,890 px), and beside the controls where that much is left, at 1920 px '
             'among them, which pays nothing for it; the layouts change within a pixel of where the controls end plus '
             f'{TOOLBAR_TEXT_ROOM} px',
             all(plain[w]['below'] is (w < edge) for w in widths) and abs(edge - expected) <= 1,

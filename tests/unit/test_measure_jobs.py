@@ -587,7 +587,7 @@ def test_a_measurements_text_is_the_models_bytes_on_real_results(web, options):
         assert made.arrays and all(json_float_list(v, made.decimals) is not None for v in made.arrays.values())
         assert _encoded_result(made) == _json_bytes(made.dto())
     deviation, one_way, both_ways, _ = buffers
-    assert set(deviation.arrays) == {"vertex_um", "rim_xyz", "rim_um", "axial_um"}
+    assert set(deviation.arrays) == {"vertex_um", "rim_xyz", "rim_um", "axial_um", "vertex_signed_um", "rim_signed_um"}
     assert len(deviation.arrays["vertex_um"]) == deviation.head.n_vertices and not deviation.head.vertex_um
     assert set(one_way.arrays) == {"distance_um"} and set(both_ways.arrays) == {"distance_um", "distance_b_um"}
     assert (one_way.arrays["distance_um"] < 0).any(), "a signed field, so the minus signs are tested too"
@@ -774,6 +774,23 @@ def test_a_deviation_result_says_how_the_error_arises(web):
     np.testing.assert_allclose(result.vertex_um, np.round(plain.vertex_um, 4), atol=1e-9)
     np.testing.assert_allclose(result.rim_um, np.round(plain.rim_um, 4), atol=1e-9)
     assert result.scale_um == plain.scale_um and result.n_rims == plain.n_rims and result.rim_stride == plain.rim_stride
+    # The error by side (2.63.0): one signed distance per vertex and per drawn rim point.  Outside
+    # the solid a vertex is as far as its distance without the side, less up to half a gap (the
+    # slab's half thickness); a rim point is exactly as far; and the shares are of the area.
+    signed = np.asarray(result.vertex_signed_um)
+    assert len(signed) == n and np.isfinite(signed).all()
+    outside = signed > 0
+    plain_um = np.asarray(result.vertex_um)[outside]
+    assert (signed[outside] <= plain_um + 1e-4).all()
+    assert (signed[outside] >= plain_um - surface.floor_um - 1e-4).all()
+    assert len(result.rim_signed_um) == len(result.rim_um)
+    np.testing.assert_allclose(np.abs(result.rim_signed_um), result.rim_um, atol=1e-9)
+    assert [r > 0 for r in result.rim_signed_um] == [bool(e) for e in result.rim_enclosed]
+    side = result.signed
+    assert side.tolerance_um == pytest.approx(surface.floor_um)
+    assert 0 <= side.too_big_share <= 1 and 0 <= side.too_small_share <= 1
+    assert side.too_big_share + side.too_small_share <= 1 + 1e-9
+    assert result.signed_scale_um > 0
 
 
 def test_a_result_without_the_detail_reads_as_before():
@@ -799,7 +816,10 @@ def test_the_job_result_and_the_old_routes_keep_their_shape(web):
     old = {"mesh_id", "n_vertices", "n_faces", "vertex_um", "rim_xyz", "rim_um", "rim_stride", "n_rims",
            "scale_um", "deviation"}
     assert old <= set(result)
-    assert set(result) - old == {"axial_um", "rim_enclosed", "surface", "annotations", "z_profile", "spots", "bias"}
+    assert set(result) - old == {"axial_um", "rim_enclosed", "surface", "annotations", "z_profile", "spots", "bias",
+                                 "vertex_signed_um", "rim_signed_um", "signed_scale_um", "signed"}
+    assert {"tolerance_um", "too_big_share", "too_small_share", "too_big_mean_um", "too_small_mean_um",
+            "mean_signed_um", "hidden_share"} == set(result["signed"])
     assert {"quantiles", "hist", "floor_um", "mean_um"} <= set(result["surface"])
     assert {"z0", "step", "area", "mean", "p95", "rim_mean", "n_annotations"} == set(result["z_profile"])
     assert {"xyz", "section", "annotation_id", "excess_um3", "share", "mean", "max"} == set(result["spots"][0])

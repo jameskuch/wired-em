@@ -1525,3 +1525,137 @@ def test_the_winding_number_stage_is_reported_only_when_a_slit_needs_it(monkeypa
     small = mesh_difference(held, _slit_tube(), samples=5_000, sign="enclosure")
     np.testing.assert_array_equal(small.distance_um, whole.distance_um)
     assert small.sign_overruled == whole.sign_overruled
+
+
+# -- the error by side (2.63.0) -------------------------------------------------
+
+
+def _disc_column(z_top=4.0, step=0.2, radius=1.0):
+    z = np.arange(0.0, z_top + step / 2, step)
+    return np.column_stack([np.zeros_like(z), np.zeros_like(z), z]), np.full(len(z), radius)
+
+
+def _signed(pts, centers, radii, polygons=None, half=0.1):
+    from sbfsem.geometry.meshdiff import nearest_annotation, signed_vertex_error
+
+    pts = np.asarray(pts, dtype=float)
+    near = nearest_annotation(pts, centers, radii, polygons)
+    return signed_vertex_error(pts, near, centers, radii, polygons, half)
+
+
+def test_signed_error_is_positive_outside_the_annotated_solid_and_negative_inside():
+    """Discs of radius 1 every 0.2 um from z = 0 to 4: a solid column 1 wide,
+    from -0.1 to 4.1 (half the gap above and below the end discs)."""
+    centers, radii = _disc_column()
+    found = _signed([
+        (1.3, 0, 2.0),     # beside the column: too big by 0.3
+        (0.7, 0, 2.0),     # inside, 0.3 from its side: too small by 0.3
+        (0.95, 0, 2.05),   # inside, by the side
+        (0, 0, 2.0),       # on the axis: the side is 1 away, the lid 2.1
+        (0, 0, 4.0),       # on the top disc's center: 0.1 below the lid
+        (0, 0, 4.05),      # 0.05 below it
+        (0, 0, 4.25),      # 0.15 above it
+        (1.3, 0, 4.3),     # off the top corner: 0.3 out and 0.2 up
+        (0, 0, -0.04),     # 0.06 above the bottom lid
+    ], centers, radii)
+    np.testing.assert_allclose(found, [0.3, -0.3, -0.05, -1.0, -0.1, -0.05, 0.15, np.hypot(0.3, 0.2), -0.06],
+                               atol=1e-9)
+
+
+def test_signed_depth_reaches_through_the_sections_to_the_nearest_point_outside():
+    """A cone of discs (radius 2 at z = 0 down to 0.1 at z = 1.9, every 0.1):
+    a point on the axis at z = 1.5 is inside its own disc by 0.4 in the plane,
+    but the top of the cone is nearer, and the nearest point outside the solid
+    is the rim of a disc above it, not its own."""
+    z = np.arange(0.0, 1.95, 0.1)
+    centers = np.column_stack([np.zeros_like(z), np.zeros_like(z), z])
+    radii = 2.0 - z
+    found = _signed([(0.0, 0.0, 1.5)], centers, radii, half=0.05)
+    # The brute force over every section's slab: hypot(how far to the slab in z, how far to its rim).
+    reach = np.maximum(np.abs(z - 1.5) - 0.05, 0.0)
+    brute = min(np.min(np.hypot(reach, radii)), 1.95 - 1.5)
+    assert found[0] == pytest.approx(-brute, abs=1e-9)
+    assert -found[0] < 0.4, 'shallower than its own disc says'
+
+
+def test_signed_depth_inside_an_outline_is_to_its_nearest_edge():
+    """A 2 x 2 square outline on three sections, a solid from z = -0.1 to 0.5: a
+    point inside it is too small by its distance to the nearest edge or lid, one
+    outside too big by its distance to the square."""
+    square = np.array([[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]])
+    polygons = [(square, z) for z in (0.0, 0.2, 0.4)]
+    found = _signed([(0.8, 0.0, 0.2), (0.5, 0.0, 0.2), (0.9, 0.9, 0.2), (1.2, 0.0, 0.2), (0.0, 0.0, 0.45)],
+                    np.zeros((0, 3)), np.zeros(0), polygons)
+    # 0.2 to the edge; 0.5 to the edge but 0.3 to either lid; 0.1 to two edges; 0.2 out; 0.05 under the lid.
+    np.testing.assert_allclose(found, [-0.2, -0.3, -0.1, 0.2, -0.05], atol=1e-9)
+
+
+def test_a_fat_render_is_too_big_and_a_thin_one_too_small_by_how_much():
+    """Annotations of a sphere of radius 2: a sphere of 2.5 is too big by 0.5
+    everywhere, one of 1.5 too small by 0.5, give or take the sections' steps."""
+    from sbfsem.geometry.meshdiff import deviation_map
+    from sbfsem.geometry.primitives import sphere as ball
+
+    z = np.arange(-1.9, 1.91, 0.1)
+    centers = np.column_stack([np.zeros_like(z), np.zeros_like(z), z])
+    radii = np.sqrt(4.0 - z ** 2)
+    fat = deviation_map(ball(2.5, divisions=48), centers, radii)
+    thin = deviation_map(ball(1.5, divisions=48), centers, radii)
+    assert fat.floor_um == pytest.approx(0.05)
+    assert (fat.vertex_signed_um > 0).all() and (thin.vertex_signed_um < 0).all()
+    np.testing.assert_allclose(fat.vertex_signed_um, 0.5, atol=0.07)
+    np.testing.assert_allclose(thin.vertex_signed_um, -0.5, atol=0.07)
+    assert fat.signed.too_big_share == pytest.approx(1.0) and fat.signed.too_small_share == 0.0
+    assert thin.signed.too_small_share == pytest.approx(1.0) and thin.signed.too_big_share == 0.0
+    assert fat.signed.too_big_mean_um == pytest.approx(0.5, abs=0.05) and fat.signed.too_small_mean_um is None
+    assert thin.signed.too_small_mean_um == pytest.approx(0.5, abs=0.05)
+    assert thin.signed.mean_signed_um == pytest.approx(-thin.signed.too_small_mean_um)
+    assert fat.signed.tolerance_um == fat.floor_um
+    assert fat.signed.hidden_share == 0.0 and thin.signed.hidden_share == 0.0, 'one sheet: nothing buried'
+    # The rims carry the side the enclosure test gives them, at their own distance.
+    np.testing.assert_array_equal(np.abs(fat.rim_signed_um), fat.rim_um)
+    assert (fat.rim_signed_um > 0).all() and (thin.rim_signed_um < 0).all()
+    assert fat.signed_scale_um == pytest.approx(0.5, abs=0.07)
+    # Without the enclosure test the rims have no side; the surface still has its own.
+    plain = deviation_map(ball(2.5, divisions=48), centers, radii, rim_sides=False)
+    assert plain.rim_signed_um is None
+    np.testing.assert_array_equal(plain.vertex_signed_um, fat.vertex_signed_um)
+
+
+def test_a_render_that_matches_the_annotations_is_within_the_tolerance():
+    """A cylinder exactly over a column of discs: its side is on the solid's
+    boundary, and its lids within half a gap of it."""
+    from sbfsem.geometry.meshdiff import deviation_map
+    from sbfsem.geometry.primitives import cylinder
+
+    centers, radii = _disc_column()
+    found = deviation_map(cylinder(1.0, 4.0, divisions=64), centers, radii)
+    assert np.abs(found.vertex_signed_um).max() <= found.floor_um + 1e-9
+    assert found.signed.too_big_share == 0.0 and found.signed.too_small_share == 0.0
+
+
+def test_surface_buried_inside_the_render_is_gray_and_not_scored():
+    """A render of two pieces, a ball of 2 over the annotations of a ball of 2 and a
+    ball of 1 inside it: the inner one cannot be seen.  It would be too small by 1
+    everywhere; it is drawn as agreeing (0), and the shares are of the outer one, with
+    the inner one's fifth of the area counted as buried."""
+    from sbfsem.geometry.mesh import concatenate
+    from sbfsem.geometry.meshdiff import buried_vertices, deviation_map
+    from sbfsem.geometry.primitives import sphere as ball
+
+    z = np.arange(-1.9, 1.91, 0.1)
+    centers = np.column_stack([np.zeros_like(z), np.zeros_like(z), z])
+    radii = np.sqrt(4.0 - z ** 2)
+    outer, inner = ball(2.0, divisions=48), ball(1.0, divisions=48)
+    mesh = concatenate([outer, inner])
+    buried = buried_vertices(mesh)
+    assert not buried[:outer.n_vertices].any() and buried[outer.n_vertices:].all()
+    found = deviation_map(mesh, centers, radii)
+    np.testing.assert_array_equal(found.vertex_signed_um[outer.n_vertices:], 0.0)
+    assert found.signed.hidden_share == pytest.approx(0.2, abs=0.01)
+    assert found.signed.too_small_share < 0.05, 'the buried ball is not counted as too small'
+    alone = deviation_map(outer, centers, radii)
+    assert found.signed.too_big_share == pytest.approx(alone.signed.too_big_share, abs=1e-9)
+    # One sheet: the sample finds nothing buried, and nothing else is tested.
+    assert not buried_vertices(outer).any()
+

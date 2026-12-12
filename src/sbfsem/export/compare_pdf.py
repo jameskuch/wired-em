@@ -83,11 +83,11 @@ from ..service.render_schema import describe_options, match_preset
 from .pdfpage import (
     BACKGROUND,
     DIVERGING,
-    ERROR,
     INK,
     LINK,
     MUTED,
     PAGE_SIZES,
+    SIGNED_ERROR,
     Column,
     Page,
     diverging_rgb,
@@ -96,6 +96,7 @@ from .pdfpage import (
     fmt_um,
     ink,
     nice_length,
+    signed_error_rgb,
 )
 
 __all__ = [
@@ -416,9 +417,10 @@ class Pictures:
                          background=BACKGROUND)
 
     @staticmethod
-    def error(mesh: Mesh, frame: Frame, values: np.ndarray, scale: float):
+    def error(mesh: Mesh, frame: Frame, values: np.ndarray, scale: float, *, signed: bool = False):
+        ramp = signed_error_rgb if signed else error_rgb
         return rasterize(mesh.vertices, mesh.faces, frame, values=values,
-                         colormap=lambda v: error_rgb(v, scale), background=BACKGROUND)
+                         colormap=lambda v: ramp(v, scale), background=BACKGROUND)
 
 
 def _overlap(cover_a: np.ndarray, cover_b: np.ndarray, color_a: str, color_b: str) -> np.ndarray:
@@ -636,7 +638,9 @@ class _Writer:
                 if found is not None:
                     self.numbers.deviations[r] = dict(found.summary)
                     self.numbers.floors[r] = float(found.map.floor_um)
-                    scales.append(float(found.map.scale_um))
+                    # The error by side (2.63.0) is scaled by its own 98th percentile.
+                    scales.append(float(found.map.signed_scale_um if found.map.vertex_signed_um is not None
+                                        else found.map.scale_um))
                 elif ("deviation", r) not in self.numbers.failed:
                     self.numbers.failed[("deviation", r)] = "the cell has no annotations to hold it to"
             self._advance()
@@ -866,16 +870,20 @@ class _Writer:
             h = min(2.3, w * 0.8)
             for k, view in enumerate(spec.views):
                 frame = self.pictures.frame(view, w, h)
-                pic = Pictures.error(mesh, frame, dmap.vertex_um, scale)
+                by_side = dmap.vertex_signed_um
+                pic = Pictures.error(mesh, frame, dmap.vertex_um if by_side is None else by_side,
+                                     scale, signed=by_side is not None)
                 ax = _picture(page, page.left + k * (w + gap), y, w, h, pic.to_uint8(), frame,
                               view.label)
                 if k == 0:
                     _mark_places(ax, frame, [s.xyz_um for s in dmap.spots[:8]])
             y += h + 0.28
-            y = _colorbar(page, page.left, y, 3.0, ERROR, 0, scale,
-                          "Distance from the nearest annotation (µm). The scale is shared by every "
-                          "error picture of this report. Numbered rings: the worst places (below).",
-                          extend="max") + 0.08
+            y = _colorbar(page, page.left, y, 3.0, SIGNED_ERROR, -scale, scale,
+                          "Signed distance to the annotations (µm): red where the surface is too big "
+                          "(outside them), blue where it is too small (inside them, short of their "
+                          "rims). The scale is shared by every error picture of this report. "
+                          "Numbered rings: the worst places (below).",
+                          extend="both") + 0.08
             # The headline numbers.
             hidden = dev.get("hidden_fraction") or 0.0
             bias = dmap.bias
@@ -889,6 +897,13 @@ class _Writer:
                  f"{fmt(dev.get('mean_um'))} / {fmt(dev.get('p95_um'))} / {fmt_um(dev.get('max_um'))}"],
                 ["Excess volume (surface mean × area)", f"{fmt(dev.get('excess_volume_um3'), 4)} µm³"],
                 ["Sampling floor (half the median gap between sections)", fmt_um(dmap.floor_um)],
+                *([["Surface too big (outside the annotations): area / mean d there",
+                    f"{fmt(100 * dmap.signed.too_big_share)} % / {fmt_um(dmap.signed.too_big_mean_um)}"],
+                   ["Surface too small (inside them): area / mean d there",
+                    f"{fmt(100 * dmap.signed.too_small_share)} % / {fmt_um(dmap.signed.too_small_mean_um)}"],
+                   ["… of the surface that can be seen; buried inside the render (gray)",
+                    f"{fmt(100 * dmap.signed.hidden_share)} %"]]
+                  if dmap.signed is not None else []),
                 ["Resolution (surface sample spacing)", fmt_um(dev.get("sample_spacing_um"))],
                 ["Annotations held to: discs / traced outlines",
                  f"{fmt(dev.get('n_discs'))} / {fmt(dev.get('n_curves'))}"],

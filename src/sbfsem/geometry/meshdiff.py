@@ -42,6 +42,7 @@ __all__ = [
     "MeshDifference",
     "NearestAnnotation",
     "RimBias",
+    "SignedError",
     "SurfaceStats",
     "ZProfile",
     "add_reverse",
@@ -56,6 +57,8 @@ __all__ = [
     "mesh_difference",
     "nearest_annotation",
     "sample_surface",
+    "signed_vertex_error",
+    "buried_vertices",
     "vertex_areas",
     "visual_bodies",
     "weighted_quantiles",
@@ -1265,6 +1268,318 @@ class RimBias:
     signed_mean_um: float
 
 
+@dataclass(frozen=True)
+class SignedError:
+    """The surface against the annotated solid, by side (:func:`signed_vertex_error`).
+
+    Positive is outside the solid, where the render is too big; negative is
+    inside it, where it is too small.  A vertex within ``tolerance_um`` of the
+    solid's boundary counts as on it (the error a perfect render still shows
+    between sections, :class:`DeviationMap`'s ``floor_um``).  The shares are of
+    the surface's area; the means are of the distance on each side, by area,
+    both as positive numbers; ``mean_signed_um`` is the signed mean over the
+    whole surface.  Surface buried inside the render itself is left out of all
+    of them and counted in ``hidden_share``.
+    """
+
+    tolerance_um: float
+    too_big_share: float
+    too_small_share: float
+    too_big_mean_um: float | None
+    too_small_mean_um: float | None
+    mean_signed_um: float
+    #: Share of the area buried inside the render itself (:func:`buried_vertices`):
+    #: not seen and not scored, so the shares above are of the rest.
+    hidden_share: float = 0.0
+
+
+#: Points per block when a vertex's distance to its outline's edges is measured.
+_INSET_BLOCK = 4096
+#: Sections walked above and below a point inside the solid for its depth:
+#: past them the depth found is kept (a ceiling for a point that deep).
+_DEPTH_SECTIONS = 64
+
+
+def _ring_cover(ring: np.ndarray, xy: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Whether each point lies inside a traced outline, by the even-odd rule
+    :func:`_nearest_outlines` uses, and its in-plane distance to the outline's
+    nearest edge, in blocks of :data:`_INSET_BLOCK` points."""
+    a = np.asarray(ring, dtype=float).reshape(-1, 2)
+    b = np.roll(a, -1, axis=0)
+    ab = b - a
+    length2 = np.maximum((ab * ab).sum(axis=1), 1e-300)
+    flat = ab[:, 1] == 0
+    slope = np.where(flat, 0.0, ab[:, 0] / np.where(flat, 1.0, ab[:, 1]))
+    inside = np.zeros(len(xy), dtype=bool)
+    edge = np.zeros(len(xy))
+    for start in range(0, len(xy), _INSET_BLOCK):
+        q = xy[start:start + _INSET_BLOCK, None, :]
+        rel = q - a[None]
+        t = np.clip((rel * ab[None]).sum(axis=2) / length2[None], 0.0, 1.0)
+        gap = rel - t[..., None] * ab[None]
+        edge[start:start + _INSET_BLOCK] = np.sqrt((gap * gap).sum(axis=2).min(axis=1))
+        cross = ((a[None, :, 1] > q[..., 1]) != (b[None, :, 1] > q[..., 1])) & ~flat[None]
+        x_at = a[None, :, 0] + rel[..., 1] * slope[None]
+        inside[start:start + _INSET_BLOCK] = ((cross & (q[..., 0] < x_at)).sum(axis=1) % 2) == 1
+    return inside, edge
+
+
+class _SectionCover:
+    """The annotations in each section's plane, to ask which of them cover a point
+    there and how far inside its rim the point lies: the depth walk's question
+    (:func:`signed_vertex_error`), answered without searching every annotation.
+
+    Asking :func:`nearest_annotation` instead searched every traced outline at
+    every step: on Inferior c1178 under Original (178 outlines, 99,871 outline
+    points), 128 steps took 15.3 s of a 17.3 s walk, and the whole map 20.4 s;
+    with this index the map takes 5.8 s, to the same shares.  Where several
+    annotations in one plane cover a point, the deepest rim counts.
+    """
+
+    def __init__(self, centers: np.ndarray, radii: np.ndarray,
+                 polygons: list[tuple[np.ndarray, float]] | None, tol: float) -> None:
+        self.centers = np.asarray(centers, dtype=float).reshape(-1, 3)
+        self.radii = np.asarray(radii, dtype=float).ravel()
+        self.rings = [np.asarray(ring, dtype=float).reshape(-1, 2) for ring, _ in polygons or []]
+        z = np.concatenate([self.centers[:, 2],
+                            np.array([float(pz) for _, pz in polygons or []], dtype=float)])
+        self.order = np.argsort(z, kind="stable")
+        self.z = z[self.order]
+        self.tol = float(tol)
+
+    def inset(self, xy: np.ndarray, target_z: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """For points at ``xy`` in the planes ``target_z``: whether an annotation in
+        that plane (within ``tol``) covers each, and how far inside its rim."""
+        n = len(xy)
+        best = np.full(n, -np.inf)
+        lo = np.searchsorted(self.z, target_z - self.tol, side="left")
+        hi = np.searchsorted(self.z, target_z + self.tol, side="right")
+        some = np.flatnonzero(hi > lo)
+        if len(some):
+            n_discs = len(self.centers)
+            pairs, group = np.unique(np.column_stack([lo[some], hi[some]]), axis=0,
+                                     return_inverse=True)
+            group = np.asarray(group).ravel()
+            for g, (first, last) in enumerate(pairs):
+                idx = some[group == g]
+                members = self.order[first:last]
+                q = xy[idx]
+                discs = members[members < n_discs]
+                for start in range(0, len(idx), _INSET_BLOCK) if len(discs) else ():
+                    block = slice(start, start + _INSET_BLOCK)
+                    c = self.centers[discs]
+                    reach = self.radii[discs][None] - np.hypot(q[block, None, 0] - c[None, :, 0],
+                                                               q[block, None, 1] - c[None, :, 1])
+                    best[idx[block]] = np.maximum(best[idx[block]], reach.max(axis=1))
+                for ring_index in members[members >= n_discs] - n_discs:
+                    ring = self.rings[int(ring_index)]
+                    if len(ring) < 3:
+                        continue
+                    inside, edge = _ring_cover(ring, q)
+                    here = idx[inside]
+                    best[here] = np.maximum(best[here], edge[inside])
+        covered = best >= 0.0
+        return np.where(covered, best, 0.0), covered
+
+
+def _inset_xy(pts: np.ndarray, owner: np.ndarray, centers: np.ndarray, radii: np.ndarray,
+              polygons: list[tuple[np.ndarray, float]]) -> np.ndarray:
+    """How far inside its annotation each point lies, in its section's plane: to
+    the disc's circle, or to the nearest edge of the outline.  ``owner`` numbers
+    the annotations as :func:`nearest_annotation` does; every point must lie
+    over its own."""
+    inset = np.zeros(len(pts))
+    n_discs = len(centers)
+    discs = owner < n_discs
+    if discs.any():
+        c = centers[owner[discs]]
+        inset[discs] = radii[owner[discs]] - np.hypot(pts[discs, 0] - c[:, 0],
+                                                      pts[discs, 1] - c[:, 1])
+    rest = np.flatnonzero(~discs)
+    if len(rest):
+        order = rest[np.argsort(owner[rest], kind="stable")]
+        cuts = np.flatnonzero(np.diff(owner[order])) + 1
+        for group in np.split(order, cuts):
+            ring = np.asarray(polygons[int(owner[group[0]]) - n_discs][0], dtype=float)[:, :2]
+            inset[group] = _ring_cover(ring, pts[group, :2])[1]
+    return np.maximum(inset, 0.0)
+
+
+def signed_vertex_error(
+    pts: np.ndarray,
+    nearest: NearestAnnotation,
+    centers: np.ndarray,
+    radii: np.ndarray,
+    polygons: list[tuple[np.ndarray, float]] | None,
+    half_um: float,
+    skip: np.ndarray | None = None,
+) -> np.ndarray:
+    """Each point's signed distance to the annotated solid, in microns.
+
+    The solid is every annotation filled (a disc to its radius, an outline to
+    its edge) and ``half_um`` thick above and below its section plane: half the
+    gap between annotated sections, so a stack of annotations is one solid.
+    Positive outside it, where the surface is too big; negative inside it,
+    where the surface is too small; 0 on its boundary.
+
+    ``nearest`` is :func:`nearest_annotation` for ``pts``.  Outside, the
+    distance is to the nearest annotation's slab:
+    ``hypot(radial, max(axial - half_um, 0))``.  A point over its nearest
+    annotation and within its slab is inside, by the distance to the nearest
+    point outside the solid: in its own section, the annotation's rim; in each
+    section above and below (planes ``2 * half_um`` apart), the rim of the
+    annotation over the point there, or the slab's face where none is.  The
+    sections are walked out from the point's own until they are farther than
+    the nearest found, or :data:`_DEPTH_SECTIONS` on each side; a point within
+    ``half_um`` of its own rim is not walked (it is on the boundary within that
+    either way).  A rim is its annotation's own, so where annotations overlap in
+    one section the depth is a floor.
+
+    ``skip`` (a mask) marks points whose depth is not wanted -- surface buried
+    inside the render itself (:func:`buried_vertices`), which is not scored --
+    and a skipped point inside the solid is 0.  Under Original, Inferior c1178's
+    tubes run deep inside its soma: walking them took 43 s of a 47 s map.
+    """
+    pts = np.asarray(pts, dtype=float).reshape(-1, 3)
+    centers = np.asarray(centers, dtype=float).reshape(-1, 3)
+    radii = np.asarray(radii, dtype=float).ravel()
+    polygons = polygons or []
+    half = max(float(half_um), 0.0)
+    owner = nearest.owner
+    known = owner >= 0
+    signed = np.full(len(pts), np.inf)
+    signed[known] = np.hypot(nearest.radial[known],
+                             np.maximum(nearest.axial[known] - half, 0.0))
+    within = known & (nearest.radial <= 0.0) & (nearest.axial <= half)
+    if skip is not None:
+        signed[within & skip] = 0.0
+        within &= ~skip
+    inside = np.flatnonzero(within)
+    if not len(inside) or half <= 0.0:
+        return signed
+    check_stop()
+    report("signed error: how far inside")
+    depth = _inset_xy(pts[inside], owner[inside], centers, radii, polygons)
+    plane_z = np.concatenate([centers[:, 2], [float(z) for _, z in polygons]])[owner[inside]]
+    z = pts[inside, 2]
+    gap = 2.0 * half
+    # A point within half a gap of its own rim is on the boundary within the
+    # tolerance whatever the sections say: walking them could only bring it
+    # nearer 0, so it is not walked (Inferior c1178 under Screened Poisson: 102,104
+    # points inside, 7.1 s walked; the walk is for the ones deeper than that).
+    deep = np.flatnonzero(depth > half)
+    cover = _SectionCover(centers, radii, polygons, 1e-3 * half)
+    for side in (1.0, -1.0):
+        active = deep
+        for k in range(1, _DEPTH_SECTIONS + 1):
+            target = plane_z[active] + side * k * gap
+            reach = np.maximum(np.abs(z[active] - target) - half, 0.0)
+            # Only a section nearer than the depth found so far can lower it.
+            nearer = reach < depth[active]
+            active, target, reach = active[nearer], target[nearer], reach[nearer]
+            if not len(active):
+                break
+            check_stop()
+            report("signed error: the sections " + ("above" if side > 0 else "below"))
+            inset, covered = cover.inset(pts[inside[active], :2], target)
+            depth[active] = np.minimum(depth[active], np.hypot(reach, inset))
+            # Over nothing here: the face of this section's slab is the nearest
+            # outside on this side, and every section past it is farther.
+            active = active[covered]
+    signed[inside] = -depth
+    return signed
+
+
+#: Vertices tested first for surface buried inside the render itself: a surface
+#: contoured as one sheet has none, and when none of these is buried the rest
+#: are not tested (:func:`buried_vertices`).
+BURIED_SAMPLE = 2000
+#: The share of that sample that must be buried for the rest to be tested: a
+#: render built of pieces has a third to a half of its surface buried, one sheet
+#: a crumb or two (Inferior c1178 under Screened Poisson: 0.1 %, and 11.7 s to
+#: test all 500,000 vertices for it).  Below it, nothing is buried.
+BURIED_MIN_SHARE = 0.01
+
+
+def _vertex_normals(mesh: Mesh) -> np.ndarray:
+    """Unit vertex normals: the adjacent faces' normals, weighted by their area
+    (as :func:`sample_surface` gives its vertices)."""
+    tri = mesh.vertices[mesh.faces]
+    face_normals = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    normals = np.zeros_like(mesh.vertices, dtype=float)
+    for corner in range(3):
+        np.add.at(normals, mesh.faces[:, corner], face_normals)
+    lengths = np.linalg.norm(normals, axis=1, keepdims=True)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(lengths > 0, normals / lengths, 0.0)
+
+
+def buried_vertices(mesh: Mesh, *, sample: int = BURIED_SAMPLE, seed: int = 0) -> np.ndarray:
+    """True for each vertex buried inside the render itself: a hair
+    (:data:`PROBE_UM`) outside it along its normal is still enclosed by the
+    mesh, so it faces another part of the render, not space -- a tube inside the
+    soma, one piece inside another.  :class:`AnnotationDeviation`'s hidden
+    surface, at the vertices.
+
+    A sample of ``sample`` vertices is tested first; when less than
+    :data:`BURIED_MIN_SHARE` of it is buried (a surface contoured as one sheet),
+    the rest are not tested and nothing is buried.
+    A render built of pieces has a third to a half of its surface buried
+    (Inferior c8232: 45 % under Original, 30 % under Tube; 0 % under Voxel
+    remesh, Closed curve and Screened Poisson).
+    """
+    n = mesh.n_vertices
+    buried = np.zeros(n, dtype=bool)
+    if not n or not len(mesh.faces):
+        return buried
+    normals = _vertex_normals(mesh)
+    order = np.arange(n)
+    first = order if n <= sample else np.sort(np.random.default_rng(seed).choice(n, sample, replace=False))
+    check_stop()
+    found = enclosed_points(mesh.vertices[first] + PROBE_UM * normals[first], mesh,
+                            stage="signed error: buried surface, a sample")
+    if float(found.mean()) < BURIED_MIN_SHARE:
+        return buried
+    buried[first] = found
+    if len(first) == n:
+        return buried
+    rest = np.setdiff1d(order, first, assume_unique=True)
+    buried[rest] = enclosed_points(mesh.vertices[rest] + PROBE_UM * normals[rest], mesh,
+                                   stage="signed error: buried surface")
+    return buried
+
+
+def _signed_stats(signed: np.ndarray, area: np.ndarray, tolerance: float,
+                  hidden: np.ndarray | None = None) -> SignedError:
+    weight = area if float(area.sum()) > 0 else np.ones_like(area)
+    finite = np.isfinite(signed)
+    whole = float(np.where(finite, weight, 0.0).sum()) or 1.0
+    seen = finite if hidden is None else finite & ~hidden
+    hidden_share = 0.0 if hidden is None else float(weight[finite & hidden].sum() / whole)
+    weight = np.where(seen, weight, 0.0)
+    values = np.where(seen, signed, 0.0)
+    total = float(weight.sum()) or 1.0
+    # On the boundary within the tolerance, the tolerance itself included: a
+    # lid on the last section is half a gap from the solid's face, to the bit.
+    edge = tolerance * (1.0 + 1e-9) + 1e-12
+    big = values > edge
+    small = values < -edge
+
+    def mean(mask):
+        w = float(weight[mask].sum())
+        return float((weight[mask] * np.abs(values[mask])).sum() / w) if w > 0 else None
+
+    return SignedError(
+        tolerance_um=float(tolerance),
+        too_big_share=float(weight[big].sum() / total),
+        too_small_share=float(weight[small].sum() / total),
+        too_big_mean_um=mean(big),
+        too_small_mean_um=mean(small),
+        mean_signed_um=float((weight * values).sum() / total),
+        hidden_share=hidden_share,
+    )
+
+
 def _sampling_floor(centers: np.ndarray, polygons: list[tuple[np.ndarray, float]]) -> float:
     """The error a perfect render still shows between sections: half the median
     gap between the annotated sections (the Z of a discs-only cell's discs and
@@ -1482,6 +1797,14 @@ class DeviationMap:
     are the surface's error by area and along Z, ``annotations`` a row for each
     annotation, ``spots`` the worst places, and ``floor_um`` the error a perfect
     render still shows between sections.
+
+    ``vertex_signed_um`` is each vertex's signed distance to the annotated solid
+    (:func:`signed_vertex_error`: positive outside, the surface too big there;
+    negative inside, too small; 0 where the surface is buried inside the render
+    itself, :func:`buried_vertices`, not seen and not scored), and ``rim_signed_um`` each displayed rim
+    point's distance with the side ``rim_enclosed`` gives (positive where the
+    render encloses the rim).  ``signed_scale_um`` is the 98th percentile of
+    both sizes pooled, and ``signed`` the surface's area on each side.
     """
 
     vertex_um: np.ndarray
@@ -1499,6 +1822,10 @@ class DeviationMap:
     z_profile: ZProfile | None = None
     spots: tuple[ErrorSpot, ...] = ()
     bias: RimBias | None = None
+    vertex_signed_um: np.ndarray | None = None
+    rim_signed_um: np.ndarray | None = None
+    signed_scale_um: float = 0.0
+    signed: SignedError | None = None
 
 
 def deviation_map(
@@ -1550,6 +1877,18 @@ def deviation_map(
     enclosed = None
     if rim_sides and len(shown):
         enclosed = enclosed_points(shown, mesh, stage="rims: which side of the surface")
+    floor = _sampling_floor(centers, polygons)
+    # Surface buried inside the render itself is not seen and not scored: it is
+    # drawn as agreeing (0), left out of the shares, and not measured.
+    hidden = buried_vertices(mesh)
+    vertex_signed = signed_vertex_error(mesh.vertices, nearest, centers, radii, polygons, floor, skip=hidden)
+    vertex_signed[hidden] = 0.0
+    rim_signed = (np.where(enclosed, d_rim[::stride], -d_rim[::stride])
+                  if enclosed is not None else None)
+    sizes = np.abs(vertex_signed[np.isfinite(vertex_signed) & ~hidden])
+    if rim_signed is not None:
+        sizes = np.concatenate([sizes, np.abs(rim_signed)])
+    signed_scale = float(max(np.percentile(sizes, 98), 1e-6)) if len(sizes) else scale
     check_stop()
     report("summarizing the error")
     area = vertex_areas(mesh)
@@ -1565,13 +1904,17 @@ def deviation_map(
         axial_um=nearest.axial,
         owner=owner.astype(np.int32),
         rim_enclosed=enclosed,
-        floor_um=_sampling_floor(centers, polygons),
+        floor_um=floor,
         surface=_surface_stats(vertex_um, area, scale),
         annotations=_annotation_errors(centers, radii, polygons, owner, vertex_um, area,
                                        rim_owner, d_rim, rim_owner[::stride], enclosed),
         z_profile=_z_profile(mesh.vertices[:, 2], vertex_um, area, rims[:, 2], d_rim, annotation_z),
         spots=_error_spots(mesh.vertices, vertex_um, area, owner),
         bias=_rim_bias(d_rim[::stride], enclosed) if enclosed is not None else None,
+        vertex_signed_um=vertex_signed,
+        rim_signed_um=rim_signed,
+        signed_scale_um=signed_scale,
+        signed=_signed_stats(vertex_signed, area, floor, hidden),
     )
 
 

@@ -60,12 +60,13 @@ import {
   curvePixelSeed, techniqueDefaults, hybridPathwayFor, DEFAULT_RENDER,
 } from './renderoptions.js';
 import { techniqueGroups } from './renderpanel.js';
+import { SIGNED_GRADIENT, signedErrorColors } from './errorpaint.js';
 import {
   OptionsPanel, paneOptions, presetById, geometryOf, techniqueName, copyTuning, resetOptions,
   saveTuning,
 } from './compareoptions.js';
 import {
-  MAX_LAYERS, MAX_PANES, MIN_PANES, GHOST_OPACITY, DISC_COLOR,
+  MAX_LAYERS, MAX_PANES, MIN_PANES, GHOST_OPACITY, DISC_COLOR, DISC_OPACITY, DISC_RING,
   newLayerStyle, nextColor, clampOpacity, wireColorFor, shortName, pickOptions, stableKey, meshKey,
   worstState, moveItem, normalizeZRange, normalizeHex, MeshCache, WorkQueues,
 } from './comparelayers.js';
@@ -115,6 +116,19 @@ function errorColors(values, scale) {
     for (let c = 0; c < 3; c += 1) colors[3 * i + c] = from[c] + (to[c] - from[c]) * w;
   }
   return colors;
+}
+
+/** Whether an error map carries its sides (2.63.0): a signed distance for every
+ * vertex of the mesh on screen.  A map from an older server has none. */
+function signedMap(dev, mesh) {
+  return Array.isArray(dev?.vertex_signed_um) && !!mesh
+    && dev.vertex_signed_um.length === mesh.n_vertices;
+}
+
+/** A share of the surface's area as a percent: 0.4 % rather than 0 %. */
+function percentText(share) {
+  const p = 100 * (share || 0);
+  return `${p > 0 && p < 1 ? p.toFixed(1) : Math.round(p)} %`;
 }
 
 // The Position shift layer of a pane lives under its own key: it does not depend
@@ -239,7 +253,7 @@ export class CompareView {
    */
   constructor(grid, {
     onStatus, summary, onRunningChange, shiftHost, caps, cell, mainSettings, sendToMain, panel,
-    errorToggle, onContextMenu, volumeInfo, estimates, fitPixel, onPivotOff, level,
+    errorToggle, annotationsToggle, onContextMenu, volumeInfo, estimates, fitPixel, onPivotOff, level,
   } = {}) {
     this.grid = grid;
     this.volumeInfo = volumeInfo || (() => null);
@@ -271,6 +285,11 @@ export class CompareView {
     // The toolbar's Error toggle: error paint on every solid surface layer, and back.
     this.errorToggle = errorToggle || grid.parentElement?.querySelector?.('#compare-error') || null;
     this.errorToggle?.addEventListener?.('change', () => this.setErrorAll(this.errorToggle.checked));
+    // The toolbar's Annotations toggle (2.63.0): the annotations overlay in every pane, and back.
+    this.annotationsToggle = annotationsToggle
+      || grid.parentElement?.querySelector?.('#compare-annotations') || null;
+    this.annotationsToggle?.addEventListener?.('change',
+      () => this.setAnnotationsAll(this.annotationsToggle.checked));
     this.panes = [];
     this.record = null;      // the compared cell's record, as last built
     this.errorScale = null;  // pinned error scale, null = automatic
@@ -1111,10 +1130,11 @@ export class CompareView {
         config.error = on;
         this._applyError(layer);
         this._syncErrorToggle();
-      }, 'Show the error this render is scored by: the surface '
-        + 'colored by its distance from the nearest annotation, and points along '
-        + 'every annotation\'s rim colored by their distance from the surface. '
-        + 'Gray agrees, amber to red does not; every layer shares one scale. '
+      }, 'Show the error this render is scored by, by side: the surface red where '
+        + 'it is too big (outside the annotations) and blue where it is too small '
+        + '(inside them, short of their rims), and points along every annotation\'s '
+        + 'rim, red where the render encloses the rim and blue where it stops short. '
+        + 'Gray agrees; every layer shares one scale. '
         + 'Measured on the surface the layer shows now; if you changed its settings '
         + 'since, the layer is rebuilt first.');
       pane.errorBox = error.box;
@@ -1260,7 +1280,7 @@ export class CompareView {
     const chip = pane.annotationsChip;
     if (!chip) return;
     chip.dot.style.background = pane.annotationsVisible ? DISC_COLOR : 'transparent';
-    chip.dot.style.borderColor = DISC_COLOR;
+    chip.dot.style.borderColor = DISC_RING;
     chip.dot.setAttribute('aria-pressed', String(pane.annotationsVisible));
   }
 
@@ -1445,7 +1465,30 @@ export class CompareView {
     if (!on) pane.annotationsDrawn = null;
     this._buildChips(pane);
     this._syncHead(pane);
+    this._syncAnnotationsToggle();
     this._applyAnnotations(pane);
+  }
+
+  /** The toolbar's Annotations toggle: the overlay in every pane that can draw it (a
+   * Difference cannot), shown, or taken off every pane. */
+  setAnnotationsAll(on) {
+    for (const pane of this.panes) {
+      if (this._isDiff(pane)) continue;
+      if (pane.annotations !== !!on) this.setAnnotations(pane, on);
+      if (on && !pane.annotationsVisible) this.setAnnotationsVisible(pane, true);
+    }
+    this._syncAnnotationsToggle();
+  }
+
+  /** The toolbar's Annotations toggle follows the panes: on when every pane that can
+   * draw the annotations has them, half-ticked when only some do. */
+  _syncAnnotationsToggle() {
+    const toggle = this.annotationsToggle;
+    if (!toggle) return;
+    const able = this.panes.filter((p) => !this._isDiff(p));
+    const on = able.filter((p) => p.annotations).length;
+    toggle.checked = able.length > 0 && on === able.length;
+    toggle.indeterminate = on > 0 && on < able.length;
   }
 
   setAnnotationsVisible(pane, visible) {
@@ -2011,6 +2054,7 @@ export class CompareView {
       this._reshowFailure(pane);
     }
     this._syncErrorToggle();
+    this._syncAnnotationsToggle();
     this._renderSummary();
   }
 
@@ -2665,11 +2709,13 @@ export class CompareView {
   _allLayers() { return this.panes.flatMap((p) => p.layers); }
 
   /** The color scale every error layer shares: pinned, else the largest the
-   * measured layers suggest, so the same color means the same microns in all. */
+   * measured layers suggest, so the same color means the same microns in all.
+   * A map by side (2.63.0) is scaled by its signed distances' 98th percentile. */
   _errorScale() {
     if (this.errorScale) return this.errorScale;
     const scales = this._allLayers().filter((l) => l.config.error && l.deviation)
-      .map((l) => l.deviation.scale_um);
+      .map((l) => (signedMap(l.deviation, l.mesh) ? l.deviation.signed_scale_um : null)
+        ?? l.deviation.scale_um);
     return scales.length ? Math.max(...scales) : 1;
   }
 
@@ -2746,8 +2792,15 @@ export class CompareView {
     // distances are not attached to `layer.mesh` itself: setMesh would color
     // any mesh that has `vertex_data` by depth, and the plain surface must
     // stay in its layer color whenever the map is off.
-    this._drawSurface(layer, errorColors(dev.vertex_um, scale), { keepCamera: true });
-    pane.renderer.setPoints(layer.key, dev.rim_xyz, errorColors(dev.rim_um, scale));
+    // By side (2.63.0): red where the surface is outside the annotations (too
+    // big), blue inside them (too small); a server that sent no sides gets the
+    // old gray-to-red ramp of the distance alone.
+    const signed = signedMap(dev, layer.mesh);
+    this._drawSurface(layer, signed ? signedErrorColors(dev.vertex_signed_um, scale)
+      : errorColors(dev.vertex_um, scale), { keepCamera: true });
+    const rimSigned = signed && dev.rim_signed_um?.length === dev.rim_um?.length;
+    pane.renderer.setPoints(layer.key, dev.rim_xyz, rimSigned
+      ? signedErrorColors(dev.rim_signed_um, scale) : errorColors(dev.rim_um, scale));
     // The points are a new object, visible until told otherwise: the style just applied to the
     // surface did not reach them, so a hidden layer would show its rim points on nothing.
     pane.renderer.setStyle(layer.key, { visible: layer.config.visible });
@@ -2761,37 +2814,72 @@ export class CompareView {
    * repaint (another layer finishing) never replaces a scale box being edited. */
   _errorLegend(layer, dev, scale) {
     const d = dev.deviation;
-    const mid = this.errorScale ? 'render ↔ annotations, µm (pinned)' : 'render ↔ annotations, µm';
+    const sides = signedMap(dev, layer.mesh);
+    const side = sides ? dev.signed : null;
+    const unit = this.errorScale ? 'µm (pinned)' : 'µm';
+    const mid = sides ? `too small · 0 · too big, ${unit}` : `render ↔ annotations, ${unit}`;
+    const sideText = side
+      ? `too big ${percentText(side.too_big_share)}`
+        + (side.too_big_mean_um != null ? ` (mean ${side.too_big_mean_um.toFixed(3)})` : '')
+        + ` · too small ${percentText(side.too_small_share)}`
+        + (side.too_small_mean_um != null ? ` (mean ${side.too_small_mean_um.toFixed(3)})` : '')
+        + ` · within ±${side.tolerance_um.toFixed(3)} µm`
+        + ` ${percentText(Math.max(0, 1 - side.too_big_share - side.too_small_share))}`
+        + (side.hidden_share > 0 ? ` · buried ${percentText(side.hidden_share)} (gray, not scored)` : '')
+      : '';
     const statsText = d
-      ? `surface→annotation ${d.surface_um.toFixed(3)}`
+      ? (sideText ? `${sideText}\n` : '')
+        + `surface→annotation ${d.surface_um.toFixed(3)}`
         + ` · annotation→surface ${d.annotation_um.toFixed(3)} · mean ${d.mean_um.toFixed(3)}`
         + ` · p95 ${d.p95_um.toFixed(2)} · max ${d.max_um.toFixed(2)} µm`
       : '';
-    const statsHelp = d
-      ? 'The surface is colored by each vertex\'s distance to the nearest annotation '
+    const rims = d
+      ? (dev.rim_stride > 1
+        ? `Every ${dev.rim_stride}th of ${dev.n_rims.toLocaleString()} rim points is drawn; the numbers use all of them. `
+        : `${dev.n_rims.toLocaleString()} rim points. `)
+        + `Against ${d.n_discs} discs` + (d.n_curves ? ` + ${d.n_curves} outlines.` : '.')
+      : '';
+    const statsHelp = !d ? '' : sides
+      ? 'Red is where the render is too big: the surface lies outside the annotations. '
+        + 'Blue is where it is too small: the surface lies inside them, short of their rims. '
+        + 'Gray is where they agree. The annotations are taken as a solid: every disc and traced '
+        + 'outline filled, and as thick as half the gap between annotated sections above and below '
+        + 'its plane, so a stack of them is one body. A vertex outside that solid is too big by its '
+        + 'distance to it; one inside is too small by how far it is from the solid\'s nearest open '
+        + 'face (its rim, or its top or bottom where the next section has no annotation over it). '
+        + 'Surface buried inside the render itself (a tube inside the soma, one piece inside '
+        + 'another) cannot be seen and is drawn gray, not scored. '
+        + 'The points are samples along every annotation\'s rim: red where the render encloses the '
+        + 'rim (the surface passes outside it), blue where it does not (the surface stops short), '
+        + 'by their distance to the surface. '
+        + (side ? `The first line is the area of the surface that can be seen on each side, past `
+          + `±${side.tolerance_um.toFixed(3)} µm (half the gap between annotated sections: the error a `
+          + 'perfect render still shows between sections), the mean distance on each side, and the '
+          + 'share of the whole surface that is buried. ' : '')
+        + 'The second line is the distances without their sides: surface→annotation is the area '
+        + 'average from the surface, annotation→surface the average from the rims. '
+        + rims
+      : 'The surface is colored by each vertex\'s distance to the nearest annotation '
         + '(a disc in its section plane, or a traced outline); its area average is surface→annotation. '
         + 'The points are samples along every annotation\'s rim, colored by their distance to the '
         + 'surface; their average is annotation→surface. '
-        + (dev.rim_stride > 1
-          ? `Every ${dev.rim_stride}th of ${dev.n_rims.toLocaleString()} rim points is drawn; the numbers use all of them. `
-          : `${dev.n_rims.toLocaleString()} rim points. `)
-        + `Against ${d.n_discs} discs` + (d.n_curves ? ` + ${d.n_curves} outlines.` : '.')
-        + ' All distances are absolute.'
-      : '';
+        + rims + ' All distances are absolute.';
     let refs = layer.legendRefs;
-    if (!refs || refs.kind !== 'error' || !!refs.stats !== !!d) {
+    if (!refs || refs.kind !== 'error' || !!refs.stats !== !!d || refs.sides !== sides) {
       layer.legend.replaceChildren();
       const bar = document.createElement('div');
       bar.className = 'diff-bar';
-      bar.style.background = ERROR_GRADIENT;
+      bar.style.background = sides ? SIGNED_GRADIENT : ERROR_GRADIENT;
       const labels = document.createElement('div');
       labels.className = 'diff-labels';
       const pin = document.createElement('input');
       pin.type = 'number';
       pin.min = 0.01; pin.step = 0.05;
       pin.className = 'error-scale';
-      help(pin, 'The distance drawn full red, in every error layer. Clear it to go back to automatic '
-        + '(the largest 98th percentile among the measured layers).');
+      help(pin, (sides
+        ? 'The distance drawn full red (too big) and full blue (too small), in every error layer. '
+        : 'The distance drawn full red, in every error layer. ')
+        + 'Clear it to go back to automatic (the largest 98th percentile among the measured layers).');
       pin.addEventListener('change', () => {
         const v = Number(pin.value);
         this.errorScale = Number.isFinite(v) && v > 0 ? v : null;
@@ -2810,13 +2898,14 @@ export class CompareView {
         stats.className = 'diff-stats';
         layer.legend.append(stats);
       }
-      refs = { kind: 'error', pin, middle, stats };
+      refs = { kind: 'error', pin, left, middle, stats, sides };
       layer.legendRefs = refs;
     }
     // The box being typed in keeps what the user typed.
     if (typeof document === 'undefined' || document.activeElement !== refs.pin) {
       refs.pin.value = scale.toFixed(2);
     }
+    refs.left.textContent = sides ? `−${scale.toFixed(2)}` : '0';
     refs.middle.textContent = mid;
     if (refs.stats) {
       refs.stats.textContent = statsText;
@@ -3000,6 +3089,7 @@ export class CompareView {
       pane.annotationsDrawn = null;
       this._buildChips(pane);
       this._syncHead(pane);
+      this._syncAnnotationsToggle();
       const title = `Pane ${pane.index + 1}: the annotations could not be loaded`;
       if (pane.layers.some((l) => l.task)) {
         this.onStatus(`${title}: ${error?.detail || error?.message || error}`, 'error');
@@ -3017,8 +3107,10 @@ export class CompareView {
     if (!wanted()) return;
     const token = this._annotationsToken(record, copy);
     if (pane.annotationsDrawn !== token) {
+      // Thin black lines (2.63.0): a ring at each disc's radius and each traced
+      // outline, one pixel at any zoom, drawn through the surface.
       pane.renderer.setDiscs(ANNOTATION_KEY, annotations.nodes, {
-        color: DISC_COLOR, opacity: 0.85, stroke: 0.06, outlines: annotations.outlines,
+        color: DISC_COLOR, opacity: DISC_OPACITY, lines: true, outlines: annotations.outlines,
       });
       pane.annotationsDrawn = token;
       pane.annotationsCopy = copy;

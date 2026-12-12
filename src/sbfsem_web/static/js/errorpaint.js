@@ -104,6 +104,39 @@ export function divergingColorAt(value, scale) {
   return Array.from(divergingColors([value], scale));
 }
 
+// -- the error by side (2.63.0) ---------------------------------------------------
+
+/**
+ * Render compare's error map by side: a vertex's signed distance to the annotated
+ * solid (`vertex_signed_um`), blue where the render is too small (inside the
+ * annotations, at -`scale`), the ramp's light gray where it agrees, red where it is
+ * too big (outside them, at +`scale`).  Gray in the middle rather than white, the
+ * same gray as the unsigned ramp's zero, so a surface that is right still reads on
+ * the dark viewport.  NaN and the infinite (no annotation to measure against) are
+ * drawn red, as the unsigned ramp clamps them.
+ */
+export const SIGNED_STOPS = Object.freeze([DIVERGING_NEGATIVE, ERROR_STOPS[0], DIVERGING_POSITIVE]);
+export const SIGNED_GRADIENT = cssGradient(SIGNED_STOPS);
+
+export function signedErrorColors(values, scale, out = null) {
+  const colors = colorBuffer(values.length, out);
+  const [neg, mid, pos] = SIGNED_STOPS;
+  for (let i = 0; i < values.length; i += 1) {
+    const v = values[i];
+    let t = Number.isNaN(v) ? 1 : v / scale;
+    if (!(t <= 1)) t = 1; else if (t < -1) t = -1;
+    const end = t < 0 ? neg : pos;
+    const w = Math.abs(t);
+    for (let c = 0; c < 3; c += 1) colors[3 * i + c] = mid[c] + (end[c] - mid[c]) * w;
+  }
+  return colors;
+}
+
+/** The ramp by side at one distance: [r, g, b]. */
+export function signedErrorColorAt(value, scale) {
+  return Array.from(signedErrorColors([value], scale));
+}
+
 // -- which part of the error: total, sideways or along Z ------------------------
 
 export const METRICS = Object.freeze(['abs', 'lateral', 'axial']);

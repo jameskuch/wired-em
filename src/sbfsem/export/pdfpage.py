@@ -11,8 +11,10 @@ links are added when the pages are put together, by
 The color maps are the viewer's own (``compare.js`` ``divergingColors`` and
 ``errorColors``), so a color in the report means what it means on screen: a
 signed difference runs from blue (inside the other surface) through white (they
-agree) to red (outside), and a distance from the annotations from light gray
-(agrees) through amber to red at the scale and beyond.
+agree) to red (outside), and the error against the annotations from blue (the
+surface inside them: too small) through light gray (agrees) to red (outside
+them: too big) at +/- the scale (``signedErrorColors``, 2.63.0; before, a
+distance from light gray through amber to red, ``error_rgb``).
 """
 
 from __future__ import annotations
@@ -39,6 +41,7 @@ __all__ = [
     "BACKGROUND",
     "DIVERGING",
     "ERROR",
+    "SIGNED_ERROR",
     "INK",
     "MUTED",
     "PAGE_SIZES",
@@ -46,6 +49,7 @@ __all__ = [
     "Page",
     "diverging_rgb",
     "error_rgb",
+    "signed_error_rgb",
     "fmt",
     "fmt_um",
     "ink",
@@ -76,6 +80,7 @@ _ERROR_STOPS = np.array(_ERROR_RGB)
 #: The same maps for matplotlib's color bars and charts.
 DIVERGING = LinearSegmentedColormap.from_list("sbfsem-diverging", [_NEG_RGB, (1.0, 1.0, 1.0), _POS_RGB])
 ERROR = LinearSegmentedColormap.from_list("sbfsem-error", list(_ERROR_RGB))
+SIGNED_ERROR = LinearSegmentedColormap.from_list("sbfsem-signed-error", [_NEG_RGB, _ERROR_RGB[0], _POS_RGB])
 
 
 def diverging_rgb(values: np.ndarray, scale: float) -> np.ndarray:
@@ -93,6 +98,17 @@ def error_rgb(values: np.ndarray, scale: float) -> np.ndarray:
     start = np.where(low[:, None], _ERROR_STOPS[0], _ERROR_STOPS[1])
     stop = np.where(low[:, None], _ERROR_STOPS[1], _ERROR_STOPS[2])
     return start + (stop - start) * w
+
+
+def signed_error_rgb(values: np.ndarray, scale: float) -> np.ndarray:
+    """Blue-gray-red for signed distances to the annotations at +/- ``scale``
+    (``errorpaint.js`` ``signedErrorColors``): blue too small, the error ramp's
+    light gray where they agree, red too big; NaN as red."""
+    v = np.asarray(values, dtype=float)
+    t = np.clip(np.where(np.isnan(v), 1.0, v / max(float(scale), 1e-12)), -1.0, 1.0)
+    end = np.where(t[:, None] < 0, _NEG[None, :], _POS[None, :])
+    mid = _ERROR_STOPS[0][None, :]
+    return mid + (end - mid) * np.abs(t)[:, None]
 
 
 def ink(color: str) -> str:

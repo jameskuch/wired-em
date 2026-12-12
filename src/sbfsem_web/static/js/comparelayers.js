@@ -40,7 +40,14 @@ export const MESH_CACHE_LIMIT = 12;
 export const LAYER_PALETTE = Object.freeze(['#ffd400', '#56b4e9', '#cc79a7', '#009e73']);
 export const SURFACE_COLOR = LAYER_PALETTE[0];     // yellow
 export const WIREFRAME_COLOR = '#202020';          // near-black (32, 32, 32)
-export const DISC_COLOR = '#0019ff';               // blue (0, 25, 255)
+/** The annotations overlay (2.63.0): black lines one pixel wide at any zoom,
+ * almost opaque, so they mark where every annotation is without covering the
+ * surface or the error map's blue and red (which they were, as blue bands, until
+ * then).  The overlay's chip is ringed in a light gray, so a black dot reads on
+ * the dark chip. */
+export const DISC_COLOR = '#000000';               // black
+export const DISC_OPACITY = 0.95;
+export const DISC_RING = '#aab4be';
 /** The opacity of a layer added after the first: translucent, so the one under it shows. */
 export const LATER_OPACITY = 0.45;
 /** The Ghost preset: the layer is a faint shape to read the others through. */

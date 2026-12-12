@@ -3224,10 +3224,13 @@ against each other where they overlap. Up to four per pane.
 - **The + menu** adds a **Render layer** — a copy of the layer you were editing,
   in the next color and translucent, so changing one thing and pressing Compare
   is an A/B in one step — or the **Annotations** overlay: the cell's raw
-  annotations (discs as rings, closed curves as their traced outlines), one
-  overlay per pane however many layers it has (it replaces the old *discs*
-  box). The overlay has a chip of its own: its dot hides and shows it, and the
-  **+** menu takes it off again. A Difference takes neither.
+  annotations (discs as rings at their radius, closed curves as their traced
+  outlines), drawn as black lines one pixel wide at any zoom, almost opaque and
+  through the surface, so they mark every annotation without covering the
+  surface or its error colors. One overlay per pane however many layers it has
+  (it replaces the old *discs* box). The overlay has a chip of its own: its dot
+  hides and shows it, and the **+** menu takes it off again. A Difference takes
+  neither. Black lines show on a surface, not on the dark background around it.
 - **The editor** (a popover under the chip; Esc or a click away closes it, and a click
   in its color picker is not a click away; on a short window the bottom row's editors
   and menus open above their header, or are cut short and scroll) has
@@ -3286,9 +3289,11 @@ against each other where they overlap. Up to four per pane.
 - **The pane count** is 1 to 6. Panes are added and taken away at the end, so
   the panes you keep keep their layers, their settings and their surfaces
   (a taken-away pane stops its work; the others carry on).
-- **The toolbar's Error toggle** ticks the error box of every solid layer in every
-  pane, and clears them again; it is half-ticked when only some have it. Compare
-  measures the layers that need it.
+- **The toolbar's Annotations and Error toggles**, one above the other. Annotations
+  puts the annotations overlay in every pane that can draw it (not a Difference),
+  shown, and takes it off every pane again. Error ticks the error box of every solid
+  layer in every pane, and clears them again; Compare measures the layers that need
+  it. Each is half-ticked when only some panes or layers have it.
 
 Compare builds every layer that is not current. **Up to three panes work at once;
 the layers of a pane are built one after another**, in the order of their chips,
@@ -3547,25 +3552,40 @@ toggle ticks them all). It draws the two distances
 the *vs annotations* numbers are averages of, so you can see where a score
 comes from instead of only comparing scores:
 
-- **The surface is colored by each vertex's distance to the nearest
-  annotation** — a disc in its section plane, or a traced outline. This is
-  the *surface→annotation* half: surface that no annotation supports (a cap
-  past the last annotated section, a tube running between sparse
-  annotations, a sweep through unannotated tissue) lights up.
-- **Points along every annotation's rim are colored by their distance to the
-  surface**, drawn through the surface. This is the *annotation→surface*
-  half: annotations the render failed to reach (a dropped disc, a body drawn
-  too thin, a branch the render cut) light up.
+- **The surface is red where the render is too big and blue where it is too
+  small** (2.63.0). The annotations are taken as a solid: every disc and traced
+  outline filled, and as thick as half the gap between annotated sections above
+  and below its plane, so a stack of them is one body. A vertex outside that
+  solid is too big by its distance to it (a cap past the last annotated
+  section, a tube fatter than its discs, a sweep through unannotated tissue). A
+  vertex inside it is too small by its distance to the solid's nearest boundary
+  (a body drawn thinner than its outlines). Surface buried inside the render
+  itself (a tube inside the soma, one piece inside another in Original or Tube)
+  cannot be seen; it is drawn gray and not scored.
+- **Points along every annotation's rim** are red where the render encloses the
+  rim (the surface passes outside it) and blue where it does not (the render
+  stops short of it), by their distance to the surface, drawn through the
+  surface. These are the *annotation→surface* half: a dropped disc, a body drawn
+  too thin, a branch the render cut light up blue.
 
-Light gray agrees, amber is half the scale, red is the scale and beyond. **All
-error layers share one scale**, so the same color means the same microns in
-every layer: by default the largest 98th percentile among the measured layers;
-type a value into the box at the right end of the color bar to pin it (every
-layer follows), clear it to go back to automatic. The bar is shown once for a
-pane; under it each layer's own numbers (with a stripe in the layer's color
-beside them when the pane has several layers): surface→annotation, annotation→surface, their pooled
-mean, the 95th percentile and the maximum. Turn **α** down to see rim points
-inside the body; the **Annotations** overlay adds the annotations themselves.
+Light gray agrees; the color deepens to full red or full blue at the scale and
+beyond. **All error layers share one scale**, so the same color means the same
+microns in every layer: by default the largest 98th percentile among the
+measured layers; type a value into the box at the right end of the color bar to
+pin it (both ends follow, in every layer), clear it to go back to automatic. The
+bar is shown once for a pane; under it each layer's own numbers (with a stripe in
+the layer's color beside them when the pane has several layers). The first line
+is the surface you can see on each side: the share of its area too big and the
+mean distance there, the share too small and its mean, the share within ± half
+the gap between annotated sections (the error a perfect render still shows
+between sections), and the share buried inside the render. The second line is
+the distances without their sides: surface→annotation, annotation→surface,
+their pooled mean, the 95th percentile and the maximum. On Inferior c8232,
+Voxel remesh is too big on 77 % of its surface (by 0.21 µm on average) and too
+small on 3 %; Original is too big on 54 % (0.52 µm), too small on 34 %
+(0.75 µm), and 44 % of it is buried. Turn **α** down to see rim points inside
+the body; the **Annotations** toggle adds the annotations themselves, as thin
+black lines. The Report…'s error pictures use the same colors.
 
 The map is measured on the server the first time a pane's checkbox is
 ticked (or on Compare, for panes that have it ticked) and kept until the

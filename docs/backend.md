@@ -665,8 +665,20 @@ axial_um**2)`) and `owner` (which annotation). Per displayed rim point:
 `rim_enclosed`, whether the mesh encloses it (`enclosed_points`), which is the
 render's side: enclosed means it is fatter than that annotation there, outside
 means it stops short; `bias` sums it up with positive meaning the render claims
-more than the annotations support. A surface has no side, since a disc is flat.
-Weighted by the area each vertex stands for (`vertex_areas`, a third of its
+more than the annotations support. A disc is flat, so a surface has no side to
+the nearest annotation; since 2.63.0 it has one to the *annotated solid*, every
+annotation filled and half the gap between annotated sections (`floor_um`) thick
+above and below its plane. `vertex_signed_um` (`signed_vertex_error`) is a
+vertex's distance outside that solid, positive (too big), or minus its depth
+inside, the nearest boundary found in its own section and the sections above and
+below (`_SectionCover`, a per-section index of the annotations); `rim_signed_um`
+is `rim_um` signed by `rim_enclosed`; `signed_scale_um` is the 98th percentile
+of both, sizes only; `signed` (`SignedError`) gives the area too big and too
+small beyond `floor_um`, the mean of each, and the mean signed distance.
+Surface buried inside the render itself (`buried_vertices`: a hair out along a
+vertex's normal is still inside the mesh; 2,000 vertices tested first, the rest
+only when 1 % of them are buried) is set to 0, left out of those shares and
+counted in `signed.hidden_share`. Weighted by the area each vertex stands for (`vertex_areas`, a third of its
 faces, so a finely meshed region counts for its area and not its vertices):
 `surface` (mean, 0 to 100 percent quantiles by `weighted_quantiles`, a
 40-bin histogram), `annotations` (a row per annotation: its share of the

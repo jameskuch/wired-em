@@ -113,7 +113,9 @@ test('the layer colors are the four the spec measured, in slot order, and stay a
   assert.ok(Object.isFrozen(cl.LAYER_PALETTE));
   assert.equal(cl.SURFACE_COLOR, '#ffd400', 'slot 0 is the yellow every pane has always had');
   assert.equal(cl.WIREFRAME_COLOR, '#202020');
-  assert.equal(cl.DISC_COLOR, '#0019ff');
+  // The annotations overlay is black one-pixel lines since 2.63.0 (blue bands before), clear of the error map's blue.
+  assert.equal(cl.DISC_COLOR, '#000000');
+  assert.ok(cl.DISC_OPACITY >= 0.9 && cl.DISC_OPACITY < 1);
   // The spec's measurement: 43.9, 14.0 and 12.1 for two, three and four layers.
   const worst = [2, 3, 4].map((n) => worstPair([...cl.LAYER_PALETTE].slice(0, n)));
   assert.ok(worst[0] >= 43.85, worst[0]);

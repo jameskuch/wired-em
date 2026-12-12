@@ -14,7 +14,7 @@ from typing import Any
 import numpy as np
 from matplotlib.patches import FancyArrowPatch, Polygon
 
-from .pdfpage import DIVERGING, ERROR, INK, MUTED, Column, Page, fmt
+from .pdfpage import DIVERGING, INK, MUTED, SIGNED_ERROR, Column, Page, fmt
 
 __all__ = ["draw_addendum"]
 
@@ -453,10 +453,12 @@ def _a8(page: Page, y: float, spec: Any) -> None:
         "Colors. A signed difference runs from blue (inside the other surface) through white "
         "(they agree) to red (outside), clipped at ± the pair's scale: the larger 98th "
         "percentile of |d| of the two directions, so a few stray points do not wash the rest "
-        "out. A distance from the annotations runs from light gray (agrees) through amber to red "
-        "at the scale, one scale for every error picture of the report (the largest any "
-        "rendering suggests), so the same color is the same microns on every page. Both are the "
-        "viewer's own maps."), size=8.6)
+        "out. The error against the annotations is signed: the annotations taken as a solid "
+        "(every disc and outline filled, half the gap between sections thick above and below its "
+        "plane), a surface outside it is too big (red) and one inside it too small (blue), by "
+        "its distance to the solid's boundary, light gray where they agree; one scale for every "
+        "error picture of the report (the largest any rendering suggests), so the same color is "
+        "the same microns on every page. Both are the viewer's own maps."), size=8.6)
     y = page.para(page.left, y + 0.06, (
         "Outlines. The third picture of a pair is where the two silhouettes differ from that "
         "viewpoint: A's color where only A covers the picture, B's where only B does, gray "
@@ -477,12 +479,12 @@ def _a8(page: Page, y: float, spec: Any) -> None:
     ax.set_xticks([-1, 0, 1])
     ax.set_xticklabels(["−scale\ninside", "0\nagree", "+scale\noutside"], fontsize=6)
     ax2 = page.axes(x + 3.8, y, 3.0, 0.16)
-    ax2.imshow(np.linspace(0, 1, 256)[None, :], cmap=ERROR, aspect="auto", extent=(0, 1, 0, 1))
+    ax2.imshow(np.linspace(-1, 1, 256)[None, :], cmap=SIGNED_ERROR, aspect="auto", extent=(-1, 1, 0, 1))
     ax2.set_yticks([])
-    ax2.set_xticks([0, 0.5, 1])
-    ax2.set_xticklabels(["0\nagrees", "½ scale", "scale\nand beyond"], fontsize=6)
+    ax2.set_xticks([-1, 0, 1])
+    ax2.set_xticklabels(["−scale\ntoo small", "0\nagrees", "+scale\ntoo big"], fontsize=6)
     page.text(x, y - 0.05, "Signed difference", size=7, weight="bold", va="bottom")
-    page.text(x + 3.8, y - 0.05, "Distance from the annotations", size=7, weight="bold", va="bottom")
+    page.text(x + 3.8, y - 0.05, "Error against the annotations", size=7, weight="bold", va="bottom")
 
 
 def _a9(page: Page, y: float, spec: Any) -> None:

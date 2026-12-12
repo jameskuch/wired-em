@@ -489,6 +489,28 @@ test('a 400,000-face mesh repaints, thresholds and totals fast enough to follow 
   console.log(`     (${n.toLocaleString()} vertices: threshold repaint ${repaint.toFixed(1)} ms, quantile table ${table_ms.toFixed(0)} ms)`);
 });
 
+test('the ramp by side: blue too small, the ramp\'s gray on the annotations, red too big, clamped past the scale', () => {
+  const [neg, mid, pos] = P.SIGNED_STOPS;
+  assert.deepEqual(mid, P.ERROR_STOPS[0], 'the same gray as the distance ramp\'s zero');
+  assert.deepEqual(neg, P.DIVERGING_NEGATIVE);
+  assert.deepEqual(pos, P.DIVERGING_POSITIVE);
+  const close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+  assert.ok(close(P.signedErrorColorAt(0, 0.4), mid));
+  assert.ok(close(P.signedErrorColorAt(-0.4, 0.4), neg));
+  assert.ok(close(P.signedErrorColorAt(0.4, 0.4), pos));
+  assert.ok(close(P.signedErrorColorAt(-9, 0.4), neg), 'clamped below');
+  assert.ok(close(P.signedErrorColorAt(9, 0.4), pos), 'clamped above');
+  assert.ok(close(P.signedErrorColorAt(0.2, 0.4), mid.map((m, c) => (m + pos[c]) / 2)), 'half way to red');
+  assert.ok(close(P.signedErrorColorAt(-0.1, 0.4), mid.map((m, c) => m + (neg[c] - m) / 4)), 'a quarter to blue');
+  assert.ok(close(P.signedErrorColorAt(NaN, 0.4), pos), 'NaN as the worst');
+  assert.ok(close(P.signedErrorColorAt(Infinity, 0.4), pos));
+  // A buffer of the right size is reused.
+  const out = new Float32Array(6);
+  assert.equal(P.signedErrorColors([0.1, -0.1], 0.4, out), out);
+  assert.equal(P.SIGNED_GRADIENT, 'linear-gradient(to right, rgb(59,115,235), rgb(217,222,230), rgb(219,56,56))');
+});
+
+
 let failed = 0;
 for (const [name, fn] of cases) {
   try {

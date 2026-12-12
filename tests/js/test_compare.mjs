@@ -187,6 +187,8 @@ export class Renderer3D {
     // What the real renderer remembers per key: whether the surface and the wireframe are
     // on, and the points of an error map (new objects, visible until a setStyle hides them).
     this.surfaces = new Map(); this.wires = new Map(); this.points = new Map();
+    // The colors a surface and its points were last given, and the options of the rings.
+    this.colors = new Map(); this.pointColors = new Map(); this.discOpts = new Map();
     // The controls tell the view about a camera change, whoever made it (a drag, or a framing); a pane
     // framed while it was out of sight (paused here, a container with no size there) has not been framed
     // against a real size, and frames itself the first time it has one (updateSize).
@@ -202,6 +204,7 @@ export class Renderer3D {
   }
   setMesh(key, mesh, opts) {
     this.calls.push(['setMesh', mesh && mesh.mesh_id, opts && !!opts.vertexColors, key]);
+    this.colors.set(key, (opts && opts.vertexColors) || null);
     if (mesh && mesh.n_faces) this.meshes.set(key, mesh); else this.meshes.delete(key);
     // A new object: its surface is on and its wireframe off until the caller says otherwise.
     this.surfaces.set(key, true); this.wires.set(key, false);
@@ -210,9 +213,11 @@ export class Renderer3D {
     this.calls.push(['removeAll', key]); this.meshes.delete(key); this.zhide.delete(key); this.points.delete(key);
   }
   removePoints(key) { this.points.delete(key); }
-  setPoints(key) { this.calls.push(['setPoints', key]); this.points.set(key, { visible: true }); }
+  setPoints(key, xyz, colors) {
+    this.calls.push(['setPoints', key]); this.points.set(key, { visible: true }); this.pointColors.set(key, colors);
+  }
   removeDiscs(key) { this.calls.push(['removeDiscs', key]); }
-  setDiscs(key) { this.calls.push(['setDiscs', !!this.disposed, key]); }
+  setDiscs(key, nodes, opts) { this.calls.push(['setDiscs', !!this.disposed, key]); this.discOpts.set(key, opts); }
   setSurface(key, on) { this.calls.push(['setSurface', key, !!on]); this.surfaces.set(key, !!on); }
   setWireframe(key, on) { this.calls.push(['setWireframe', key, !!on]); this.wires.set(key, !!on); }
   setWireframeStyle() {}
@@ -291,7 +296,7 @@ for (const name of ['compare.js', 'comparelayers.js', 'api.js', 'jobcard.js', 'l
   'shifts.js', 'shiftlayer.js', 'shiftpanel.js', 'shiftlegend.js', 'fatlines.js', 'renderoptions.js',
   'render-schema.js', 'compareoptions.js', 'renderform.js', 'renderestimate.js', 'regstatus.js',
   'renderconflicts.js', 'renderfallback.js', 'conflictpanel.js', 'viewcube.js', 'settings.js', 'damaged.js',
-  'registrations.js', 'pivot.js', 'renderpanel.js']) {
+  'registrations.js', 'pivot.js', 'renderpanel.js', 'errorpaint.js']) {
   let text = fs.readFileSync(path.join(jsDir, name), 'utf8');
   text = text.replace("'./render3d.js'", "'./render3d_stub.js'");
   fs.writeFileSync(path.join(tmp, name), text);
@@ -303,6 +308,7 @@ const ro = await mod('renderoptions.js');
 const co = await mod('compareoptions.js');
 const schema = await mod('render-schema.js');
 const rp = await mod('renderpanel.js');
+const ep = await mod('errorpaint.js');
 const { JobCard } = await mod('jobcard.js');
 const { POLL_TIMING } = await mod('api.js');
 const { state, DEFAULT_RENDER } = await mod('state.js');
@@ -334,6 +340,8 @@ function resetServer(options = {}) {
     nodesGate: options.nodesGate ?? null,   // a promise the /nodes answer waits for
     nodesHits: 0,
     deviationScale: options.deviationScale ?? 0.5,
+    // A server from before 2.63.0: an error map without its sides.
+    unsignedDeviation: options.unsignedDeviation ?? false,
     deviationIds: options.deviationIds ?? [],  // ids to answer the next measurements with
     emptyMesh: options.emptyMesh ?? null,      // (query) => true: the build comes back with no faces
     open: 0,               // jobs started and not yet answered done, failed or cancelled
@@ -382,7 +390,11 @@ globalThis.fetch = async (url, init = {}) => {
         mesh_id: id ?? server.deviationMeshId ?? server.meshId(body), n_vertices: 3, vertex_um: [0.1, 0.2, 0.3],
         rim_xyz: [0, 0, 0], rim_um: [0.1], rim_stride: 1, n_rims: 1, scale_um: server.deviationScale,
         deviation: { mean_um: 0.1, surface_um: 0.1, annotation_um: 0.1, p95_um: 0.2, max_um: 0.3,
-          excess_volume_um3: 1, sample_spacing_um: 0.05, n_discs: 3, n_curves: 0 } } };
+          excess_volume_um3: 1, sample_spacing_um: 0.05, n_discs: 3, n_curves: 0 },
+        ...(server.unsignedDeviation ? {} : {
+          vertex_signed_um: [0.1, 0, -0.3], rim_signed_um: [-0.1], signed_scale_um: server.deviationScale,
+          signed: { tolerance_um: 0.035, too_big_share: 0.5, too_small_share: 0.004, too_big_mean_um: 0.1,
+            too_small_mean_um: 0.3, mean_signed_um: -0.05, hidden_share: 0.2 } }) } };
     });
   }
   if (method === 'POST' && /mesh-diff-job$/.test(pathname)) {
@@ -2990,6 +3002,111 @@ test('the toolbar Error toggle paints every solid layer of every pane and half-t
   toggle.checked = false;
   toggle.fire('change');
   assert.ok(solid.every((l) => !l.config.error));
+  assert.equal(toggle.indeterminate, false);
+});
+
+test('the error map is red where the render is too big, blue where it is too small, gray where they agree', async () => {
+  resetServer({ deviationScale: 0.3 });
+  const { view } = makeView(1);
+  const pane = view.panes[0];
+  const layer = pane.layers[0];
+  await view.build(record);
+  tick(view, 0);
+  await idle(view);
+  const colors = pane.renderer.colors.get(layer.key);
+  assert.ok(colors && colors.length === 9, 'a color per vertex');
+  const rgb = (buf, i) => Array.from(buf.slice(3 * i, 3 * i + 3));
+  const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+  // +0.1 of 0.3: a third of the way from gray to red; 0: the ramp's gray; -0.3: full blue.
+  const [gray, blue, red] = [[0.85, 0.87, 0.90], [0.23, 0.45, 0.92], [0.86, 0.22, 0.22]];
+  assert.ok(near(rgb(colors, 1), gray), `on the annotations: ${rgb(colors, 1)}`);
+  assert.ok(near(rgb(colors, 2), blue), `too small: ${rgb(colors, 2)}`);
+  assert.ok(near(rgb(colors, 0), gray.map((g, c) => g + (red[c] - g) / 3)), `too big: ${rgb(colors, 0)}`);
+  assert.ok(rgb(colors, 0)[0] > rgb(colors, 0)[2], 'red over blue');
+  // The rim point the render does not enclose is blue.
+  const rim = pane.renderer.pointColors.get(layer.key);
+  assert.ok(rim[2] > rim[0], `a rim the surface stops short of is blue: ${Array.from(rim)}`);
+  // The legend: blue to red about 0, the shares on each side, the scale both ways.
+  const refs = layer.legendRefs;
+  assert.equal(layer.legend.children[0].style.background, ep.SIGNED_GRADIENT);
+  assert.equal(refs.left.textContent, '−0.30');
+  assert.equal(refs.pin.value, '0.30');
+  assert.match(refs.middle.textContent, /too small · 0 · too big/);
+  assert.match(refs.stats.textContent,
+    /^too big 50 % \(mean 0\.100\) · too small 0\.4 % \(mean 0\.300\) · within ±0\.035 µm 50 % · buried 20 % \(gray, not scored\)\n/);
+  assert.match(refs.stats.textContent, /surface→annotation 0\.100/);
+  // Pinned, both ends follow.
+  refs.pin.value = '0.6';
+  refs.pin.fire('change');
+  assert.equal(view._errorScale(), 0.6);
+  assert.equal(refs.left.textContent, '−0.60');
+  assert.ok(near(rgb(pane.renderer.colors.get(layer.key), 2), gray.map((g, c) => g + (blue[c] - g) / 2)));
+});
+
+test('an error map from a server without its sides keeps the gray-to-red ramp', async () => {
+  resetServer({ unsignedDeviation: true });
+  const { view } = makeView(1);
+  const pane = view.panes[0];
+  const layer = pane.layers[0];
+  await view.build(record);
+  tick(view, 0);
+  await idle(view);
+  const colors = pane.renderer.colors.get(layer.key);
+  assert.ok(colors, 'painted');
+  const third = Array.from(colors.slice(6, 9));
+  assert.ok(third.every((v, c) => Math.abs(v - ep.errorColorAt(0.3, 0.5)[c]) < 1e-6),
+    `the third vertex, 0.3 of 0.5 on the old ramp: ${third}`);
+  assert.equal(layer.legend.children[0].style.background.includes('rgb(255,176,0)'), true, 'amber in the bar');
+  assert.equal(layer.legendRefs.left.textContent, '0');
+  assert.match(layer.legendRefs.middle.textContent, /render ↔ annotations/);
+  assert.doesNotMatch(layer.legendRefs.stats.textContent, /too big/);
+});
+
+test('the toolbar Annotations toggle draws thin black annotations in every pane that can, and half-ticks', async () => {
+  resetServer({ nodes: [] });
+  const parent = new El('div');
+  const grid = new El('div');
+  const toggle = new El('input');
+  toggle.id = 'compare-annotations';
+  parent.append(grid, toggle);
+  globalThis.__renderers = [];
+  setLoaded('i:1', 1);
+  const view = new CompareView(grid, { onStatus: () => {} });
+  view.setPaneCount(4);
+  await view.build(record);
+  assert.equal(view._isDiff(view.panes[3]), true, 'the fourth pane is a Difference');
+  assert.equal(toggle.checked, false);
+  toggle.checked = true;
+  toggle.fire('change');
+  const able = view.panes.slice(0, 3);
+  await until(() => able.every((p) => calls(p.renderer, 'setDiscs').length === 1), 'the rings in three panes');
+  assert.ok(able.every((p) => p.annotations && p.annotationsChip), 'on, with a chip each');
+  assert.equal(view.panes[3].annotations, false, 'a Difference draws none');
+  assert.equal(calls(view.panes[3].renderer, 'setDiscs').length, 0);
+  for (const p of able) {
+    const opts = p.renderer.discOpts.get('A');
+    assert.equal(opts.color, '#000000', 'black');
+    assert.equal(opts.lines, true, 'one-pixel lines');
+    assert.ok(opts.opacity >= 0.9 && opts.opacity < 1, `almost opaque: ${opts.opacity}`);
+  }
+  assert.equal(toggle.checked, true);
+  assert.equal(toggle.indeterminate, false);
+  // One pane's own + menu takes them off: a mixture.
+  view.setAnnotations(view.panes[1], false);
+  assert.equal(toggle.checked, false);
+  assert.equal(toggle.indeterminate, true);
+  // A hidden overlay is shown again when the toggle turns them all on.
+  view.setAnnotationsVisible(view.panes[0], false);
+  toggle.checked = true;
+  toggle.fire('change');
+  assert.ok(able.every((p) => p.annotations && p.annotationsVisible));
+  assert.equal(toggle.indeterminate, false);
+  // And off everywhere.
+  toggle.checked = false;
+  toggle.fire('change');
+  assert.ok(view.panes.every((p) => !p.annotations));
+  assert.ok(able.every((p) => calls(p.renderer, 'removeDiscs').some((c) => c[1] === 'A')));
+  assert.equal(toggle.checked, false);
   assert.equal(toggle.indeterminate, false);
 });
 
