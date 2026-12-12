@@ -146,6 +146,11 @@ class ClosedCurveAnnotation:
     #: raster keeps labels, for the averaging of the surface.
     is_path: bool = True
     owner_um: float = 0.0
+    #: A slice of a link's tube that Tube depth µm adds (:func:`_depth_slices`)
+    #: on a section the link reaches, over the outlines already there.  Only
+    #: Screened Poisson's plan reads it (:func:`~sbfsem.geometry.poisson.plan_detail`),
+    #: to leave the slices out of the surface it prices.
+    depth_slice: bool = False
 
     def __post_init__(self) -> None:
         # A point Viking left NaN (it does, as the first control point) would
@@ -453,6 +458,7 @@ def _depth_slices(drawn, curves, xy, z_um, sections, parents, radius, depth_um: 
                     registered=True,
                     is_path=False,
                     owner_um=float(max(r_lo, r_hi)),
+                    depth_slice=True,
                 ))
     return out
 

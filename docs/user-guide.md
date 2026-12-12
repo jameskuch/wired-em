@@ -1817,9 +1817,14 @@ card says *waiting for the cores*.
 
 Smooth discs ×r, Smooth outlines µm, Curve links µm, Tube depth µm, Bridge
 skips and Follow links apply as under Closed curve, and
-Smooth surface µm as under every technique. It needs MeshLab on the server
-(as the MeshLab remesh does); where the server lacks it, the preset is
-greyed out.
+Smooth surface µm as under every technique. Tube depth's slices lie over the
+outlines of the sections a link reaches, so the detail is planned without them
+(2.64.0): before, they were counted in the surface the Face cap prices, and
+Tube depth 0.66 µm coarsened c1178's detail from 0.078 to 0.133 µm and left it
+in four pieces. With Tube depth 0.66 it is now one piece of 1 M triangles,
+0.120 µm from the annotations, built in 29 s on this Mac (15 s before, at
+706 k). It needs MeshLab on the server (as the MeshLab remesh does); where the
+server lacks it, the preset is greyed out.
 
 ### MeshLab remeshing
 

@@ -5,14 +5,21 @@ pymeshlab extra is installed."""
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from sbfsem.geometry import meshlab, poisson
-from sbfsem.geometry.closed_curve import ClosedCurveAnnotation, build_curve_volume
+from sbfsem.geometry.closed_curve import (
+    ClosedCurveAnnotation,
+    annotations_from_discs,
+    build_curve_volume,
+)
 from sbfsem.geometry.mesh import Mesh, concatenate
 from sbfsem.geometry.primitives import sphere
+from sbfsem.service.facade import _poisson_plan_token
 
 needs_meshlab = pytest.mark.skipif(not meshlab.available(),
                                    reason="the optional pymeshlab extra is not installed")
@@ -111,6 +118,37 @@ def test_the_plan_sizes_the_detail_from_the_thinnest_processes():
     tight = poisson.plan_detail(thin, DZ, raw_budget=20_000)
     assert tight.reason == "faces" and tight.detail_um > plan.detail_um
     assert tight.raw_faces <= 20_000 * 1.01
+
+
+def test_tube_depth_slices_are_left_out_of_the_plan():
+    # A level run of discs: Tube depth slices each link's tube on the sections it
+    # reaches, over the outlines already there.  Counting them priced that surface
+    # several times and coarsened the detail (Inferior c1178: 0.078 to 0.133 um).
+    xs = np.arange(12) * 0.6
+    nodes = pd.DataFrame({"ID": np.arange(1, 13), "TypeCode": 1, "Xum": xs, "Yum": 0.0,
+                          "Rum": np.r_[[0.12] * 6, [0.8] * 6], "Z": 100 + np.arange(12) % 3,
+                          "Zum": (100 + np.arange(12) % 3) * DZ, "ParentID": 7})
+    links = [(k, k + 1) for k in range(1, 12)]
+    plain = annotations_from_discs(nodes, links)
+    deep = annotations_from_discs(nodes, links, depth_um=0.66)
+    slices = [a for a in deep if a.depth_slice]
+    assert slices and not any(a.depth_slice for a in plain)
+    assert len(deep) == len(plain) + len(slices)
+    budget = 40_000
+    want = poisson.plan_detail(plain, DZ, raw_budget=budget)
+    got = poisson.plan_detail(deep, DZ, raw_budget=budget)
+    assert got == want
+    # Counted, the slices would have moved it.
+    counted = [replace(a, depth_slice=False) for a in deep]
+    assert poisson.plan_detail(counted, DZ, raw_budget=budget).area_um2 > 1.5 * want.area_um2
+
+
+def test_only_a_poisson_build_with_tube_depth_gets_a_new_key():
+    assert _poisson_plan_token("poisson", {"tube_depth_um": 0.66}) == "poisson-plan:depth"
+    assert _poisson_plan_token("poisson", {"tube_depth_um": 0.0}) is None
+    assert _poisson_plan_token("poisson", {}) is None
+    assert _poisson_plan_token("closedcurve", {"tube_depth_um": 0.66}) is None
+    assert _poisson_plan_token("hybrid", {"tube_depth_um": 0.66}) is None
 
 
 def test_crumbs_beside_the_surface_go_and_a_small_piece_far_away_stays():

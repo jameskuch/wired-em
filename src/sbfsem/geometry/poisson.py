@@ -378,11 +378,24 @@ def plan_detail(annotations, dz_um: float, asked_um: float = 0.0, *,
     the triangles it would draw fit ``raw_budget``, else the automatic detail
     (half the radius of the thinnest 2 % of processes, at most
     ``MAX_AUTO_DETAIL_UM``) coarsened until they do.  The surface's area is
-    estimated from the outlines' perimeters times the section thickness."""
+    estimated from the outlines' perimeters times the section thickness.
+
+    Tube depth's slices (``depth_slice``) are left out of both.  They lie over
+    the outlines of the sections a link reaches, so adding their perimeters
+    counted that surface several times: on Inferior c1178, Tube depth 0.66 µm
+    took the outlines from 6,983 to 34,640 and the area priced from 4,664 to
+    18,332 µm² while the solver drew 4,276 (4,295 without it), and the Face cap's
+    budget coarsened the detail from 0.078 to 0.133 µm (c4555 0.062 to 0.126,
+    c8232 0.057 to 0.117).  They also moved the thinnest radii the automatic
+    detail is read from (c943: 0.066 to 0.076 µm).  Without them the plan is
+    the one the same cell gets with Tube depth off; the area drawn with it on
+    was 5 % less to 14 % more on c262, c1178, c4555, c8232 and c943."""
     dz = float(dz_um)
     perimeter = 0.0
     radii = []
     for a in annotations:
+        if getattr(a, "depth_slice", False):
+            continue
         ring = np.asarray(a.rings(spline_points)[0], dtype=float)
         if len(ring) >= 3:
             closed = np.vstack([ring, ring[:1]])

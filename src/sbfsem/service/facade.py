@@ -494,6 +494,20 @@ def _hybrid_token(method: str, options: dict, neuron: Neuron | None) -> str | No
     return "hybrid:one-field"
 
 
+def _poisson_plan_token(method: str, options: dict) -> str | None:
+    """``poisson-plan:depth`` for a Screened Poisson build with Tube depth on.
+    Until 2.64.0 its plan counted Tube depth's slices in the surface it priced
+    (:func:`~sbfsem.geometry.poisson.plan_detail`) and solved at a coarser
+    detail; that surface may be on disk under the same options.  A build with
+    Tube depth off plans as it did and keeps its key (CLAUDE.md ground rule 12,
+    as :func:`_budget_token`)."""
+    if str(method).lower() != "poisson":
+        return None
+    if float(options.get("tube_depth_um") or 0.0) <= 0.0:
+        return None
+    return "poisson-plan:depth"
+
+
 def curve_averaging(method: str, options: Mapping[str, Any]) -> bool:
     """Whether a build averages a closed-curve raster (its labels and passes, which the
     build gate prices): Closed curve for either strength, Hybrid for Path avg alone (its
@@ -2992,7 +3006,8 @@ class SbfsemService:
         # the current section transforms and a section correction made: the
         # ones applied, not the ones asked for (positions_token).
         token = "|".join(t for t in (positions_token(neuron), _budget_token(method, options),
-                                     _hybrid_token(method, options, neuron))
+                                     _hybrid_token(method, options, neuron),
+                                     _poisson_plan_token(method, options))
                          if t) or None
         key = (
             _Key(neuron.source, int(neuron.id)),
