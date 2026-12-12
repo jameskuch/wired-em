@@ -72,16 +72,21 @@
         <button type="submit" class="primary">Load</button>
       </form>
       <form id="search-form" class="row">
-        <input id="search-label" type="search" placeholder="Search by label…">
+        <input id="search-label" type="search" placeholder="Search by label…"
+               title="Empty the box, or press Esc in it, to close the results">
         <button type="submit">Find</button>
       </form>
       <p id="search-none" class="muted search-none" hidden>No matches</p>
       <div id="search-found" class="search-found" hidden>
-        <label class="row search-filter"
-               title="Viking finds the term anywhere in a label, ignoring case, so one search catches every label that contains it. Pick one to show only its rows.">
-          <span class="muted">Label</span>
-          <select id="search-label-filter"></select>
-        </label>
+        <div class="row search-head">
+          <label class="row search-filter"
+                 title="Viking finds the term anywhere in a label, ignoring case, so one search catches every label that contains it. Pick one to show only its rows.">
+            <span class="muted">Label</span>
+            <select id="search-label-filter"></select>
+          </label>
+          <button id="search-clear" type="button" class="search-clear"
+                  title="Close the results and empty the search box" aria-label="Close the results">✕</button>
+        </div>
         <div class="search-scroll">
           <table id="search-results" class="search-results">
             <thead>

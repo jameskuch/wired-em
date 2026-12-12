@@ -44,6 +44,14 @@
 - README (Wired, how to deploy without naming the server, contributing), LICENSE.txt (the port's notice beside the original), CONTRIBUTING.md and CITATION.cff (GitHub's *Cite this repository*). CI (`.github/workflows/ci.yml`) now runs on the public copy: Ubuntu with Python 3.11 to 3.13 and macOS with 3.13; Windows joins once the suite has been run there. Tests: `tests/unit/test_publish_public.py` (new, 6: what is left out and replaced, every refusal, and a publish from a real repository and clone that carries only the committed tree).
 - **The first public CI run found that skimage on Apple Silicon draws knife-edge pixels differently.** Its arm64 build fuses `x0*y1 - x1*y0` into one multiply-add (rounding `x1*y0` alone), so on GitHub's macOS runner two of the random-polygon cases came out 11 and 1 pixels away from the fill; `math.fma` reproduces exactly those pixels, and the x86_64 builds (this Mac's Python, the Ubuntu runners, production) match the fill bit for bit. The fill is numpy, which never fuses, so it gives one answer everywhere; where skimage fuses, `tests/unit/test_rasterize.py` now holds it to skimage's rule with each product rounded on its own (`unfused_mask`), and checks that rule against skimage itself wherever skimage does not fuse (+12 tests, all 3,600 random polygons). Rings the library hands to skimage itself (small, not finite, or too large) are still compared with skimage on every platform.
 
+## 2.56.1 — 2026-12-11
+
+### Find's results close
+
+- **Find's table stayed open once a search had run: nothing closed it short of switching volume** (the user's request). Now three things close it and put Find back as it was before the search: the **✕** beside the Label menu (which also empties the box and leaves the cursor in it), **Esc** in the search box, and an **empty box**, whether emptied by hand or with the box's own ✕ in Chrome and Safari. Deleting part of the term keeps the table. "No matches" closes the same way.
+- **Only the last search asked is shown.** A search still out when the results are closed is dropped when it answers, and so is an earlier search that answers after a later one; before, the slower answer replaced the newer rows.
+- Browser check: `tools/check_app.py --only find` (new), 12 of 12 against this tree: the ✕'s place beside the Label menu in both themes with the cell list at its narrowest (300 px), each way of closing, and both late answers, held back in the page. With the last-search guard taken out, the two late-answer checks fail (10 passed, 2 failed). Checked by hand in the browser pane too, with real clicks and keys.
+
 ## 2.56.0 — 2026-12-11
 
 ### The render options dock under the cell list, or open in a window of their own

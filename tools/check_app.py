@@ -3679,6 +3679,123 @@ def locate(c: Chrome, r: Report, ctx):
 
 
 
+# -- find --------------------------------------------------------------------------
+
+#: Find's state: the box, where the focus is, which of the table and "No matches" shows, the rows,
+#: and the boxes of the ✕, the Label menu beside it and the cell list they sit in.
+FIND = """(() => {
+  const box = (e) => { const b = e.getBoundingClientRect();
+    return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, height: b.height }; };
+  return {
+    box: document.getElementById('search-label').value, focus: document.activeElement?.id || '',
+    found: !document.getElementById('search-found').hidden, none: !document.getElementById('search-none').hidden,
+    rows: document.getElementById('search-results-body').children.length,
+    clear: box(document.getElementById('search-clear')), menu: box(document.getElementById('search-label-filter')),
+    side: box(document.querySelector('aside.sidebar')),
+  }; })()"""
+
+#: Holds back the next answer to a Find search until `window.__releaseSearch()`, and counts the searches asked.
+FIND_HOLD = """(() => {
+  const api = window.sbfsem.api;
+  if (!api.__search) {
+    api.__search = api.search;
+    api.search = (...args) => {
+      window.__searches = (window.__searches || 0) + 1;
+      const answer = api.__search(...args);
+      if (!window.__holdSearch) return answer;
+      window.__holdSearch = false;
+      return new Promise((resolve) => { window.__releaseSearch = () => resolve(answer); });
+    };
+  }
+  window.__holdSearch = true;
+  return true; })()"""
+
+
+def find(c: Chrome, r: Report, ctx):
+    """Find's results close (2026-12-11, the user's request): the ✕ above the table, an emptied box and
+    Esc in it each put Find back as it was before a search, and a search answered after that is dropped."""
+    r.start('find: the results close from the ✕, an emptied box and Esc')
+    boot(c, ctx.url)
+    _dismiss_offer(c)
+    js(c, """(() => { const v = document.getElementById('volume'); v.value = 'NeitzTemporalMonkey';
+        v.dispatchEvent(new Event('change', { bubbles: true })); })()""")
+    c.settle(3)
+    BOX = "document.getElementById('search-label')"
+
+    def search(term: str, want: str = 'found') -> dict:
+        type_into(c, BOX, term, gap=0.02)
+        press_key(c, BOX, 'Enter')
+        c.wait_for(f"!document.getElementById('search-{want}').hidden", 30)
+        return js(c, FIND)
+
+    # The term 2.52.0 was measured on: 583 structures under 34 labels in Temporal Monkey.
+    m = search('ON BP')
+    r.check('a search shows its table, with the ✕ beside the Label menu', m['found'] and m['rows'] > 100, m)
+    for scheme in ('light', 'dark'):
+        c.emulate('mac', 1440, 900, scheme=scheme)
+        js(c, "localStorage.removeItem('sbfsem:sidebar-width'); window.dispatchEvent(new Event('resize'))")
+        c.settle(3)
+        m = js(c, FIND)
+        r.check(f'{scheme}: the ✕ is as tall as the Label menu, on its line and inside the cell list',
+                abs(m['clear']['height'] - m['menu']['height']) < 1 and abs(m['clear']['top'] - m['menu']['top']) < 1
+                and m['clear']['left'] > m['menu']['right'] and m['clear']['right'] <= m['side']['right'], m)
+    c.emulate('mac', 1440, 900, scheme='dark')
+    c.settle(2)
+
+    js(c, "document.getElementById('search-clear').click()")
+    c.settle(2)
+    m = js(c, FIND)
+    r.check('the ✕ closes the table and empties the box, and the box has the focus',
+            not m['found'] and not m['none'] and m['rows'] == 0 and m['box'] == '' and m['focus'] == 'search-label', m)
+
+    search('ON BP')
+    js(c, "(() => { const b = %s; b.focus(); b.setSelectionRange(b.value.length, b.value.length); })()" % BOX)
+    c.key('Backspace')
+    m = js(c, FIND)
+    r.check('deleting part of the term keeps the table', m['box'] == 'ON B' and m['found'] and m['rows'] > 100, m)
+    js(c, "%s.select()" % BOX)
+    c.key('Backspace')
+    m = js(c, FIND)
+    r.check('emptying the box closes it', m['box'] == '' and not m['found'] and m['rows'] == 0, m)
+
+    search('ON BP')
+    press_key(c, BOX, 'Escape')
+    m = js(c, FIND)
+    r.check('Esc in the box closes it and empties the box', m['box'] == '' and not m['found'] and m['rows'] == 0, m)
+
+    m = search('zzqqxx', want='none')
+    r.check('a term that matches nothing says "No matches"', m['none'] and not m['found'], m)
+    press_key(c, BOX, 'Escape')
+    m = js(c, FIND)
+    r.check('and Esc takes that away too', m['box'] == '' and not m['none'], m)
+
+    # A search still out when the results are closed: its answer, arriving later, is not shown.
+    js(c, FIND_HOLD)
+    type_into(c, BOX, 'ON BP', gap=0.02)
+    press_key(c, BOX, 'Enter')
+    c.wait_for('typeof window.__releaseSearch === "function"', 10)
+    js(c, "document.getElementById('search-clear').click()")
+    js(c, "window.__releaseSearch()")
+    time.sleep(1.5)
+    m = js(c, FIND)
+    r.check('a search answered after the ✕ is not shown', not m['found'] and not m['none'] and m['rows'] == 0, m)
+
+    # Two searches out at once: the earlier one, answered last, does not replace the later one's rows.
+    js(c, "window.__releaseSearch = undefined")
+    js(c, FIND_HOLD)
+    type_into(c, BOX, 'ON BP', gap=0.02)
+    press_key(c, BOX, 'Enter')
+    c.wait_for('typeof window.__releaseSearch === "function"', 10)
+    m = search('OFF')
+    later = js(c, "document.getElementById('search-count').textContent")
+    js(c, "window.__releaseSearch()")
+    time.sleep(1.5)
+    m = js(c, FIND)
+    now = js(c, "document.getElementById('search-count').textContent")
+    r.check('an earlier search answered after a later one leaves the later one\'s rows',
+            m['found'] and now == later and m['box'] == 'OFF', {'later': later, 'now': now, **m})
+
+
 # -- narrow ------------------------------------------------------------------------
 
 #: The render view's overlay: how far the page scrolls sideways, the boxes in it, and the groups the
@@ -5334,6 +5451,7 @@ SECTIONS = {
     'download': download,
     'flatten': flatten,
     'narrow': narrow,
+    'find': find,
     'registrations': registrations,
     'viewcube': viewcube,
     'pivot': pivot,

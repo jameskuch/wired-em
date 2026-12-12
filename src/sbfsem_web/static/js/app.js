@@ -1397,12 +1397,32 @@ function bindEvents() {
     const label = $('search-label').value.trim();
     if (!label) return;
     // Results belong to the volume they were searched in: the one asked, not
-    // whichever is selected when they arrive.
+    // whichever is selected when they arrive. Only the last search asked is
+    // shown: an earlier one answered late, or one asked before the results were
+    // closed, is dropped.
     const source = state.source;
+    const asked = ++searchAsked;
     try {
       const results = await api.search(source, label, false);
-      if (state.source === source) renderSearch(results, source, label);
+      if (state.source === source && asked === searchAsked) renderSearch(results, source, label);
     } catch (error) { fail(error); }
+  });
+  // Emptying the box closes the results: by hand, with the box's own clear
+  // button (Chrome, Safari), or with Esc in it; so does the ✕ above the table.
+  $('search-label').addEventListener('input', (e) => {
+    if (!e.target.value.trim()) clearFind();
+  });
+  $('search-label').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.isComposing) return;
+    if (!e.target.value && $('search-found').hidden && $('search-none').hidden) return;
+    // Esc here belongs to Find, not to the 3D view's selection or pivot.
+    e.preventDefault();
+    e.stopPropagation();
+    closeFind();
+  });
+  $('search-clear').addEventListener('click', () => {
+    closeFind();
+    $('search-label').focus();
   });
   $('search-label-filter').addEventListener('change', (e) => {
     searchView.label = e.target.value === '' ? null : e.target.value;
@@ -8021,9 +8041,16 @@ let searchResults = [];
 let searchSource = null;
 let searchTerm = '';
 const searchView = { label: null, sort: { key: 'id', dir: 1 }, picked: new Set() };
+// Counts the searches asked; one whose answer arrives after a later search, or
+// after the results were cleared, is not shown.
+let searchAsked = 0;
 
-/** Forget the Find results: the volume they belong to is no longer the one in use. */
+/**
+ * Forget the Find results: the volume they belong to is no longer the one in
+ * use, or the search box was emptied. A search still out is dropped.
+ */
 function clearFind() {
+  searchAsked += 1;
   searchResults = [];
   searchSource = null;
   searchTerm = '';
@@ -8032,6 +8059,12 @@ function clearFind() {
   $('search-results-body').replaceChildren();
   $('search-found').hidden = true;
   $('search-none').hidden = true;
+}
+
+/** Close Find's results and empty its box: the ✕ above the table, or Esc in the box. */
+function closeFind() {
+  $('search-label').value = '';
+  clearFind();
 }
 
 /** The rows the Label menu lets through, in the table's order. */

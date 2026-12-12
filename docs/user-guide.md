@@ -23,7 +23,9 @@ it. **Download .csv** saves the rows shown with their volume, ID, label, type,
 type ID and parent ID. Find only lists; nothing loads until you ask. The
 results belong to the volume they were searched in: they are cleared when you
 switch volume (IDs are numbered per volume), and a search still out when you
-switch is dropped.
+switch is dropped. To close them, click **✕** beside the Label menu, press Esc
+in the search box, or empty the box; a search still out then is dropped too,
+and only the last search asked is ever shown.
 **Load** takes the
 structure box literally — IDs, ranges and labels — and loads everything it
 names at once (see *Loading several cells at once*). A cell that is already

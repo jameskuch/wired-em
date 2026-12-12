@@ -2072,9 +2072,13 @@ table.rep-matrix tbody tr:hover { background: none; }
 /* -- Find results: a table of ID, label and type; tick, add, .csv ---------- */
 .search-none { margin: 0 0 8px; font-size: 13px; }
 .search-found { margin-bottom: 8px; }
-.search-filter { align-items: center; margin-bottom: 6px; }
+.search-head { align-items: center; margin-bottom: 6px; }
+.search-filter { flex: 1; min-width: 0; align-items: center; margin-bottom: 0; }
 .search-filter .muted { flex: none; font-size: 12px; }
 .search-filter select { flex: 1; min-width: 0; }
+/* Closes Find's results: the same height as the Label menu beside it. */
+.search-clear { flex: none; align-self: stretch; padding: 0 8px; line-height: 1; color: var(--muted); }
+.search-clear:hover { color: inherit; }
 .search-scroll {
   max-height: 280px; overflow: auto;
   border: 1px solid var(--line); border-radius: 6px;
