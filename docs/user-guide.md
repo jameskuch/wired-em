@@ -3374,30 +3374,38 @@ fresh.
 
 Every technique layer carries the **whole set of render options** the 3D
 render has — the same controls, with the same labels, help, ranges and
-defaults, because both are built from one list. The arrow (▲) in a pane's
-header (or **All options…** in a layer's editor) opens them in a panel that rises
-from the toolbar over the panes (nothing is resized behind it), for the **layer
-being edited** in the **focused pane**: the pane whose header you last clicked,
-marked by an accent on its number and under its header, and within it the layer
-whose chip you last opened (the first, until you open another). The panel's
-title names it ("Pane 3 — Wrap (cube fit)", or "Pane 3 · layer 2 — Wrap (cube
-fit)" in a pane with several layers). Click another pane's header, or its own
-arrow, or another layer's chip, and the panel follows it; the pane's arrow
-again, the ✕, Esc inside the panel or a click on a Difference pane's header
-closes it, and it stays closed until an arrow opens it (a pane that becomes a
-Difference, or disappears when you lower the pane count, closes it the same way).
-A layer has its own options and never changes the 3D render's, the cell's, or
-another layer's.
+defaults, because both are built from one list. **All options…** in a layer's
+editor, or the arrow (▾) in a pane's header, opens them in a **window of their
+own** that floats over the panes and stays on top (since 2.70.0; until then a
+strip that rose from the toolbar). It looks like the 3D render's Render options
+panel: its header, the four level buttons, the steps (Technique, Detail and fit,
+Connection, Triangles and finishing) and a foot with the cost chip, **OK** and
+**More ▾**. It is **one layer's**: All options… opens it under that layer's chip,
+the arrow under the arrow for the layer being edited in that pane, and its title
+names the layer, with a dot in the layer's color ("Pane 3 — Wrap (cube fit)", or
+"Pane 3 · layer 2 — Wrap (cube fit)" in a pane with several layers). Drag it by
+its header anywhere in the window; it stays inside the page, also when a higher
+level makes it taller, and its hover help opens on whichever side has room.
 
-From the keyboard, Enter or Space on a pane's arrow opens the panel and moves
-focus to its first control; Tab walks the controls, and Esc or the ✕ closes the
-panel and puts focus back on that arrow. Tabbing through the panes' headers does
-not move the panel: only a click, picking a technique in a header, or an arrow
-does.
+Every change goes into the layer as you make it. **OK**, **Esc**, or a **click
+anywhere else** (another pane, another layer's chip, the toolbar, Compare)
+closes it, and a value typed and not yet entered is kept first; the next
+**Compare** builds the layer with the settings you chose. A click in its hover
+help or in one of its own lists is not a click away. Since the window is the
+layer's, focusing another pane or layer closes it rather than moving it there;
+open that layer's own. The pane's arrow again closes it too, as do the layer
+being removed and the pane becoming a Difference or going away when you lower
+the pane count. A layer has its own options and never changes the 3D render's,
+the cell's, or another layer's.
+
+From the keyboard, Enter or Space on a pane's arrow opens the window and moves
+focus to its technique; Tab walks the controls, and Esc or OK closes it and puts
+focus back on what opened it (the arrow, or the layer's chip). A click away
+leaves focus where you clicked.
 
 - **The controls shown are the ones the pane's technique uses, at the 3D render
   panel's level, in its order** (since 2.59.0): Simple, Standard, Advanced and
-  Expert are buttons at the left of the panel, and they are one setting with the
+  Expert are buttons under the window's title, and they are one setting with the
   3D render panel's, so picking a level in either changes both. At Simple a
   Voxel remesh layer shows Detail µm, Passes and Envelope σ; a setting away from
   its technique's default shows at any level, tagged with the level that holds
@@ -3413,6 +3421,14 @@ does.
   is not here: it cuts the mesh after it is built and is applied only by the 3D
   render, so a pane never has one (and the 3D render's own clip is never carried
   into a pane).
+- **Most accurate**, at Expert, is the 3D render panel's button (2.68.0) for this
+  layer: Screened Poisson, Fit α 32, the automatic Detail with no Face cap, Bridge
+  skips 1 µm and Follow links 5 µm, and nothing that moves an annotation or
+  smooths the surface. It reads *Most accurate ✓* while the layer is set to it, is
+  grayed on a server without MeshLab, and changes no other layer; Compare builds it.
+- **The window's Technique** is the layer's technique picker, the same list as
+  its editor's (less Difference), and picking one there is picking it in the
+  editor.
 - **The technique list is the 3D render's**, grouped the same way (Smooth, Held
   to the annotations, MATLAB), then Custom… and Difference. A Hybrid layer is
   built as the 3D render builds Hybrid for the compared cell: the one field, but a
@@ -3426,10 +3442,10 @@ does.
 - **The technique name follows the options.** Picking a technique fills the
   layer with that technique at *your saved technique defaults for it* (the ones
   *Save technique defaults* keeps in the 3D render), then you tune it. Changing
-  the Method, Pathway or MeshLab mode in the panel renames the layer to the
+  the Method, Pathway or MeshLab mode in the window renames the layer to the
   named technique that now fits, or to *Custom…* when none does (Original with
   MeshLab on still reads Original, as in the 3D render). Picking *Custom…* from
-  the list opens the panel on that layer.
+  the editor's list opens the window on that layer.
 - **The cost chip** beside the controls is the build-time estimate the 3D
   render shows, for this layer's technique on the cell the picker names.
 - **Closed curve and Hybrid** work here, so a cell traced with closed curves
@@ -3438,7 +3454,7 @@ does.
   you have not set is given the one the 3D render would use for the cell
   (0.25 µm, 1 µm for vessels) when you press Compare, and the box shows it; the
   next cell gets its own, and a cell with no outlines the technique's usual one.
-  A value you picked in the panel (0.05 µm too), one *Use 3D render settings*
+  A value you picked in the window (0.05 µm too), one *Use 3D render settings*
   or *Use this cell's settings* brought, or one saved as a technique default, is
   left alone. *Reset to technique defaults* and picking the technique again hand
   the choice back to the cell. The cost chip prices a pane at the raster it will
@@ -3447,15 +3463,16 @@ does.
   in the 3D render (*Settings that will not build as set*): a layer's Closed curve
   or Hybrid Outline detail past a limit for the cell the picker names, or its typed
   Detail µm the Face cap holds coarser, turns those controls black with red text,
-  and a row at the top of the panel says why and lists the fixes, best first. A
+  and a row at the foot of the window says why and lists the fixes, best first. A
   fix goes into that layer alone, as if typed: the other layers and panes and the
   3D render panel keep their settings, and nothing is built until Compare.
 - **Panes keep everything** — layers, settings, surfaces — when you change the
-  number of panes (panes come and go at the end), and the arrows' panel follows
-  its pane. None of it is saved with the session: a reload starts from the
-  techniques' defaults again.
+  number of panes (panes come and go at the end); a window open on a pane that
+  goes away closes. The layers and their settings are also kept across a reload
+  (*Render compare remembers how you left it*, above); the surfaces are built
+  again by Compare.
 
-The panel's **More ▾** ends with six bridges, each with a hover explanation:
+The window's **More ▾** ends with six bridges, each with a hover explanation:
 
 | Bridge | What it does |
 |---|---|
@@ -3628,15 +3645,18 @@ comes from instead of only comparing scores:
   vertex inside it is too small by its distance to the solid's nearest boundary
   (a body drawn thinner than its outlines). Surface buried inside the render
   itself (a tube inside the soma, one piece inside another in Original or Tube)
-  cannot be seen; it is drawn gray and not scored.
+  cannot be seen; it is drawn as where they agree (faint gray) and not scored.
 - **Points along every annotation's rim** are red where the render encloses the
   rim (the surface passes outside it) and blue where it does not (the render
   stops short of it), by their distance to the surface, drawn through the
   surface. These are the *annotation→surface* half: a dropped disc, a body drawn
   too thin, a branch the render cut light up blue.
 
-Light gray agrees; the color deepens to full red or full blue at the scale and
-beyond. **All error layers share one scale**, so the same color means the same
+Where they agree it is light gray and **faint** (since 2.70.0): 0.125 opaque at
+0, rising evenly to solid at half the scale, so the red and blue stand out and
+can be read through the surface that agrees, from any side; the rim points fade
+the same way. The color deepens to full red or full blue at the scale and
+beyond, and the legend's bar fades in its middle as the surface does. **All error layers share one scale**, so the same color means the same
 microns in every layer: by default the largest 98th percentile among the
 measured layers; type a value into the box at the right end of the color bar to
 pin it (both ends follow, in every layer), clear it to go back to automatic. The

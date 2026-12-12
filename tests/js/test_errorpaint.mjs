@@ -510,6 +510,32 @@ test('the ramp by side: blue too small, the ramp\'s gray on the annotations, red
   assert.equal(P.SIGNED_GRADIENT, 'linear-gradient(to right, rgb(59,115,235), rgb(217,222,230), rgb(219,56,56))');
 });
 
+test('the map by side is faint where it agrees: 0.125 at 0, solid from half the scale out, linear between', () => {
+  assert.equal(P.AGREE_OPACITY, 0.125);
+  assert.equal(P.SOLID_AT, 0.5);
+  const close = (a, b) => Math.abs(a - b) < 1e-9;
+  assert.equal(P.signedErrorAlpha(0, 0.4), 0.125);
+  assert.ok(close(P.signedErrorAlpha(0.1, 0.4), 0.125 + 0.875 * 0.5), 'a quarter of the scale: half way');
+  assert.ok(close(P.signedErrorAlpha(-0.1, 0.4), P.signedErrorAlpha(0.1, 0.4)), 'both sides alike');
+  for (const v of [0.2, -0.2, 0.4, 9, -9, Infinity, -Infinity, NaN]) {
+    assert.equal(P.signedErrorAlpha(v, 0.4), 1, `solid at ${v}`);
+  }
+  // Four numbers a vertex: the colors of signedErrorColors, unchanged, and the opacity.
+  const values = [0, -0.1, 0.3, NaN];
+  const rgba = P.signedErrorPaint(values, 0.4);
+  const rgb = P.signedErrorColors(values, 0.4);
+  assert.equal(rgba.length, 16);
+  for (let i = 0; i < values.length; i += 1) {
+    assert.deepEqual(Array.from(rgba.slice(4 * i, 4 * i + 3)), Array.from(rgb.slice(3 * i, 3 * i + 3)));
+    assert.equal(rgba[4 * i + 3], Math.fround(P.signedErrorAlpha(values[i], 0.4)));
+  }
+  const out = new Float32Array(16);
+  assert.equal(P.signedErrorPaint(values, 0.4, out), out, 'a buffer of the right size is reused');
+  // The legend bar draws the same: solid ends, solid at half the scale, faint in the middle.
+  assert.equal(P.SIGNED_FAINT_GRADIENT, 'linear-gradient(to right, rgba(59,115,235,1) 0%, '
+    + 'rgba(138,168,232,1) 25%, rgba(217,222,230,0.125) 50%, rgba(218,139,143,1) 75%, rgba(219,56,56,1) 100%)');
+});
+
 
 let failed = 0;
 for (const [name, fn] of cases) {

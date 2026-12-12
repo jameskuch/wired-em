@@ -584,16 +584,14 @@ Opening the editor changes nothing on screen; each edit previews on the depth-co
 
       <div class="view" id="view-compare">
         <div id="compare-grid" class="compare-grid panes-4"></div>
-        <!-- The same footer as the 3D render's: the options panel rises from it over
-             the panes (it never resizes them), above the shift settings and the
-             toolbar. -->
+        <!-- A layer's render options (2.68.0): a window over the page, placed by what
+             opened it (the layer editor's All options…, or a pane's arrow), laid out as
+             the 3D render's Render options panel.  Its controls, cost and More menu are
+             built by compareoptions.js from the render schema, with the same
+             renderform.js the 3D render panel uses.  A strip over the toolbar until 2.67.0. -->
+        <section id="panel-compare-options" aria-label="Render options" hidden></section>
+        <!-- The toolbar, under the panes, and the shift settings over it. -->
         <div class="view-footer">
-        <div class="tool-panels">
-          <!-- The render options of the focused pane: the controls, the cost and the
-               More menu are built by compare.js from the render schema, with the
-               same renderform.js the 3D render panel uses. -->
-          <div id="panel-compare-options" class="tool-panel" hidden></div>
-        </div>
         <!-- One row of settings for the Position shift every pane with its box
              ticked draws; shown only while some pane has one (compare.js). -->
         <div id="compare-shifts" class="viewport-tools compare-shifts" hidden></div>

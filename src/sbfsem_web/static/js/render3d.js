@@ -82,6 +82,28 @@ function setOpacity(material, opacity) {
   material.opacity = opacity;
 }
 
+/**
+ * Colors with an opacity of their own (four numbers a vertex: Render compare's error
+ * map by side, faint where the surface agrees with the annotations, 2.68.0) draw a
+ * surface in two passes.  The surface's own material keeps only what is solid
+ * (`alphaTest`), so that part writes depth and hides what is behind it in the right
+ * order; a wash -- the same geometry, after every solid surface, blended, writing no
+ * depth -- draws the rest over it, so a faint front never hides a red or blue back.
+ */
+const SOLID_ALPHA = 0.999;
+
+/** The wash of a surface whose colors carry an opacity: its material, blended and writing no depth. */
+function washMaterial(source) {
+  const wash = source.clone();
+  // clone() leaves the unlit switch behind (a shader hook): the spec puts it back.
+  const spec = source.userData?.materialSpec;
+  if (spec) applyMaterialSpec(wash, spec, { vertexColors: true });
+  wash.alphaTest = 0;
+  wash.transparent = true;
+  wash.depthWrite = false;
+  return wash;
+}
+
 /** A mesh's faces as a geometry's index.  three.js's `setIndex` takes an
  * Array or an attribute, and a finished render's faces arrive as a
  * Uint32Array (api.js `decodeMeshReply`); an attribute uses it as it is.
@@ -967,10 +989,12 @@ export class Renderer3D {
     geometry.setIndex(meshIndex(mesh.faces));
     geometry.computeVertexNormals();
 
-    // Either precomputed RGB triplets (the compare view's difference map) or
-    // per-vertex scalars run through the depth colormap.
+    // Either precomputed RGB triplets (the compare view's difference map), RGBA
+    // (its error map by side, faint where it agrees: drawn in two passes, SOLID_ALPHA)
+    // or per-vertex scalars run through the depth colormap.
     let colors = null;
-    if (vertexColors && vertexColors.length === mesh.n_vertices * 3) {
+    const alpha = !!vertexColors && vertexColors.length === mesh.n_vertices * 4;
+    if (vertexColors && (alpha || vertexColors.length === mesh.n_vertices * 3)) {
       colors = vertexColors;
     } else {
       const values = mesh.vertex_data;
@@ -982,12 +1006,13 @@ export class Renderer3D {
       }
     }
     if (colors) {
-      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, alpha ? 4 : 3));
     }
     // The finish is the cell's own (a name or a spec); it survives every
     // rebuild because the caller passes it in each time.
     const spec = finish && typeof finish === 'object' ? finish : materialSpec(finish);
     const material = createSurfaceMaterial(spec, { color, opacity, vertexColors: !!colors });
+    if (alpha) material.alphaTest = SOLID_ALPHA;
 
     // Surface and wireframe are separate children over one shared geometry, so
     // either can be shown without the other. Toggling `material.wireframe`
@@ -1001,6 +1026,13 @@ export class Renderer3D {
     // The flat color setVertexColors(key, null) puts back.
     solid.userData.baseColor = color;
     object.add(solid);
+    if (alpha) {
+      // The faint rest, a child of the surface: it shows, hides and is cut with it.
+      const wash = new THREE.Mesh(geometry, washMaterial(material));
+      wash.userData.part = 'wash';
+      wash.raycast = () => {};
+      solid.add(wash);
+    }
 
     // MeshBasicMaterial: edges should read at a constant brightness rather
     // than being shaded away where the surface turns from the light.
@@ -1012,6 +1044,8 @@ export class Renderer3D {
     if (colors) {
       wireMaterial.vertexColors = true;
       wireMaterial.color.set('#ffffff');
+      // Faint where the surface is, as the surface.
+      if (alpha) wireMaterial.transparent = true;
     }
     const wire = new THREE.Mesh(geometry, wireMaterial);
     wire.userData.part = 'wireframe';
@@ -2064,7 +2098,9 @@ export class Renderer3D {
     if (!xyz?.length) return;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(xyz), 3));
-    geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(colors), 3));
+    // Three numbers a point, or four with an opacity (the error map by side, faint where it agrees).
+    const rgba = colors.length === (xyz.length / 3) * 4;
+    geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(colors), rgba ? 4 : 3));
     const object = new THREE.Points(geometry, new THREE.PointsMaterial({
       size, sizeAttenuation: false, vertexColors: true,
       transparent: true, depthTest: false, depthWrite: false,
@@ -2159,7 +2195,7 @@ export class Renderer3D {
     const spec = material.userData?.materialSpec;
     if (rgb) {
       const attr = geometry.getAttribute('color');
-      if (attr && attr.count === count) {
+      if (attr && attr.count === count && attr.itemSize === 3) {
         attr.array.set(rgb);
         attr.needsUpdate = true;
       } else {
@@ -2204,7 +2240,7 @@ export class Renderer3D {
     const offset = given && index > 0 ? index : 0;
     object.renderOrder = given ? index - LAYER_ORDER_BASE : 0;
     object.traverse((child) => {
-      if (child.userData.part !== 'surface') return;
+      if (child.userData.part !== 'surface' && child.userData.part !== 'wash') return;
       child.material.polygonOffset = offset > 0;
       child.material.polygonOffsetFactor = offset;
       child.material.polygonOffsetUnits = offset;
@@ -2517,6 +2553,12 @@ export class Renderer3D {
       object.traverse((child) => {
         // A slice's faded copy keeps its own color and strength (sliceGhosts).
         if (!child.material || child.userData.sliceGhost) return;
+        // The wash of a surface whose colors carry an opacity takes the layer's opacity
+        // over its own, and is always blended (setOpacity would stop that at 1).
+        if (child.userData.part === 'wash') {
+          if (opacity !== undefined) child.material.opacity = opacity;
+          return;
+        }
         // The wireframe keeps its own color and opacity (a custom line color
         // must survive a cell recolor); app-level code repaints it when it is
         // set to follow the cell.

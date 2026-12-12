@@ -137,12 +137,18 @@ class Hover {
     top = Math.max(8, Math.min(top, win.innerHeight - pop.height - 8));
     // `data-help-side="right"` (on the control or a panel holding it): beside the
     // panel, over the render, for help on a panel whose own controls sit right above
-    // and below it.
+    // and below it.  "left" for a panel on the right of the window (Render compare's
+    // layer options, 2.68.0); either takes the other side when its own has no room.
     const side = target.dataset.helpSide ?? target.closest('[data-help-side]')?.dataset.helpSide;
-    const panelRight = target.closest(SIDE_PANELS)?.getBoundingClientRect().right ?? anchor.right;
-    const right = Math.max(anchor.right, panelRight);
-    if (side === 'right' && right + 12 + pop.width <= win.innerWidth - 8) {
-      left = right + 12;
+    const panel = target.closest(SIDE_PANELS)?.getBoundingClientRect();
+    const right = Math.max(anchor.right, panel?.right ?? anchor.right);
+    const leftEdge = Math.min(anchor.left, panel?.left ?? anchor.left);
+    const fitsRight = right + 12 + pop.width <= win.innerWidth - 8;
+    const fitsLeft = leftEdge - 12 - pop.width >= 8;
+    const beside = side === 'right' ? (fitsRight ? 'right' : fitsLeft ? 'left' : null)
+      : side === 'left' ? (fitsLeft ? 'left' : fitsRight ? 'right' : null) : null;
+    if (beside) {
+      left = beside === 'right' ? right + 12 : leftEdge - 12 - pop.width;
       top = Math.max(8, Math.min(anchor.top, win.innerHeight - pop.height - 8));
     }
     el.style.left = `${left}px`;

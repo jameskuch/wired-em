@@ -1343,17 +1343,6 @@ table.rep-matrix tbody tr:hover { background: none; }
 .tool-panel[hidden] { display: none; }
 /* The render options' header, levels and foot stay; their steps scroll between. */
 .tool-panels > .render-panel { width: 300px; }
-/* Render compare's options are a horizontal strip just above its toolbar (the
-   3D render's panel was one too, from 2026-08-30 until it moved under the cell
-   list in 2.56.0): one band the full remaining width, controls flowing left to
-   right and wrapping. */
-#panel-compare-options {
-  flex-direction: row; flex-wrap: wrap; align-items: center;
-  width: auto; flex: 1; min-width: 0;
-  row-gap: 8px; column-gap: 8px;
-  max-height: 34vh;
-  border-right: none;
-}
 /* In a column the fields read as label-then-control rows. */
 .tool-panel .field {
   margin: 0; font-size: 12px; gap: 6px; flex-wrap: nowrap;
@@ -1368,31 +1357,9 @@ table.rep-matrix tbody tr:hover { background: none; }
 .tool-panel .tool-divider {
   width: auto; height: 1px; align-self: stretch; margin: 2px 0;
 }
-/* Flowing in a row, each field is only as wide as its own control, and the
-   divider goes back to being a vertical rule between groups. */
-#panel-compare-options .field { flex: none; }
-#panel-compare-options .field select { flex: none; width: auto; }
-#panel-compare-options .field input[type="number"] { width: 54px; }
-#panel-compare-options .field input[type="range"] { flex: none; width: 70px; }
-#panel-compare-options [data-key="reduce_fraction"] output { min-width: 38px; }
-/* A Face cap reads in full: 1000000 is seven digits (the 3D render panel's too, below). */
-#panel-compare-options [data-key$="_faces"] input[type="number"] { width: 86px; }
-/* The 3D render panel's level buttons (2.59.0), as compact as the strip's other buttons;
-   the note after the options says what the levels above would add. */
-#panel-compare-options .compare-levels { padding: 0; }
-#panel-compare-options .compare-levels button { flex: none; font-size: 11px; padding: 2px 7px; }
-.compare-opts-more { flex: none; font-size: 11px; white-space: nowrap; }
 /* Inside the More menu the clip field reads as a normal row. */
 .menu-pop .field { display: flex; gap: 6px; font-size: 12px; padding: 2px 4px; }
 .menu-pop .field input[type="number"] { width: 60px; }
-#panel-compare-options .tool-divider {
-  width: 1px; height: 22px; align-self: center; margin: 0;
-}
-#panel-compare-options button { flex: none; }
-/* Compact enough that the strip is one row on a normal monitor. */
-#panel-compare-options > button, #panel-compare-options .menu > button {
-  font-size: 11.5px; padding: 3px 9px;
-}
 
 /* -- a button that opens a small menu (the Defaults group) ----------------- */
 .menu { position: relative; display: inline-flex; }
@@ -1420,7 +1387,6 @@ table.rep-matrix tbody tr:hover { background: none; }
 #panel-compare-options [data-key="reduce_fraction"] output {
   min-width: 46px; text-align: right; font-variant-numeric: tabular-nums;
 }
-#panel-compare-options [data-key="smooth_iterations"] input { width: 54px; }
 
 .panel-group {
   display: flex; flex-direction: column; gap: 5px;
@@ -1895,13 +1861,6 @@ table.rep-matrix tbody tr:hover { background: none; }
 }
 .legend-section:not(.lead) .diff-bar,
 .legend-section:not(.lead) .diff-labels { display: none; }
-/* The options panel rises over the panes like the 3D render's, above their progress
-   cards and banners (z 6), below the help text (60). */
-#view-compare .tool-panels { z-index: 8; }
-.compare-opts-title { flex: none; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: help; }
-#panel-compare-options .compare-opts-close {
-  margin-left: auto; padding: 1px 7px; line-height: 1.2;
-}
 /* The difference pane's scale bar and honest numbers. */
 .compare-legend {
   position: absolute; left: 8px; right: 8px; bottom: 6px;
@@ -2784,8 +2743,7 @@ select[aria-expanded="true"] { border-color: var(--accent); }
 .render-panel .rp-technique select { flex: 1; max-width: none; }
 /* Shown at a level below its own because it is set away from the technique's
    default (renderpanel.js levelPlan): the level that holds it, as a tag. */
-.render-panel .field.raised::after,
-#panel-compare-options .field.raised::after {
+.render-panel .field.raised::after {
   content: attr(data-level-name); order: -1; flex: none;
   font-size: 9.5px; letter-spacing: 0.04em; text-transform: uppercase;
   color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
@@ -2800,6 +2758,26 @@ select[aria-expanded="true"] { border-color: var(--accent); }
 .rp-foot button { font-size: 11.5px; padding: 3px 9px; }
 .rp-foot .render-conflict { flex: none; }
 .rp-foot .scope-inline { white-space: normal; }
+/* A Render compare layer's options (2.68.0): the render panel's look, as a window
+   over the page (compareoptions.js places it by what opened it, and its header drags
+   it).  Over the panes, their popovers, banners and toolbar; under the hover help,
+   the color picker and a select's in-page list (60), which its controls open. */
+#panel-compare-options {
+  position: fixed; z-index: 58; width: 300px; max-height: calc(100vh - 16px);
+  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+  box-shadow: 0 12px 36px rgb(0 0 0 / 0.5);
+}
+#panel-compare-options[hidden] { display: none; }
+#panel-compare-options .rp-head { cursor: move; user-select: none; touch-action: none; }
+.compare-opts-title { cursor: help; }
+.compare-opts-dot {
+  flex: none; width: 11px; height: 11px; border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 0.4);
+}
+#panel-compare-options .rp-foot .rp-row:last-child { justify-content: space-between; }
+#panel-compare-options .compare-opts-ok { min-width: 64px; }
+/* Over the window, which it belongs to. */
+#panel-compare-options .menu-pop { z-index: 1; }
 /* The render options in a window of their own: the whole window. */
 body.rp-window { display: flex; height: 100vh; overflow: hidden; background: var(--panel); }
 body.rp-window .render-panel { flex: 1 1 auto; max-height: none; min-height: 0; }

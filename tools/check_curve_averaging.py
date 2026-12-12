@@ -117,7 +117,9 @@ def controls(c: Chrome, r: Report, ctx):
                 got['type'] == 'number' and float(got['value']) == 0
                 and (got['min'], got['max'], got['step']) == (spec['min'], spec['max'], spec['step']), got)
         r.check(f'{key}: its wrapper names the option and carries a help text that says what it does',
-                got['key'] == key and 'average' in got['help'].lower() and 'staircase' in got['help'].lower()
+                # Since 2.67.0 it opens with the techniques that use it, then says what it moves and along what.
+                got['key'] == key and got['help'].startswith('Used by ')
+                and 'never in viking' in got['help'].lower() and 'chain' in got['help'].lower()
                 and len(got['help']) > 200, got['help'][:120])
     for method, discs, paths in (('closedcurve', True, True), ('hybrid', True, True),
                                  ('cylinder', True, False), ('curvemesh', True, False)):

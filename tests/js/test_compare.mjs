@@ -166,11 +166,19 @@ class El {
     return out;
   }
 }
+/** The document's own listeners, so a case can press somewhere in the page (`docFire`). */
+const docListeners = new Map();
 globalThis.document = {
   activeElement: null,
   createElement: (tag) => new El(tag),
   createTextNode: (text) => Object.assign(new El('#text'), { _text: text }),
+  addEventListener(type, fn) {
+    if (!docListeners.has(type)) docListeners.set(type, []);
+    docListeners.get(type).push(fn);
+  },
 };
+/** A press (or any event) reaching the document, as the page's events bubble there. */
+const docFire = (type, event) => { for (const fn of docListeners.get(type) || []) fn(event); };
 globalThis.Option = class extends El {
   constructor(text, value) { super('option'); this._text = text; this.value = String(value); this.disabled = false; }
 };
@@ -1325,7 +1333,7 @@ function edit(view, key, value, type = 'input') {
 const bridge = (view, id) => view.optionsPanel.bridges.get(id).click();
 const headClick = (view, i) => view.panes[i].head.fire('click');
 
-test('the arrow opens the focused pane\'s options; another header moves the panel to that pane', () => {
+test('the arrow opens the focused pane\'s options; another pane\'s header closes them (they are that layer\'s)', () => {
   const { view, panel } = makeOptionsView(4);
   assert.equal(panel.hidden, true);
   assert.equal(view.panes[3].optsButton, null, 'a Difference pane has no options');
@@ -1340,15 +1348,20 @@ test('the arrow opens the focused pane\'s options; another header moves the pane
   assert.equal(control(view, 'method').value, 'cylinder');
   headClick(view, 2);
   assert.equal(view.focus, 2);
-  assert.match(view.optionsPanel.title.textContent, /^Pane 3 — Tube \(curveToMesh\)$/);
-  assert.equal(control(view, 'method').value, 'curvemesh');
+  assert.equal(panel.hidden, true, 'the window is pane 2\'s layer\'s: another pane closes it');
+  assert.equal(view.panes[1].optsButton.attrs.get('aria-expanded'), 'false');
   assert.ok(view.panes[2].el.classList.contains('focused'));
   assert.ok(!view.panes[1].el.classList.contains('focused'));
-  // The panel closes from the pane's own arrow, its close button, and on a Difference pane.
+  // Pane 3's own arrow opens it on pane 3's layer.
+  view.panes[2].optsButton.click();
+  assert.equal(panel.hidden, false);
+  assert.match(view.optionsPanel.title.textContent, /^Pane 3 — Tube \(curveToMesh\)$/);
+  assert.equal(control(view, 'method').value, 'curvemesh');
+  // It closes from the pane's own arrow, OK, and on a Difference pane.
   view.panes[2].optsButton.click();
   assert.equal(panel.hidden, true);
   view.panes[0].optsButton.click();
-  view.optionsPanel.close.click();
+  view.optionsPanel.ok.click();
   assert.equal(panel.hidden, true);
   view.panes[0].optsButton.click();
   headClick(view, 3);
@@ -1367,9 +1380,23 @@ test('the panel has the same controls as the 3D render, minus Clip IPL, in its o
   const layout = Object.values(schema.RENDER_LAYOUT).flat().map(([k]) => k).filter((k) => k !== 'clip_ipl');
   assert.deepEqual([...co.PANE_KEYS], layout);
   assert.deepEqual([...keys].sort(), [...co.PANE_KEYS].sort());
-  // In the strip in that order, and none in the More menu (which holds the bridges only).
-  const inStrip = panel.children.filter((c) => c.dataset?.key).map((c) => c.dataset.key);
-  assert.deepEqual(inStrip, [...co.PANE_KEYS]);
+  // In the 3D render panel's steps, in that order, and none in the More menu (which holds the
+  // bridges only).
+  const inSteps = panel.find((c) => c.dataset?.key && c.parentElement?.dataset?.mount !== undefined)
+    .map((c) => c.dataset.key);
+  assert.deepEqual(inSteps, [...co.PANE_KEYS]);
+  assert.deepEqual([...view.optionsPanel.steps.keys()], ['technique', 'detail', 'connection', 'triangles']);
+  for (const [step, section] of view.optionsPanel.steps) {
+    const fields = section.find((c) => c.dataset?.mount === step);
+    assert.equal(fields.length, 1, `${step} has its mount`);
+    for (const node of fields[0].children) {
+      assert.ok(schema.RENDER_LAYOUT[step].some(([k]) => k === node.dataset.key), `${node.dataset.key} in ${step}`);
+    }
+  }
+  // Laid out as the 3D render's panel: its header, levels, steps and foot, and its classes.
+  assert.ok(panel.classList.contains('render-panel'));
+  assert.deepEqual(panel.children.map((c) => c.tagName), ['header', 'div', 'div', 'footer']);
+  assert.deepEqual(panel.children.map((c) => c.className.split(' ')[0]), ['rp-head', 'rp-levels', 'rp-body', 'rp-foot']);
   assert.equal(view.optionsPanel.menu.find((c) => c.dataset?.key).length, 0);
   for (const key of keys) assert.ok(control(view, key), `${key} has a control`);
   assert.equal(control(view, 'clip_ipl'), null);
@@ -1487,7 +1514,7 @@ test('the panel shows as many options as the 3D render panel\'s level, and its b
   // (which a pane does not offer).
   const note = view.optionsPanel.moreNote;
   assert.equal(note.hidden, false);
-  assert.equal(note.textContent, rp.moreText(plan(0).more, 0));
+  assert.equal(note.textContent, `${rp.moreText(plan(0).more, 0)}.`);
   assert.equal(plan(0).more[1], rp.levelPlan(opts, 0, defaults).more[1] - 1);
   // Its own buttons: Simple is checked; Expert sets the shared level and shows the rest.
   const buttons = view.optionsPanel.levels.children;
@@ -1704,7 +1731,7 @@ test('Save as my technique defaults stores the pane\'s tuning where the 3D rende
   });
 });
 
-test('the panes\' options survive adding and removing panes, and the panel follows its pane', () => {
+test('the panes\' options survive adding and removing panes; the window goes with its layer\'s pane', () => {
   const { view, panel } = makeOptionsView(4);
   view.panes[1].optsButton.click();
   edit(view, 'smooth_iterations', 6, 'change');
@@ -1715,11 +1742,13 @@ test('the panes\' options survive adding and removing panes, and the panel follo
   assert.equal(shown(view, 'smooth_iterations'), '6');
   assert.ok(view.panes[1].el.classList.contains('focused'));
   assert.equal(view.panes[1].optsButton.attrs.get('aria-expanded'), 'true');
-  // The focused pane is removed: the panel moves to the last pane there is.
-  headClick(view, 5);
+  // Open on the last pane, which is then taken away: it closes, and the focus moves to
+  // the last pane there is.
+  view.panes[5].optsButton.click();
+  assert.match(view.optionsPanel.title.textContent, /^Pane 6 — /);
   view.setPaneCount(3);
   assert.equal(view.focus, 2);
-  assert.equal(view.optionsPanel.title.textContent.startsWith('Pane 3'), true);
+  assert.equal(panel.hidden, true);
   view.setPaneCount(2);
   assert.equal(view.focus, 1);
   assert.equal(view.panes[1].layers[0].config.options.smooth_iterations, 6);
@@ -1806,14 +1835,15 @@ test('keyboard focus moving through the headers leaves the panel where it is, a 
   tabInto(view, 0, 'optsButton');
   assert.match(view.optionsPanel.title.textContent, /^Pane 1 — /);
   assert.equal(view.panes[0].optsButton.attrs.get('aria-expanded'), 'true');
-  // Operating a control does follow the pane: picking its technique focuses it.
+  // Operating another pane's control focuses that pane, which closes the window: it is
+  // pane 1's layer's.
   setTech(view, 1, 'tube');
-  assert.deepEqual([view.focus, panel.hidden], [1, false]);
+  assert.deepEqual([view.focus, panel.hidden], [1, true]);
   // The pane's arrow, pressed from the keyboard (a click with no mouse), toggles as before.
   view.panes[1].optsButton.click();
-  assert.equal(panel.hidden, true);
-  view.panes[1].optsButton.click();
   assert.equal(panel.hidden, false);
+  view.panes[1].optsButton.click();
+  assert.equal(panel.hidden, true);
 });
 
 test('a panel closed because its pane became a Difference or went away stays closed until an arrow opens it', () => {
@@ -1842,23 +1872,23 @@ test('a panel closed because its pane became a Difference or went away stays clo
   assert.equal(panel.hidden, false);
 });
 
-test('opened from the keyboard, the arrow moves focus into the panel; Esc and the close button give it back', () => {
+test('the arrow moves focus into the window, to its technique; Esc and OK give it back', () => {
   const { view, panel } = makeOptionsView(3);
   const arrow = view.panes[1].optsButton;
   const active = () => globalThis.document.activeElement;
-  // A mouse click (a click count of 1) leaves focus where the press put it.
+  // A mouse click or Enter: the window is far on in the tab order, so focus goes into it, to its
+  // technique as in the 3D render panel (Method and Pathway are carried, never shown).
   arrow.focus();
   arrow.fire('click', { detail: 1 });
   assert.equal(panel.hidden, false);
-  assert.equal(active(), arrow);
+  assert.equal(active(), view.optionsPanel.techSelect);
+  assert.equal(view.optionsPanel.techSelect.value, 'original');
+  assert.equal(label(view, 'method').hidden, true);
   arrow.fire('click', { detail: 1 });
   assert.equal(panel.hidden, true);
-  // Enter or Space (a click with no click count): the panel is far on in the tab order, so go there.
   arrow.fire('click', { detail: 0 });
   assert.equal(panel.hidden, false);
-  // Method and Pathway are carried, never shown: the first control shown is pane 2's (Original) Passes.
-  assert.equal(label(view, 'method').hidden, true);
-  assert.equal(active(), control(view, 'smooth_iterations'), 'the first control the panel shows');
+  assert.equal(active(), view.optionsPanel.techSelect);
   // Esc inside the panel closes it and puts focus back on the arrow it came from.
   panel.fire('keydown', { key: 'Escape' });
   assert.equal(panel.hidden, true);
@@ -1871,8 +1901,8 @@ test('opened from the keyboard, the arrow moves focus into the panel; Esc and th
   view.optionsPanel.menuButton.click();
   panel.fire('keydown', { key: 'Escape' });
   assert.equal(panel.hidden, false, 'the menu has the first Esc');
-  // The close button does the same as Esc.
-  view.optionsPanel.close.click();
+  // OK does the same as Esc.
+  view.optionsPanel.ok.click();
   assert.equal(panel.hidden, true);
   assert.equal(active(), arrow);
   // The arrow pressed again from the keyboard closes it, and focus is still on the arrow.
@@ -2164,10 +2194,149 @@ test('the More menu closes with the panel', () => {
   view.optionsPanel.menuButton.click();
   assert.equal(view.optionsPanel.menu.hidden, false);
   assert.equal(view.optionsPanel.menuButton.attrs.get('aria-expanded'), 'true');
-  view.optionsPanel.close.click();
+  view.optionsPanel.ok.click();
   assert.equal(view.optionsPanel.host.hidden, true);
   assert.equal(view.optionsPanel.menu.hidden, true, 'it does not wait, open, for the next time');
   assert.equal(view.optionsPanel.menuButton.attrs.get('aria-expanded'), 'false');
+});
+
+test('the window: OK, Esc or a press anywhere else closes it, and the layer keeps what was typed', () => {
+  const { view, panel } = makeOptionsView(2);
+  const layer = view.panes[0].layers[0];
+  view.panes[0].optsButton.click();
+  assert.equal(panel.hidden, false);
+  // Typing in a box, then a press on another pane: the box is left first, so the value
+  // typed is committed into the layer, and the window closes.
+  const box = control(view, 'smooth_iterations');
+  box.focus();
+  box.value = '4';
+  box.blur = () => {
+    label(view, 'smooth_iterations').parentElement.fire('change', { target: box, type: 'change' });
+    globalThis.document.activeElement = null;
+  };
+  docFire('pointerdown', { target: view.panes[1].head });
+  assert.equal(panel.hidden, true);
+  assert.equal(layer.config.options.smooth_iterations, 4);
+  assert.equal(view.panes[0].state, 'idle', 'nothing is built until Compare');
+  // A press inside it, on the arrow that opened it (its own click toggles it), in the
+  // hover help or in a select's in-page list is not a press away.
+  view.panes[0].optsButton.click();
+  docFire('pointerdown', { target: control(view, 'voxel2_um') });
+  docFire('pointerdown', { target: view.panes[0].optsButton });
+  for (const kind of ['help-pop', 'sel-pop', 'color-pop']) {
+    const popup = new El('div');
+    popup.className = kind;
+    const inside = new El('span');
+    popup.append(inside);
+    docFire('pointerdown', { target: inside });
+  }
+  assert.equal(panel.hidden, false);
+  // OK closes it and gives focus back to the arrow.
+  view.optionsPanel.ok.click();
+  assert.equal(panel.hidden, true);
+  assert.equal(globalThis.document.activeElement, view.panes[0].optsButton);
+  // A press away does not take focus back: it went where the press was.
+  view.panes[0].optsButton.click();
+  docFire('pointerdown', { target: view.panes[1].head });
+  assert.equal(panel.hidden, true);
+  assert.notEqual(globalThis.document.activeElement, view.panes[0].optsButton);
+});
+
+test('the window is placed by what opened it: the arrow, or the chip of the layer All options… came from', () => {
+  const { view, panel } = makeOptionsView(2);
+  const pane = view.panes[0];
+  view.addLayer(pane);
+  view.panes[0].optsButton.click();
+  assert.equal(view.optionsPanel.anchor, pane.optsButton);
+  view.optionsPanel.ok.click();
+  view._openEditor(pane.layers[1]);
+  pane.editor.find((c) => c.tagName === 'button' && c.textContent === 'All options…')[0].click();
+  assert.equal(pane.editor.hidden, true, 'the editor makes way');
+  assert.equal(panel.hidden, false);
+  assert.equal(view.optionsPanel.anchor, pane.layers[1].chip.el);
+  assert.match(view.optionsPanel.title.textContent, /^Pane 1 · layer 2 — /);
+  // Its header's dot is the layer's color.
+  assert.equal(view.optionsPanel.dot.style.background, pane.layers[1].config.color);
+  // Esc gives focus back to that chip's name, which opened the editor.
+  panel.fire('keydown', { key: 'Escape' });
+  assert.equal(panel.hidden, true);
+  assert.equal(globalThis.document.activeElement, pane.layers[1].chip.name);
+  // Removing the layer it shows closes it.
+  view._openEditor(pane.layers[1]);
+  pane.editor.find((c) => c.tagName === 'button' && c.textContent === 'All options…')[0].click();
+  assert.equal(panel.hidden, false);
+  view.removeLayer(pane.layers[1]);
+  assert.equal(panel.hidden, true);
+});
+
+test('the window\'s Technique step picks the layer\'s technique, as its editor does, and follows its name', () => {
+  const { view, panel } = makeOptionsView(2);
+  const layer = view.panes[1].layers[0];
+  view.panes[1].optsButton.click();
+  const select = view.optionsPanel.techSelect;
+  const values = select.options.map((o) => o.value);
+  assert.ok(values.includes('voxel2') && values.includes('custom'));
+  assert.ok(!values.includes('diff'), 'a Difference has no options to show');
+  assert.equal(select.value, 'original');
+  select.value = 'closedcurve';
+  select.fire('change');
+  assert.equal(panel.hidden, false, 'it stays open on the layer');
+  assert.equal(layer.config.tech, 'closedcurve');
+  assert.equal(layer.config.options.method, 'closedcurve');
+  assert.equal(control(view, 'method').value, 'closedcurve');
+  assert.match(view.optionsPanel.title.textContent, /^Pane 2 — Closed curve/);
+  assert.equal(paneSelect(view, 1).value, 'closedcurve', 'the editor\'s picker follows');
+  assert.equal(view.panes[1].state, 'idle');
+  // Custom… is where the window already is: nothing changes.
+  const before = JSON.stringify(layer.config.options);
+  select.value = 'custom';
+  select.fire('change');
+  assert.equal(JSON.stringify(layer.config.options), before);
+  assert.equal(select.value, 'closedcurve');
+  // A tuned knob keeps the technique's name (the method and pathway name it), here as in the editor.
+  edit(view, 'curve_bridge_um', 3, 'change');
+  assert.equal(select.value, layer.config.tech);
+  assert.equal(paneSelect(view, 1).value, layer.config.tech);
+});
+
+test('Expert\'s Most accurate in the window sets that layer to the 3D render\'s most accurate render', () => {
+  const { view, panel, levelBox, statuses } = makeOptionsView(2);
+  levelBox.value = 2;
+  view.panes[0].optsButton.click();
+  const op = view.optionsPanel;
+  assert.equal(op.accurateRow.hidden, true, 'Expert only, as in the 3D render panel');
+  op.levels.children[3].click();
+  assert.equal(op.accurateRow.hidden, false);
+  assert.equal(op.accurate.textContent, 'Most accurate');
+  assert.equal(op.accurate.disabled, false);
+  assert.match(op.accurate.dataset.help, /\(Smooth discs, .*\)\. Compare builds it, this layer only\. On RC1/);
+  assert.doesNotMatch(op.accurate.dataset.help, /Clip IPL|Apply/);
+  const other = JSON.stringify(view.panes[1].layers[0].config.options);
+  op.accurate.click();
+  const layer = view.panes[0].layers[0];
+  const want = co.paneOptions(rp.mostAccurateRender(layer.config.options));
+  assert.deepEqual(layer.config.options, want);
+  assert.equal(layer.config.options.method, 'poisson');
+  assert.equal(layer.config.options.poisson_weight, 32);
+  assert.equal(layer.config.tech, 'poisson');
+  assert.equal(control(view, 'poisson_weight').value, 32);
+  assert.equal(op.techSelect.value, 'poisson');
+  assert.equal(op.accurate.textContent, 'Most accurate ✓');
+  assert.match(op.accurate.dataset.help, /This layer is set to it now\.$/);
+  assert.equal(JSON.stringify(view.panes[1].layers[0].config.options), other, 'only that layer');
+  assert.equal(view.panes[0].state, 'idle', 'nothing is built until Compare');
+  assert.equal(panel.hidden, false);
+  assert.match(statuses.at(-1)[0], /^Pane 1 is set to the most accurate render: .* Press Compare to rebuild\.$/);
+  // A tuned knob takes the check mark away.
+  edit(view, 'poisson_weight', 8, 'change');
+  assert.equal(op.accurate.textContent, 'Most accurate');
+  // Without MeshLab on the server it is grayed and does nothing.
+  const bare = makeOptionsView(1, { caps: () => ({ meshlabOff: true }) }).view;
+  bare.panes[0].optsButton.click();
+  const before = JSON.stringify(bare.panes[0].layers[0].config.options);
+  assert.equal(bare.optionsPanel.accurate.disabled, true);
+  bare._mostAccurate();
+  assert.equal(JSON.stringify(bare.panes[0].layers[0].config.options), before);
 });
 
 test('a view without the panel in the page still compares: no arrow, the presets work', async () => {
@@ -3060,7 +3229,7 @@ test('the toolbar Error toggle paints every solid layer of every pane and half-t
   assert.equal(toggle.indeterminate, false);
 });
 
-test('the error map is red where the render is too big, blue where it is too small, gray where they agree', async () => {
+test('the error map is red where the render is too big, blue where it is too small, faint gray where they agree', async () => {
   resetServer({ deviationScale: 0.3 });
   const { view } = makeView(1);
   const pane = view.panes[0];
@@ -3069,8 +3238,9 @@ test('the error map is red where the render is too big, blue where it is too sma
   tick(view, 0);
   await idle(view);
   const colors = pane.renderer.colors.get(layer.key);
-  assert.ok(colors && colors.length === 9, 'a color per vertex');
-  const rgb = (buf, i) => Array.from(buf.slice(3 * i, 3 * i + 3));
+  assert.ok(colors && colors.length === 12, 'a color and an opacity per vertex');
+  const rgb = (buf, i) => Array.from(buf.slice(4 * i, 4 * i + 3));
+  const alpha = (buf, i) => buf[4 * i + 3];
   const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
   // +0.1 of 0.3: a third of the way from gray to red; 0: the ramp's gray; -0.3: full blue.
   const [gray, blue, red] = [[0.85, 0.87, 0.90], [0.23, 0.45, 0.92], [0.86, 0.22, 0.22]];
@@ -3078,17 +3248,22 @@ test('the error map is red where the render is too big, blue where it is too sma
   assert.ok(near(rgb(colors, 2), blue), `too small: ${rgb(colors, 2)}`);
   assert.ok(near(rgb(colors, 0), gray.map((g, c) => g + (red[c] - g) / 3)), `too big: ${rgb(colors, 0)}`);
   assert.ok(rgb(colors, 0)[0] > rgb(colors, 0)[2], 'red over blue');
-  // The rim point the render does not enclose is blue.
+  // Faint where they agree (2.68.0: 0.125), solid from half the scale out, linear between.
+  assert.ok(Math.abs(alpha(colors, 1) - 0.125) < 1e-6, `on the annotations: ${alpha(colors, 1)}`);
+  assert.equal(alpha(colors, 2), 1);
+  assert.ok(Math.abs(alpha(colors, 0) - (0.125 + 0.875 * (1 / 3) / 0.5)) < 1e-6, `a third: ${alpha(colors, 0)}`);
+  // The rim point the render does not enclose is blue, with its opacity too.
   const rim = pane.renderer.pointColors.get(layer.key);
+  assert.equal(rim.length % 4, 0);
   assert.ok(rim[2] > rim[0], `a rim the surface stops short of is blue: ${Array.from(rim)}`);
-  // The legend: blue to red about 0, the shares on each side, the scale both ways.
+  // The legend: blue to red about 0, faint in the middle, the shares on each side, the scale both ways.
   const refs = layer.legendRefs;
-  assert.equal(layer.legend.children[0].style.background, ep.SIGNED_GRADIENT);
+  assert.equal(layer.legend.children[0].style.background, ep.SIGNED_FAINT_GRADIENT);
   assert.equal(refs.left.textContent, '−0.30');
   assert.equal(refs.pin.value, '0.30');
   assert.match(refs.middle.textContent, /too small · 0 · too big/);
   assert.match(refs.stats.textContent,
-    /^too big 50 % \(mean 0\.100\) · too small 0\.4 % \(mean 0\.300\) · within ±0\.035 µm 50 % · buried 20 % \(gray, not scored\)\n/);
+    /^too big 50 % \(mean 0\.100\) · too small 0\.4 % \(mean 0\.300\) · within ±0\.035 µm 50 % · buried 20 % \(faint, not scored\)\n/);
   assert.match(refs.stats.textContent, /surface→annotation 0\.100/);
   // Pinned, both ends follow.
   refs.pin.value = '0.6';
@@ -3215,10 +3390,15 @@ test('the options panel edits the layer being edited, and says which', () => {
   assert.equal(pane.layers[1].config.options.curve_bridge_um, 3);
   assert.notEqual(pane.layers[0].config.options.curve_bridge_um, 3, 'the other layer is untouched');
   assert.equal(pane.layers[0].state, 'idle');
-  // Opening the editor on the first layer moves the panel to it.
+  // The window is that layer's: opening the editor on the first layer closes it (in the
+  // page, the click on the chip already did), and the first layer's All options… opens it there.
   view._openEditor(pane.layers[0]);
+  assert.equal(panel.hidden, true);
+  pane.editor.find((c) => c.tagName === 'button' && c.textContent === 'All options…')[0].click();
+  assert.equal(panel.hidden, false);
   assert.match(view.optionsPanel.title.textContent, /^Pane 1 · layer 1 — Voxel remesh$/);
   assert.equal(control(view, 'method').value, 'cylinder');
+  assert.equal(view.optionsPanel.techSelect.value, 'voxel2');
   // A single-layer pane is named as it always was.
   headClick(view, 1);
   view.panes[1].optsButton.click();

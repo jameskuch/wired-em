@@ -137,6 +137,53 @@ export function signedErrorColorAt(value, scale) {
   return Array.from(signedErrorColors([value], scale));
 }
 
+// -- faint where it agrees (2.68.0) ------------------------------------------------
+
+/**
+ * How opaque Render compare's map by side draws surface that agrees with the
+ * annotations: 0.125 (the user's, 2026-12-12), so the red and the blue read through
+ * it and past it.  A vertex at 0 is this faint, one at `SOLID_AT` of the scale or
+ * more (either side) is solid, and linearly between, so the ramp's gray turns
+ * opaque as it turns red or blue.
+ */
+export const AGREE_OPACITY = 0.125;
+export const SOLID_AT = 0.5;
+
+/** The map by side's opacity at a signed distance (NaN and the infinite are solid, as they are red). */
+export function signedErrorAlpha(value, scale) {
+  const t = Number.isNaN(value) ? Infinity : Math.abs(value / scale);
+  if (!(t < SOLID_AT)) return 1;
+  return AGREE_OPACITY + (1 - AGREE_OPACITY) * (t / SOLID_AT);
+}
+
+/**
+ * `signedErrorColors` with each color's opacity: four numbers a vertex (sRGB 0..1
+ * and alpha), the form `Renderer3D.setMesh({ vertexColors })` and `setPoints` draw
+ * faint where alpha is under 1.
+ */
+export function signedErrorPaint(values, scale, out = null) {
+  const n = values.length;
+  const rgba = out && out.length === n * 4 ? out : new Float32Array(n * 4);
+  const rgb = signedErrorColors(values, scale);
+  for (let i = 0; i < n; i += 1) {
+    rgba[4 * i] = rgb[3 * i];
+    rgba[4 * i + 1] = rgb[3 * i + 1];
+    rgba[4 * i + 2] = rgb[3 * i + 2];
+    rgba[4 * i + 3] = signedErrorAlpha(values[i], scale);
+  }
+  return rgba;
+}
+
+/** The map by side as its legend bar draws it: faint in the middle, solid from `SOLID_AT` out. */
+export const SIGNED_FAINT_GRADIENT = (() => {
+  const [neg, mid, pos] = SIGNED_STOPS;
+  const mix = (end) => mid.map((m, c) => m + (end[c] - m) * SOLID_AT);
+  const rgba = (rgb, a) => `rgba(${rgb.map((c) => Math.round(c * 255)).join(',')},${a})`;
+  const at = (1 - SOLID_AT) * 50;
+  return `linear-gradient(to right, ${rgba(neg, 1)} 0%, ${rgba(mix(neg), 1)} ${at}%, `
+    + `${rgba(mid, AGREE_OPACITY)} 50%, ${rgba(mix(pos), 1)} ${100 - at}%, ${rgba(pos, 1)} 100%)`;
+})();
+
 // -- which part of the error: total, sideways or along Z ------------------------
 
 export const METRICS = Object.freeze(['abs', 'lateral', 'axial']);

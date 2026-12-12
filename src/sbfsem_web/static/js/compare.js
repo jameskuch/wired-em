@@ -59,8 +59,8 @@ import {
   RENDER_REQUIRES, MESH_OPTION_KEYS, CURVE_METHODS, matchPreset, presetOptions,
   curvePixelSeed, techniqueDefaults, hybridPathwayFor, DEFAULT_RENDER,
 } from './renderoptions.js';
-import { techniqueGroups } from './renderpanel.js';
-import { SIGNED_GRADIENT, signedErrorColors } from './errorpaint.js';
+import { mostAccurateRender, techniqueGroups } from './renderpanel.js';
+import { SIGNED_FAINT_GRADIENT, signedErrorPaint } from './errorpaint.js';
 import {
   OptionsPanel, paneOptions, presetById, geometryOf, techniqueName, copyTuning, resetOptions,
   saveTuning,
@@ -271,20 +271,31 @@ export class CompareView {
     this.onContextMenu = onContextMenu || null;
     this.fitPixel = fitPixel || null;
     this.onPivotOff = onPivotOff || null;
-    // The pane whose options the panel shows, and whether the panel is up.  The
-    // layer it edits is that pane's `editing` layer.
+    // The pane whose options the window shows, and whether it is up.  The layer it
+    // edits is that pane's `editing` layer, and it is that one layer's (`_optionsFor`):
+    // another layer in its place closes it.
     this.focus = 0;
     this._optionsOpen = false;
+    this._optionsFor = null;
+    this._optionsFrom = null;   // what opened it: where it is placed, and where focus goes back
     const host = panel || grid.parentElement?.querySelector?.('#panel-compare-options') || null;
     this.optionsPanel = host ? new OptionsPanel(host, {
       caps: () => this.caps() || {},
       estimates: estimates || null,
       onInput: (key, event) => this._optionsEdited(key, event),
+      onTechnique: (value) => this._panelTechnique(value),
       onBridge: (id) => this._bridge(id),
+      onAccurate: () => this._mostAccurate(),
       onPick: (set) => this._fixPicked(set),
-      onClose: () => this._closeFromPanel(),
+      onClose: (how) => this._closeFromPanel(how),
       level: level || null,
     }) : null;
+    // Its Technique step lists the editor's techniques but Difference, which has no options.
+    if (this.optionsPanel?.techSelect) {
+      const select = this.optionsPanel.techSelect;
+      this._fillTechniques(select, 'voxel2');
+      for (const option of [...select.options]) if (option.value === 'diff') option.remove();
+    }
     // The toolbar's one-line account of every pane (ready, working, failed).
     this.summaryEl = summary || grid.parentElement?.querySelector('.compare-summary') || null;
     // The toolbar's Error toggle: error paint on every solid surface layer, and back.
@@ -888,16 +899,17 @@ export class CompareView {
 
     pane.optsButton = null;
     if (!this._isDiff(pane) && this.optionsPanel) {
-      // The layer's render options: the same controls as the 3D render panel, in
-      // one panel under the focused pane.
+      // The layer's render options: the same controls as the 3D render panel, in a
+      // window of their own over the page, under this arrow.
       const arrow = el('button', 'compare-opts');
       arrow.type = 'button';
       arrow.setAttribute('aria-controls', 'panel-compare-options');
+      arrow.setAttribute('aria-haspopup', 'dialog');
       arrow.setAttribute('aria-label', `Render options of pane ${pane.index + 1}`);
-      help(arrow, 'Show the render options of the layer being edited: the same controls as the 3D '
-        + 'render panel, for this layer only. Nothing rebuilds as you edit; press Compare.');
-      // A click with no mouse behind it (Enter or Space) has no click count.
-      arrow.addEventListener('click', (event) => this._toggleOptions(pane, { keyboard: event?.detail === 0 }));
+      help(arrow, 'Open the render options of the layer being edited, in a window over the page: '
+        + 'the same controls as the 3D render panel, for this layer only. Nothing rebuilds as you '
+        + 'edit; OK or a click away closes it and the layer keeps them; press Compare.');
+      arrow.addEventListener('click', () => this._toggleOptions(pane));
       pane.optsButton = arrow;
       head.append(arrow);
       this._syncArrow(pane);
@@ -1162,11 +1174,16 @@ export class CompareView {
       row('', pane.moveLeft, pane.moveRight, pane.duplicateButton, pane.removeButton);
       row('', pane.retryButton);
       if (this.optionsPanel) {
-        const all = textButton('All options…', '', 'Open the render options of this layer: every '
-          + 'knob the 3D render has, for this layer only.');
+        const all = textButton('All options…', '', 'Open the render options of this layer in a '
+          + 'window over the page: every knob the 3D render has, for this layer only. OK, Esc or a '
+          + 'click anywhere else closes it, and the layer keeps what you set (Compare builds it).');
         all.addEventListener('click', () => {
+          const shown = this._editingLayer(pane);
           this._closePop();
-          this._toggleOptions(pane, { keyboard: false, open: true });
+          // Under the layer's chip: the editor it was opened from has gone.
+          this._toggleOptions(pane, {
+            open: true, from: shown.chip?.el ?? pane.head, back: shown.chip?.name ?? null,
+          });
         });
         row('', all);
       }
@@ -1554,6 +1571,7 @@ export class CompareView {
     for (const pane of this.panes) {
       if (pane.techSelect) this._gateTechniques(pane.techSelect, this._editingLayer(pane));
     }
+    if (this.optionsPanel?.techSelect) this._gateTechniques(this.optionsPanel.techSelect);
     const shown = this._optionsLayer();
     if (shown && this.optionsPanel?.open) this.optionsPanel.refreshCaps(this._layerOptions(shown));
   }
@@ -1634,16 +1652,19 @@ export class CompareView {
     if (value === 'custom') {
       // Not a technique to switch to (the name follows the options): it takes
       // you to the options, which is where a combination no preset names is made.
-      pane.techSelect.value = config.tech;
-      if (config.tech !== 'diff') this._setOptionsOpen(true);
+      if (pane.techSelect) pane.techSelect.value = config.tech;
+      if (config.tech !== 'diff') {
+        this._closePop();
+        this._toggleOptions(pane, { open: true, from: layer.chip?.el ?? pane.head, back: layer.chip?.name ?? null });
+      }
       return;
     }
     if (value === 'diff') {
-      if (pane.layers.length > 1) { pane.techSelect.value = config.tech; return; }
+      if (pane.layers.length > 1) { if (pane.techSelect) pane.techSelect.value = config.tech; return; }
       config.tech = 'diff';
     } else {
       const preset = presetById(value);
-      if (!preset) { pane.techSelect.value = config.tech; return; }
+      if (!preset) { if (pane.techSelect) pane.techSelect.value = config.tech; return; }
       config.options = paneOptions(presetOptions(preset));
       config.seededPixel = null;
       config.pixelChosen = false;
@@ -1701,7 +1722,7 @@ export class CompareView {
     if (!pane.optsButton) return;
     const on = !!this.optionsPanel?.open && this._optionsPane() === pane;
     pane.optsButton.setAttribute('aria-expanded', String(on));
-    pane.optsButton.textContent = on ? '▼' : '▲';
+    pane.optsButton.textContent = on ? '▴' : '▾';
   }
 
   /**
@@ -1717,27 +1738,48 @@ export class CompareView {
   }
 
   /**
-   * The pane's arrow: open the panel on it, or close it when it is already there.
-   * Opened from the keyboard, the panel is a long way on in the tab order (after
-   * every pane's header), so focus goes to it: Tab then starts at its first control.
+   * The pane's arrow, or the editor's All options…: open the window on the layer
+   * being edited, under `from` (the arrow, unless told), or close it when the arrow
+   * that opened it is pressed again.  Focus goes into it, to its technique: it is a
+   * long way on in the tab order.  `back` is where focus goes when it closes (the
+   * arrow, unless told).
    */
-  _toggleOptions(pane, { keyboard = false, open = false } = {}) {
+  _toggleOptions(pane, { open = false, from = null, back = null } = {}) {
     if (this._isDiff(pane) || this._editingLayer(pane).config.tech === 'diff') return;
     if (this._optionsOpen && this.focus === pane.index && !open) {
       this._optionsOpen = false;
-    } else {
-      this.focus = pane.index;
-      this._optionsOpen = true;
+      this._syncOptions();
+      return;
     }
-    this._syncOptions();
-    if ((keyboard || open) && this._optionsOpen) this.optionsPanel?.focusFirst();
+    this.focus = pane.index;
+    this._optionsOpen = true;
+    this._optionsFor = this._editingLayer(pane);
+    this._optionsFrom = { anchor: from ?? pane.optsButton ?? pane.head, back: back ?? pane.optsButton };
+    this._syncOptions({ place: true });
+    if (this._optionsOpen) this.optionsPanel?.focusFirst();
   }
 
-  /** The panel's close button or Esc: close it and give focus back to the arrow it came from. */
-  _closeFromPanel() {
-    const arrow = this.panes[this.focus]?.optsButton;
+  /**
+   * OK, Esc or a click away: commit what is being typed, close the window (the layer
+   * keeps every setting: they went into it as they were made), and give focus back to
+   * what opened it -- not after a click away, which put it where it was clicked.
+   */
+  _closeFromPanel({ away = false } = {}) {
+    if (!this._optionsOpen) return;
+    this.optionsPanel?.commit();
+    const back = this._optionsFrom?.back;
     this._setOptionsOpen(false);
-    arrow?.focus?.();
+    if (!away) back?.focus?.();
+  }
+
+  /** A technique picked in the window's Technique step: as picked in the layer's editor. */
+  _panelTechnique(value) {
+    const layer = this._optionsLayer();
+    if (!layer || !this._optionsOpen) return;
+    // Custom… is where the window already is: nothing to switch to.
+    if (value !== 'custom') this._techniquePicked(layer, value);
+    // Picked or refused, the step shows the layer's technique.
+    if (this._optionsOpen) this._syncOptions();
   }
 
   /** Open or close the panel on the focused pane. */
@@ -1750,18 +1792,25 @@ export class CompareView {
    * Bring the panel, the arrows and the focus accent in line with `this.focus`
    * and `this._optionsOpen`; point the panel at the focused pane's editing layer.
    */
-  _syncOptions() {
+  _syncOptions({ place = false } = {}) {
     const panel = this.optionsPanel;
     const layer = this._optionsLayer();
-    // The panel belongs to a layer with options: a Difference (or no pane at all,
-    // once the pane count shrinks past the focus) closes it, and it stays closed
-    // until an arrow opens it again, not when some header is touched later.
-    if (!layer) this._optionsOpen = false;
+    // The window belongs to one layer with options: a Difference (or no pane at all,
+    // once the pane count shrinks past the focus) closes it, and so does another layer
+    // in its place (another pane focused, another chip's editor opened, the layer
+    // removed); it stays closed until it is opened again, not when some header is
+    // touched later.
+    if (!layer || (this._optionsFor && layer !== this._optionsFor)) this._optionsOpen = false;
     const open = !!panel && this._optionsOpen;
-    if (panel) panel.show(open);
+    if (!open) {
+      this._optionsFor = null;
+      this._optionsFrom = null;
+    }
+    if (panel) panel.show(open, place && open ? { anchor: this._optionsFrom?.anchor } : {});
     if (open) {
       panel.bind({
         title: this._paneName(layer), options: this._layerOptions(layer), record: this._compareRecord(),
+        tech: layer.config.tech, color: layer.config.color,
       });
     }
     for (const p of this.panes) {
@@ -1791,6 +1840,7 @@ export class CompareView {
     this._deriveTech(layer);
     this.optionsPanel.update({
       options: layer.config.options, record: this._compareRecord(), title: this._paneName(layer),
+      tech: layer.config.tech,
     });
     // Typing is never rewritten under the cursor; a committed value is shown as it will be built.
     if (event?.type === 'change') this.optionsPanel.write(layer.config.options);
@@ -1815,6 +1865,7 @@ export class CompareView {
     this.optionsPanel.write(layer.config.options);
     this.optionsPanel.update({
       options: layer.config.options, record: this._compareRecord(), title: this._paneName(layer),
+      tech: layer.config.tech,
     });
     this._syncEditor(layer.pane);
     this._touch(layer);
@@ -1839,6 +1890,16 @@ export class CompareView {
     this._touch(layer);
     this._syncOptions();
     this.onStatus(`${message} Press Compare to rebuild.`);
+  }
+
+  /** Expert's Most accurate, for the layer the window edits: Screened Poisson, Fit α 32,
+   * nothing that moves an annotation (renderpanel.js mostAccurateRender, as in the 3D render). */
+  _mostAccurate() {
+    const layer = this._optionsLayer();
+    if (!layer || this.caps()?.meshlabOff) return;
+    this._setLayerOptions(layer, mostAccurateRender(this._layerOptions(layer)),
+      `${this._where(layer)} is set to the most accurate render: Screened Poisson, Fit α 32.`,
+      { pixelChosen: false });
   }
 
   /** A bridge in the panel's More menu, for the layer the panel edits. */
@@ -2757,13 +2818,15 @@ export class CompareView {
     // stay in its layer color whenever the map is off.
     // By side (2.63.0): red where the surface is outside the annotations (too
     // big), blue inside them (too small); a server that sent no sides gets the
-    // old gray-to-red ramp of the distance alone.
+    // old gray-to-red ramp of the distance alone.  Where they agree it is faint
+    // (2.68.0: the gray at 0.125 opacity, solid from half the scale out), surface
+    // and rim points alike, so the red and the blue read through it.
     const signed = signedMap(dev, layer.mesh);
-    this._drawSurface(layer, signed ? signedErrorColors(dev.vertex_signed_um, scale)
+    this._drawSurface(layer, signed ? signedErrorPaint(dev.vertex_signed_um, scale)
       : errorColors(dev.vertex_um, scale), { keepCamera: true });
     const rimSigned = signed && dev.rim_signed_um?.length === dev.rim_um?.length;
     pane.renderer.setPoints(layer.key, dev.rim_xyz, rimSigned
-      ? signedErrorColors(dev.rim_signed_um, scale) : errorColors(dev.rim_um, scale));
+      ? signedErrorPaint(dev.rim_signed_um, scale) : errorColors(dev.rim_um, scale));
     // The points are a new object, visible until told otherwise: the style just applied to the
     // surface did not reach them, so a hidden layer would show its rim points on nothing.
     pane.renderer.setStyle(layer.key, { visible: layer.config.visible });
@@ -2788,7 +2851,7 @@ export class CompareView {
         + (side.too_small_mean_um != null ? ` (mean ${side.too_small_mean_um.toFixed(3)})` : '')
         + ` · within ±${side.tolerance_um.toFixed(3)} µm`
         + ` ${percentText(Math.max(0, 1 - side.too_big_share - side.too_small_share))}`
-        + (side.hidden_share > 0 ? ` · buried ${percentText(side.hidden_share)} (gray, not scored)` : '')
+        + (side.hidden_share > 0 ? ` · buried ${percentText(side.hidden_share)} (faint, not scored)` : '')
       : '';
     const statsText = d
       ? (sideText ? `${sideText}\n` : '')
@@ -2805,13 +2868,14 @@ export class CompareView {
     const statsHelp = !d ? '' : sides
       ? 'Red is where the render is too big: the surface lies outside the annotations. '
         + 'Blue is where it is too small: the surface lies inside them, short of their rims. '
-        + 'Gray is where they agree. The annotations are taken as a solid: every disc and traced '
+        + 'Where they agree it is gray and faint (0.125 opacity, solid from half the scale out), so the '
+        + 'red and the blue read through it. The annotations are taken as a solid: every disc and traced '
         + 'outline filled, and as thick as half the gap between annotated sections above and below '
         + 'its plane, so a stack of them is one body. A vertex outside that solid is too big by its '
         + 'distance to it; one inside is too small by how far it is from the solid\'s nearest open '
         + 'face (its rim, or its top or bottom where the next section has no annotation over it). '
         + 'Surface buried inside the render itself (a tube inside the soma, one piece inside '
-        + 'another) cannot be seen and is drawn gray, not scored. '
+        + 'another) cannot be seen and is drawn as where they agree, faint, and not scored. '
         + 'The points are samples along every annotation\'s rim: red where the render encloses the '
         + 'rim (the surface passes outside it), blue where it does not (the surface stops short), '
         + 'by their distance to the surface. '
@@ -2832,7 +2896,7 @@ export class CompareView {
       layer.legend.replaceChildren();
       const bar = document.createElement('div');
       bar.className = 'diff-bar';
-      bar.style.background = sides ? SIGNED_GRADIENT : ERROR_GRADIENT;
+      bar.style.background = sides ? SIGNED_FAINT_GRADIENT : ERROR_GRADIENT;
       const labels = document.createElement('div');
       labels.className = 'diff-labels';
       const pin = document.createElement('input');

@@ -2491,6 +2491,10 @@ def compareconflicts(c: Chrome, r: Report, ctx):
           asked: window.sbfsem.api.__meshes.slice({builds}).filter((x) => x.id === {ctx.cell}).length }}; }})()""")
     r.check('Compare builds it as typed', built['asked'] >= 1 and not built['coarsened']
             and built['used'] is not None and abs(built['used'] - 0.02) < 1e-6, built)
+    # Pressing Compare was a press away from the options window (2.68.0), which closed it: open it again.
+    r.check('pressing Compare closed the layer\'s options window', js(c, f'{PANE_ROW}.closest("section").hidden'))
+    _click_js(c, _pane_el(0, 'optsButton'))
+    c.wait_for(f'!{PANE_ROW}.closest("section").hidden', 10)
 
     # Closed curve past the server's memory, with Join gaps on: an estimate held to it.
     js(c, r"""(() => {
@@ -2975,6 +2979,87 @@ def comparememory(c: Chrome, r: Report, ctx):
             back and got == {'panes': 3, 'select': '3', 'sync': False, 'synced': False, 'color': '#009e73',
                              'opacity': 0.3, 'annotations': True, 'first': False, 'tube': 'tube', 'shift': True,
                              'z': {'min': 1, 'max': 4}, 'built': False}, got)
+    boot(c, ctx.url)            # a clean page for the next section
+
+
+OPTS_WINDOW = "document.getElementById('panel-compare-options')"
+
+
+def compareoptions(c: Chrome, r: Report, ctx):
+    r.start('compare: a layer\'s options in a window of their own, OK or a click away keeps them (2.68.0)')
+    boot(c, ctx.url)
+    c.emulate('mac', 1440, 900)
+    _compare_tab(c, 2)
+    pane = _pane_el(0)
+    shown = f'!{OPTS_WINDOW}.hidden'
+    # From the layer's editor, through its All options… button: under the layer's chip.
+    _click_js(c, f'{pane}.layers[0].chip.name')
+    c.settle(2)
+    _click_js(c, f"[...{pane}.editor.querySelectorAll('button')].find((b) => b.textContent === 'All options…')")
+    opened = c.wait_for(shown, 5)
+    got = js(c, f"""(() => {{ const w = {OPTS_WINDOW}, v = {COMPARE}, chip = v.panes[0].layers[0].chip.el;
+        const b = w.getBoundingClientRect(), a = chip.getBoundingClientRect();
+        const top = document.elementFromPoint(b.left + b.width / 2, b.top + 20);
+        return {{ editor: v.panes[0].editor.hidden, below: b.top >= a.bottom - 1 && b.top - a.bottom < 12,
+          left: Math.abs(b.left - Math.max(8, a.left)) < 2, fixed: getComputedStyle(w).position === 'fixed',
+          onTop: w.contains(top), inside: b.bottom <= innerHeight && b.right <= innerWidth,
+          parts: [...w.children].map((e) => e.className.split(' ')[0]),
+          steps: [...w.querySelectorAll('.rp-step')].map((e) => e.dataset.step),
+          title: v.optionsPanel.title.textContent, tech: v.optionsPanel.techSelect.value,
+          focus: document.activeElement === v.optionsPanel.techSelect }}; }})()""")
+    r.check('All options… opens a window under the layer\'s chip, over the panes, laid out as the 3D render\'s '
+            'panel (header, levels, steps, foot), its technique focused; the editor makes way',
+            opened and got['editor'] and got['below'] and got['left'] and got['fixed'] and got['onTop']
+            and got['inside'] and got['parts'] == ['rp-head', 'rp-levels', 'rp-body', 'rp-foot']
+            and got['steps'] == ['technique', 'detail', 'connection', 'triangles'] and got['focus']
+            and got['title'].startswith('Pane 1 — '), got)
+    # A value typed and never entered, then a press on the other pane: kept, and the window closes.
+    js(c, f"{COMPARE}.optionsPanel.levels.querySelector('[data-level-pick=\"3\"]').click()")
+    c.settle(2)
+    box = f"{COMPARE}.optionsPanel.form.control('smooth_iterations')"
+    before = js(c, f'{pane}.layers[0].config.options.smooth_iterations')
+    want = 4 if before != 4 else 5
+    _click_js(c, box)
+    js(c, f'{box}.select()')
+    c.send('Input.insertText', text=str(want))
+    c.settle(1)
+    away = _xy(c, f"{_pane_el(1)}.el.querySelector('canvas')", scroll=False)
+    c.click(away[0], away[1] - 60)
+    got = js(c, f"""({{ hidden: {OPTS_WINDOW}.hidden, kept: {pane}.layers[0].config.options.smooth_iterations,
+        built: {pane}.layers[0].task !== null && {pane}.layers[0].task !== undefined }})""")
+    r.check(f'a press away keeps the value typed in Passes ({before} → {want}, no Enter) and closes the window; '
+            'nothing is built until Compare', got == {'hidden': True, 'kept': want, 'built': False}, got)
+    # The pane's arrow opens it under the arrow; OK closes it and gives focus back to the arrow.
+    _click_js(c, f'{pane}.optsButton')
+    c.wait_for(shown, 5)
+    under = js(c, f"""(() => {{ const b = {OPTS_WINDOW}.getBoundingClientRect(),
+        a = {pane}.optsButton.getBoundingClientRect(); return b.top >= a.bottom - 1 && b.top - a.bottom < 12; }})()""")
+    _click_js(c, f'{COMPARE}.optionsPanel.ok')
+    got = js(c, f"""({{ hidden: {OPTS_WINDOW}.hidden, focus: document.activeElement === {pane}.optsButton,
+        expanded: {pane}.optsButton.getAttribute('aria-expanded') }})""")
+    r.check('the arrow opens it under the arrow; OK closes it and gives focus back to the arrow',
+            under and got == {'hidden': True, 'focus': True, 'expanded': 'false'}, [under, got])
+    # Dragged by its header, and Esc closes it.
+    _click_js(c, f'{pane}.optsButton')
+    c.wait_for(shown, 5)
+    start = js(c, f"(() => {{ const b = {OPTS_WINDOW}.getBoundingClientRect(); return [b.left, b.top]; }})()")
+    hx, hy = _xy(c, f'{COMPARE}.optionsPanel.title', scroll=False)
+    mouse = lambda kind, x, y, b, **k: c.send(  # noqa: E731
+        'Input.dispatchMouseEvent', type=kind, x=x, y=y, button='left', buttons=b, **k)
+    mouse('mouseMoved', hx, hy, 0)
+    mouse('mousePressed', hx, hy, 1, clickCount=1)
+    for k in range(1, 11):
+        mouse('mouseMoved', hx + 15 * k, hy + 6 * k, 1)
+        time.sleep(0.01)
+    mouse('mouseReleased', hx + 150, hy + 60, 0, clickCount=1)
+    c.settle(1)
+    end = js(c, f"(() => {{ const b = {OPTS_WINDOW}.getBoundingClientRect(); return [b.left, b.top, b.bottom]; }})()")
+    still = js(c, shown)
+    moved = abs(end[0] - start[0] - 150) < 3 and (abs(end[1] - start[1] - 60) < 3 or end[2] >= js(c, 'innerHeight') - 9)
+    r.check('dragged by its header it follows the pointer (held inside the page) and stays open',
+            moved and still, {'start': start, 'end': end, 'open': still})
+    c.key('Escape')
+    r.check('Esc closes it', js(c, f'{OPTS_WINDOW}.hidden'))
     boot(c, ctx.url)            # a clean page for the next section
 
 
@@ -5732,6 +5817,7 @@ SECTIONS = {
     'conflicts': conflicts,
     'compareconflicts': compareconflicts,
     'compare': compare, 'comparekeys': comparekeys, 'comparestate': comparestate, 'comparememory': comparememory,
+    'compareoptions': compareoptions,
     'comparetoolbar': comparetoolbar,
     'helpmovie': helpmovie,
     'settings': settings,
