@@ -168,11 +168,11 @@
         <button type="button" role="radio" data-level-pick="0"
                 data-help="The technique and the one or two settings that decide its detail and fit. Every cell renders well without touching anything else.">Simple</button><button
                 type="button" role="radio" data-level-pick="1"
-                data-help="Adds what joins and moves: Join bodies and Bridge gaps, Smooth discs and outlines, Smooth surface, Decimate and Face caps, Clip IPL.">Standard</button><button
+                data-help="Adds what joins and moves: Join gaps and Follow links, Smooth discs and outlines, Smooth surface, Decimate and Face caps, Clip IPL.">Standard</button><button
                 type="button" role="radio" data-level-pick="2"
-                data-help="Adds Method and Pathway themselves and every technique's own tuning: blends, kernels, cube fits, curve links, Exact tubes, Tube depth, the post-processing order. Settings the technique ignores show here too, grayed, with the reason in their help.">Advanced</button><button
+                data-help="Adds every technique's own tuning: the junction fillet, curve links, Bridge skips, Exact tubes, Tube depth, the post-processing order. Settings the technique ignores show here too, grayed, with the reason in their help.">Advanced</button><button
                 type="button" role="radio" data-level-pick="3"
-                data-help="Adds the MeshLab finishing passes and their parameters.">Expert</button>
+                data-help="Adds Finish, MeshLab's remeshing of the finished surface under any technique, and its parameters.">Expert</button>
       </div>
       <div id="rp-body" class="rp-body" data-help-side="right">
         <section class="rp-step" data-step="annotations">
@@ -183,7 +183,7 @@
         <section class="rp-step" data-step="technique">
           <h3>Technique</h3>
           <label class="field rp-technique"
-                 data-help="The way the surface is made, by family: held to the annotations (Closed curve, Hybrid, Screened Poisson), smooth (the field methods), smooth and finished in MeshLab, or MATLAB's own. Picking one here sets the panel to that technique at its best (your saved defaults for it, else the recommended values); Apply builds it.">
+                 data-help="The way the surface is made, six techniques by family: smooth (Voxel remesh, the default: one smooth surface for any cell), held to the annotations (Screened Poisson, the closest fit; Closed curve; Hybrid, discs and traced outlines as one surface), or MATLAB's own (Original, Tube). Picking one here sets the panel to that technique at its best (your saved defaults for it, else the recommended values); Apply builds it. It sets what the Method and Pathway controls used to.">
             <select id="rp-technique"></select>
           </label>
           <div class="rp-fields" data-mount="technique"></div>
@@ -208,9 +208,9 @@
                     aria-controls="defaults-menu">More &#9662;</button>
             <div id="defaults-menu" class="menu-pop" hidden>
               <button id="defaults-selected"
-                      data-help="Reset the selected cells to THIS technique's default parameters — your saved defaults for it if you have any, the recommended values otherwise. The technique itself (Method + Pathway) is kept; only its knobs reset. Per-cell display choices (color, opacity, depth coloring, wireframe, skeleton, synapses) are left alone.">Defaults to selected</button>
+                      data-help="Reset the selected cells to THIS technique's default parameters — your saved defaults for it if you have any, the recommended values otherwise. The technique itself is kept; only its knobs reset. Per-cell display choices (color, opacity, depth coloring, wireframe, skeleton, synapses) are left alone.">Defaults to selected</button>
               <button id="defaults-all"
-                      data-help="Reset every loaded cell to THIS technique's default parameters — your saved defaults for it if you have any, the recommended values otherwise. The technique itself (Method + Pathway) is kept; only its knobs reset. Per-cell display choices (color, opacity, depth coloring, wireframe, skeleton, synapses) are left alone.">Defaults to all</button>
+                      data-help="Reset every loaded cell to THIS technique's default parameters — your saved defaults for it if you have any, the recommended values otherwise. The technique itself is kept; only its knobs reset. Per-cell display choices (color, opacity, depth coloring, wireframe, skeleton, synapses) are left alone.">Defaults to all</button>
               <hr>
               <button id="save-tech-defaults"
                       data-help="Remember the current parameters as YOUR defaults for this technique, in this browser. From then on, picking the technique in the toolbar or pressing a Defaults button applies these values instead of the recommended ones. Each technique remembers its own set.">Save technique defaults</button>

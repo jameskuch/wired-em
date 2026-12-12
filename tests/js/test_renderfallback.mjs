@@ -64,26 +64,26 @@ test('the network, a restart, a lost job and a stop are not', () => {
 });
 
 test('one unlinked disc: no disc technique is tried, Closed curve is, then finer', () => {
-  const ladder = fb.fallbacks(preset('voxel'), ONE_DISC, { kind: 'empty' });
+  const ladder = fb.fallbacks(preset('voxel2'), ONE_DISC, { kind: 'empty' });
   assert.deepEqual(names(ladder), ['Closed curve volume', 'Closed curve volume']);
   assert.deepEqual(ladder.map((c) => c.options.pixel_size_um), [0.25, ro.DEFAULT_RENDER.pixel_size_um]);
   assert.match(ladder[0].detail, /linked or not/);
 });
 
 test('a linked disc cell that built nothing: the defaults, Voxel remesh, then Closed curve', () => {
-  const asked = { ...preset('convolution'), conv_support: 2.5 };
+  const asked = { ...preset('original'), smooth_iterations: 7 };
   const ladder = fb.fallbacks(asked, DISCS, { kind: 'empty' });
   assert.deepEqual(names(ladder),
-    ['Convolution surface', 'Voxel remesh', 'Closed curve volume', 'Closed curve volume']);
-  assert.equal(ladder[0].text, 'Convolution surface defaults');
-  assert.equal(ladder[0].options.conv_support, ro.DEFAULT_RENDER.conv_support);
+    ['Original (MATLAB)', 'Voxel remesh', 'Closed curve volume', 'Closed curve volume']);
+  assert.equal(ladder[0].text, 'Original (MATLAB) defaults');
+  assert.equal(ladder[0].options.smooth_iterations, ro.DEFAULT_RENDER.smooth_iterations);
 });
 
 test('the defaults saved in this browser are the ones tried, and said to be', () => {
-  ro.storeTechDefaults({ 'cylinder|convolution': { conv_support: 1.5 } });
+  ro.storeTechDefaults({ 'cylinder|original': { smooth_iterations: 2 } });
   try {
-    const [first] = fb.fallbacks({ ...preset('convolution'), conv_support: 2.5 }, DISCS, { kind: 'empty' });
-    assert.equal(first.options.conv_support, 1.5);
+    const [first] = fb.fallbacks({ ...preset('original'), smooth_iterations: 7 }, DISCS, { kind: 'empty' });
+    assert.equal(first.options.smooth_iterations, 2);
     assert.equal(first.detail, 'the defaults you saved for this technique');
   } finally {
     saved.clear();
@@ -106,12 +106,12 @@ test('the build that failed is never offered again, nor one build twice', () => 
   assert.ok(!signatures.includes(ro.effectiveSignature(preset('voxel2'))));
 });
 
-test('a Voxel size too fine: the size the server says fits comes first', () => {
+test('an Outline detail too fine: the size the server says fits comes first', () => {
   const asked = { ...preset('closedcurve'), pixel_size_um: 0.05 };
   const ladder = fb.fallbacks(asked, MIXED, { kind: 'too-fine', fits: 0.069, measure: 'voxels' });
   assert.equal(ladder[0].options.method, 'closedcurve');
   assert.equal(ladder[0].options.pixel_size_um, 0.069);
-  assert.equal(ladder[0].text, 'Voxel 0.069 µm');
+  assert.equal(ladder[0].text, 'Outline detail 0.069 µm');
 });
 
 test('out of memory: coarser outlines, or the field defaults\' grid', () => {
@@ -124,7 +124,7 @@ test('out of memory: coarser outlines, or the field defaults\' grid', () => {
   assert.equal(field[0].options.pathway, 'voxel2');
 });
 
-test('an outline method that built nothing tries a finer Voxel size first', () => {
+test('an outline method that built nothing tries a finer Outline detail first', () => {
   const ladder = fb.fallbacks({ ...preset('closedcurve'), pixel_size_um: 0.25 }, ONE_DISC, { kind: 'empty' });
   assert.equal(ladder[0].options.method, 'closedcurve');
   assert.equal(ladder[0].options.pixel_size_um, ro.DEFAULT_RENDER.pixel_size_um);
@@ -132,7 +132,7 @@ test('an outline method that built nothing tries a finer Voxel size first', () =
 });
 
 test('what belongs to the cell stays with it', () => {
-  const asked = { ...preset('voxel'), color_by_strata: true, clip_ipl: 0.4, keep_above: false };
+  const asked = { ...preset('voxel2'), color_by_strata: true, clip_ipl: 0.4, keep_above: false };
   for (const c of fb.fallbacks(asked, MIXED, { kind: 'empty' })) {
     assert.equal(c.options.color_by_strata, true);
     assert.equal(c.options.clip_ipl, 0.4);
@@ -146,7 +146,7 @@ test('the words: make-up, what failed, and what to say when nothing built it', (
   assert.equal(fb.makeupText({ n_nodes: 3, n_curve_annotations: 3, n_edges: 2 }),
     '3 annotations (all traced outlines), 2 links');
   assert.equal(fb.makeupText({}), '');
-  assert.equal(fb.failurePhrase({ kind: 'empty' }, preset('voxel')), 'Voxel remesh orig built nothing');
+  assert.equal(fb.failurePhrase({ kind: 'empty' }, preset('original')), 'Original (MATLAB) built nothing');
   assert.equal(fb.failureReason('c162392', { kind: 'empty' }, ONE_DISC), 'c162392 has 1 annotation, no links');
   assert.match(fb.exhaustedNote('c162392', { kind: 'empty' }, ONE_DISC),
     /^no technique could build a surface from c162392 \(1 annotation, no links\); load it again \(↻\)/);
@@ -154,7 +154,7 @@ test('the words: make-up, what failed, and what to say when nothing built it', (
 });
 
 test('a fix\'s button changes only what differs; the controls a failure points at', () => {
-  const asked = preset('voxel');
+  const asked = preset('original');
   const set = fb.changedOptions(asked, preset('closedcurve'));
   assert.equal(set.method, 'closedcurve');
   assert.ok(!('color_by_strata' in set));

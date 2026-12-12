@@ -13,7 +13,7 @@
 
 import { buildRenderForm } from './renderform.js';
 import {
-  FIELD_BY_KEY, TECH_KNOBS, RENDER_PRESETS, normalizeRender, matchPreset,
+  FIELD_BY_KEY, TECH_KNOBS, RENDER_PRESETS, RENDER_SLOTS, normalizeRender, matchPreset,
   fieldState, estimateBuildSeconds, techniqueDefaults, techKey, loadTechDefaults,
   storeTechDefaults, pick, MESH_OPTION_KEYS, CURVE_METHODS,
 } from './renderoptions.js';
@@ -111,14 +111,8 @@ export function humanSeconds(s, { bare = false } = {}) {
 
 // What makes each pathway slow, said when a build is long (the 3D render's chip says the same).
 const COST_HINTS = {
-  voxel: 'Voxel remesh orig rebuilds every segment at least 1.5 µm across from its distance '
-    + 'field, roughly 40% more work than Original.',
-  convolution: 'The convolution surface sums a kernel along every skeleton segment on a '
-    + 'whole-cell grid, the most expensive field. A coarser Fine voxel (0.1 µm) cuts it 4–5×.',
-  ultraliser: 'Ultraliser voxelizes the proxies on a whole-cell grid and then smooths the '
-    + 'contour; a coarser Fine voxel (0.2 µm is its own default) cuts the work several-fold.',
-  voxel2: 'Voxel remesh contours the whole cell as one field at dendrite resolution, at several '
-    + 'times the work of Voxel remesh orig. A coarser Fine voxel (0.1 µm) cuts it 4–5×.',
+  voxel2: 'Voxel remesh contours the whole cell as one field at dendrite resolution. A coarser '
+    + 'Detail µm (0.1 µm) cuts it 4–5×.',
 };
 
 /**
@@ -135,8 +129,8 @@ export function costChip(record, options) {
     if (COST_HINTS[options.pathway] && options.method === 'cylinder') {
       help += ` ${COST_HINTS[options.pathway]}`;
     } else if (options.method === 'closedcurve') {
-      help += ' Halving Voxel size multiplies the grid about eightfold; 0.10 µm is four times '
-        + 'lighter than 0.05 µm.';
+      help += ' Halving Outline detail multiplies the grid about eightfold; 0.10 µm is four '
+        + 'times lighter than 0.05 µm.';
     } else if (options.method === 'poisson') {
       help += ' A coarser Detail µm, or a lower Face cap (which coarsens the automatic '
         + 'detail), builds faster: halving the detail draws about four times the triangles.';
@@ -294,8 +288,11 @@ export class OptionsPanel {
 
   get open() { return !this.host.hidden; }
 
-  /** Move keyboard focus to the panel's first control (the Method box). */
-  focusFirst() { this.form.control('method')?.focus?.(); }
+  /** Move keyboard focus to the panel's first control shown (Method and Pathway never are). */
+  focusFirst() {
+    const key = RENDER_SLOTS.strip.find((k) => this.form.el(k) && !this.form.el(k).hidden);
+    if (key) this.form.control(key)?.focus?.();
+  }
 
   show(open) {
     this.host.hidden = !open;
@@ -378,7 +375,7 @@ export class OptionsPanel {
     if (this.estimates && record?.summary && CURVE_METHODS.has(options.method)) {
       if (held === undefined || held?.pending) {
         return { text: '≈ …', warn: false, over: false,
-          help: 'Asking the server what building this layer at this Voxel size would cost.' };
+          help: 'Asking the server what building this layer at this Outline detail would cost.' };
       }
       const shown = estimateChip([{ name: `c${record.id} · ${record.source}`, estimate: held }]);
       if (shown) {

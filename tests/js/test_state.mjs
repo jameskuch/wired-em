@@ -59,7 +59,7 @@ test('a re-fetch with select: false leaves an unticked cell unticked (Update, Re
 
 test('a cell drawn with other settings keeps them until its annotations change', () => {
   reset();
-  const asked = { method: 'cylinder', pathway: 'voxel' };
+  const asked = { method: 'cylinder', pathway: 'original' };
   const used = { method: 'closedcurve', pathway: 'original', pixel_size_um: 0.25 };
   const first = S.upsertNeuron(detail(1, { n_nodes: 1 }));
   S.setRenderOptions(first.key, used);
@@ -72,7 +72,7 @@ test('a cell drawn with other settings keeps them until its annotations change',
   const grown = S.upsertNeuron(detail(1, { n_nodes: 153, data_stamp: '2026-10-21T17:22:28Z' }),
     { select: false });
   assert.equal(grown.render.method, 'cylinder');
-  assert.equal(grown.render.pathway, 'voxel');
+  assert.equal(grown.render.pathway, 'original');
   assert.equal(grown.fallback, null);
   // A render handed in (a session restored, an undo) is that render, and no fallback.
   grown.fallback = { asked: S.normalizeRender(asked), used, text: 'x' };

@@ -162,7 +162,11 @@ def test_the_settings_are_described_in_the_panels_words():
     assert not rows["pathway"].changed and rows["pathway"].text == "Voxel remesh"
     assert "pixel_size_um" not in rows, "a field the technique hides is not printed"
     assert option_text(field_by_key("voxel2_um"), 0.0) == "0 (automatic)"
-    assert match_preset({"method": "cylinder", "pathway": "voxel2", "meshlab": "qem"}).id == "voxel2_qem"
+    # 2.57.0: a MeshLab Finish is a choice of its own, so the app calls this Voxel remesh;
+    # the retired name is still found when asked for.
+    qem = {"method": "cylinder", "pathway": "voxel2", "meshlab": "qem"}
+    assert match_preset(qem).id == "voxel2"
+    assert match_preset(qem, retired=True).id == "voxel2_qem"
     curve = {r.key: r for r in describe_options({"method": "closedcurve", "pathway": "original"})}
     assert curve["pathway"].inert and not curve["method"].changed
 

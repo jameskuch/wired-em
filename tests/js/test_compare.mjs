@@ -468,6 +468,13 @@ const setTech = (view, i, id) => {
   select.value = id;
   select.fire('change');
 };
+/** Change some of pane `i`'s options as its options panel would (a Finish is no technique of its own). */
+const setOptions = (view, i, changes) => {
+  const layer = view.panes[i].layers[0];
+  layer.config.options = co.paneOptions({ ...layer.config.options, ...changes });
+  view._deriveTech(layer);
+  view._touch(layer);
+};
 const tick = (view, i) => {
   const box = view.panes[i].errorBox;
   box.checked = !box.checked;
@@ -509,8 +516,8 @@ test('error maps are measured from the built snapshot, not from the pane setting
   const { view } = makeView(2);
   await view.build(record);
   const built = view.panes[0].layers[0].builtOptions;
-  // Change the technique AFTER the build, tick error without pressing Compare.
-  setTech(view, 0, 'voxel2_iso');
+  // Change the settings AFTER the build (a MeshLab finish), tick error without pressing Compare.
+  setOptions(view, 0, { meshlab: 'isotropic' });
   assert.equal(view.panes[0].state, 'stale');
   tick(view, 0);
   await idle(view);
@@ -617,8 +624,8 @@ test('a build that fails removes the surface: never yesterday\'s mesh', async ()
   const { view, statuses } = makeView(2);
   await view.build(record);
   assert.ok(view.panes[1].layers[0].mesh);
-  server.failBuild = (opts) => opts.pathway === 'adaptive_taubin';
-  setTech(view, 1, 'adaptive');
+  server.failBuild = (opts) => opts.method === 'curvemesh';
+  setTech(view, 1, 'tube');
   await view.build(record);
   const pane = view.panes[1];
   assert.equal(pane.state, 'error-build');
@@ -680,7 +687,7 @@ test('changing a setting marks the pane out of date; Compare rebuilds only that 
   resetServer();
   const { view } = makeView(3);
   await view.build(record);
-  setTech(view, 1, 'wrap');
+  setTech(view, 1, 'closedcurve');
   assert.equal(view.panes[1].state, 'stale');
   assert.equal(view.panes[1].chip.hidden, false);
   assert.equal(view.panes[1].chip.textContent, 'out of date');
@@ -988,7 +995,7 @@ test('the incident path: stale pane + error tick builds first, then measures tha
   const { view } = makeView(2);
   await view.build(record);
   const mark = server.log.length;
-  setTech(view, 0, 'voxel2_iso');          // settings changed, no Compare pressed
+  setOptions(view, 0, { meshlab: 'isotropic' });   // settings changed, no Compare pressed
   tick(view, 0);                            // error ticked on the stale pane
   assert.equal(server.log.length, mark, 'no request is sent for a surface that was never built');
   await idle(view);
@@ -1035,27 +1042,32 @@ const curveRecord = (type_id = 1) => ({
 test('every pane lists the shared presets, then Custom and Difference; MeshLab follows the server', () => {
   const caps = { meshlabOff: false };
   const { view } = makeView(3, { caps: () => caps });
+  // The six techniques the app offers (2.57.0), in the pickers' order; none it retired.
   const ids = ro.RENDER_PRESETS.map((p) => p.id);
-  assert.equal(ids.length, 14);
+  assert.deepEqual(ids, ['voxel2', 'poisson', 'closedcurve', 'hybrid', 'original', 'tube']);
   for (const i of [0, 1, 2]) {
-    assert.deepEqual(paneSelect(view, i).options.map((o) => o.value), [...ids, 'custom', 'diff']);
+    const listed = paneSelect(view, i).options.map((o) => o.value);
+    assert.deepEqual(listed, [...ids, 'custom', 'diff']);
+    assert.ok(ro.RENDER_RETIRED.every((p) => !listed.includes(p.id)), 'no retired technique is offered');
   }
   assert.ok(paneSelect(view, 0).options.every((o) => !o.disabled));
   caps.meshlabOff = true;
   view.refreshCaps();
   for (const i of [0, 1, 2]) {
     const off = paneSelect(view, i).options.filter((o) => o.disabled).map((o) => o.value);
-    assert.deepEqual(off, ['poisson', 'voxel2_iso', 'voxel2_qem', 'voxel2_poisson']);
-    assert.match(paneSelect(view, i).options.find((o) => o.value === 'voxel2_qem').title, /pymeshlab/);
+    assert.deepEqual(off, ['poisson'], 'Screened Poisson is the one technique that needs MeshLab');
+    assert.match(paneSelect(view, i).options.find((o) => o.value === 'poisson').title, /pymeshlab/);
   }
 });
 
-test('the panes start as the recommended render, the baseline, the tube, a difference, then the rest', () => {
+test('the panes start as the recommended render, the baseline, the tube, a difference, then Closed curve and Hybrid', () => {
   const { view } = makeView(6);
   assert.deepEqual(view.panes.map((p) => p.layers[0].config.tech),
-    ['voxel2', 'original', 'tube', 'diff', 'adaptive', 'wrap']);
+    ['voxel2', 'original', 'tube', 'diff', 'closedcurve', 'hybrid']);
   const pathways = view.panes.map((p) => `${p.layers[0].config.options.method}/${p.layers[0].config.options.pathway}`);
   assert.deepEqual(pathways.slice(0, 3), ['cylinder/voxel2', 'cylinder/original', 'curvemesh/original']);
+  assert.equal(pathways[4].split('/')[0], 'closedcurve');
+  assert.equal(pathways[5], 'hybrid/voxel2', 'Hybrid is the one field');
   // The tube shares the main view's cache entry: it carries no smoothing override.
   assert.equal(view.panes[2].layers[0].config.options.smooth_iterations, ro.DEFAULT_RENDER.smooth_iterations);
   // A pane's options are complete, and never carry the 3D render's clip or coloring.
@@ -1106,7 +1118,7 @@ test('changing the pane count keeps the first panes\' options and toggles', () =
   view.setPaneCount(6);
   assert.equal(view.panes.length, 6);
   assert.deepEqual(view.panes.slice(0, 3).map((p) => JSON.stringify(p.layers[0].config)), before);
-  assert.equal(view.panes[4].layers[0].config.tech, 'adaptive', 'a new pane starts at its default');
+  assert.equal(view.panes[4].layers[0].config.tech, 'closedcurve', 'a new pane starts at its default');
   view.setPaneCount(3);
   assert.deepEqual(view.panes.map((p) => JSON.stringify(p.layers[0].config)), before);
   // The surface is not carried: the new panes show "press Compare".
@@ -1115,28 +1127,38 @@ test('changing the pane count keeps the first panes\' options and toggles', () =
 });
 
 test('choosing a preset fills the pane with that technique at the saved defaults, nothing else', async () => {
-  await withSavedDefaults({ 'cylinder|wrap': { wrap_spacing_um: 0.7, tie_um: 9 } }, () => {
+  await withSavedDefaults({ 'hybrid|voxel2': { voxel2_um: 0.07, tie_um: 9 } }, () => {
     const { view } = makeView(3);
-    setTech(view, 0, 'wrap');
+    setTech(view, 0, 'hybrid');
     const o = view.panes[0].layers[0].config.options;
-    assert.equal(o.pathway, 'wrap');
-    assert.equal(o.wrap_spacing_um, 0.7);
+    assert.equal(o.method, 'hybrid');
+    assert.equal(o.pathway, 'voxel2');
+    assert.equal(o.voxel2_um, 0.07);
     assert.equal(o.tie_um, 9);
-    assert.equal(view.panes[0].layers[0].config.tech, 'wrap');
-    // A MeshLab preset adds its mode on top of the technique's defaults.
-    setTech(view, 1, 'voxel2_qem');
-    assert.equal(view.panes[1].layers[0].config.options.meshlab, 'qem');
-    assert.equal(view.panes[1].layers[0].config.options.pathway, 'voxel2');
-    assert.equal(view.panes[1].layers[0].config.tech, 'voxel2_qem');
-    assert.equal(view.panes[1].layers[0].config.options.clip_ipl, undefined);
+    assert.equal(view.panes[0].layers[0].config.tech, 'hybrid');
+    // Another technique takes its own defaults: Hybrid's saved tuning stays Hybrid's.
+    setTech(view, 1, 'poisson');
+    const p = view.panes[1].layers[0].config.options;
+    assert.equal(p.method, 'poisson');
+    assert.equal(p.voxel2_um, ro.DEFAULT_RENDER.voxel2_um);
+    assert.equal(p.tie_um, ro.DEFAULT_RENDER.tie_um);
+    assert.equal(view.panes[1].layers[0].config.tech, 'poisson');
+    assert.equal(p.clip_ipl, undefined);
   });
-  // Saved defaults that include a MeshLab mode: the select names what is built.
+  // Saved defaults that include a MeshLab finish: it is built, and the select names the technique.
   await withSavedDefaults({ 'cylinder|voxel2': { meshlab: 'isotropic' } }, () => {
     const { view } = makeView(2);
     setTech(view, 1, 'voxel2');
     assert.equal(view.panes[1].layers[0].config.options.meshlab, 'isotropic');
-    assert.equal(view.panes[1].layers[0].config.tech, 'voxel2_iso');
-    assert.equal(paneSelect(view, 1).value, 'voxel2_iso');
+    assert.equal(view.panes[1].layers[0].config.tech, 'voxel2');
+    assert.equal(paneSelect(view, 1).value, 'voxel2');
+  });
+  // A saved finish the app no longer offers (MeshLab's Poisson) is none.
+  await withSavedDefaults({ 'cylinder|voxel2': { meshlab: 'poisson' } }, () => {
+    const { view } = makeView(2);
+    setTech(view, 1, 'voxel2');
+    assert.equal(view.panes[1].layers[0].config.options.meshlab, 'none');
+    assert.equal(view.panes[1].layers[0].config.tech, 'voxel2');
   });
 });
 
@@ -1148,17 +1170,26 @@ test('a view field cannot be put in a pane: Clip IPL and the coloring are pinned
   assert.equal(o.method, 'cylinder');
 });
 
-test('options no preset names read Custom, and picking Custom changes nothing', () => {
+test('options a retired technique named read as the technique they load as, and picking Custom changes nothing', () => {
   const { view } = makeView(2);
   const pane = view.panes[0];
+  // Every combination is one of the app's six techniques now (2.57.0): Wrap loads as Voxel remesh ...
+  pane.layers[0].config.options = co.paneOptions({ ...pane.layers[0].config.options, method: 'cylinder', pathway: 'wrap' });
+  view._deriveTech(pane.layers[0]);
+  assert.equal(pane.layers[0].config.options.pathway, 'voxel2');
+  assert.equal(pane.layers[0].config.tech, 'voxel2');
+  assert.equal(paneSelect(view, 0).value, 'voxel2');
+  // ... and a Hybrid under a retired pathway as Hybrid's one field.
   pane.layers[0].config.options = co.paneOptions({ ...pane.layers[0].config.options, method: 'hybrid', pathway: 'wrap' });
   view._deriveTech(pane.layers[0]);
-  assert.equal(pane.layers[0].config.tech, 'custom');
-  assert.equal(paneSelect(view, 0).value, 'custom');
+  assert.deepEqual([pane.layers[0].config.options.method, pane.layers[0].config.options.pathway], ['hybrid', 'voxel2']);
+  assert.equal(pane.layers[0].config.tech, 'hybrid');
+  assert.equal(paneSelect(view, 0).value, 'hybrid');
   const before = JSON.stringify(pane.layers[0].config.options);
   setTech(view, 0, 'custom');
   assert.equal(JSON.stringify(pane.layers[0].config.options), before);
-  assert.equal(pane.layers[0].config.tech, 'custom');
+  assert.equal(pane.layers[0].config.tech, 'hybrid');
+  assert.equal(paneSelect(view, 0).value, 'hybrid', 'Custom… is not a technique to switch to');
   // Original with MeshLab on is still Original, as in the 3D render's picker.
   pane.layers[0].config.options = co.paneOptions({
     ...pane.layers[0].config.options, method: 'cylinder', pathway: 'original', meshlab: 'isotropic',
@@ -1240,7 +1271,7 @@ function makeOptionsView(count = 4, extra = {}) {
   panel.hidden = true;
   parent.append(grid, summary, panel);
   const statuses = [];
-  const main = { ...ro.DEFAULT_RENDER, pathway: 'wrap', tie_um: 5, wrap_spacing_um: 0.9 };
+  const main = { ...ro.DEFAULT_RENDER, method: 'hybrid', pathway: 'voxel2', tie_um: 5, voxel2_um: 0.09 };
   const view = new CompareView(grid, {
     onStatus: (message, kind) => statuses.push([message, kind]),
     mainSettings: () => { calls.mainReads += 1; return main; },
@@ -1304,9 +1335,15 @@ test('the panel has the same controls as the 3D render, minus Clip IPL', () => {
   const { view } = makeOptionsView(2);
   view.panes[0].optsButton.click();
   const keys = ro.RENDER_FIELDS.filter((f) => f.ui && f.scope === 'geometry').map((f) => f.key);
-  assert.equal(keys.length, 37);   // Smooth surface µm and Exact tubes ° joined them (2.9.0), Tube depth µm 2.49.0, Screened Poisson's three 2.55.0
+  // The 3D render panel's slots, its row and its More menu, are the same controls but Clip IPL.
+  const slotted = [...ro.RENDER_SLOTS.strip, ...ro.RENDER_SLOTS.more].filter((k) => k !== 'clip_ipl');
+  assert.deepEqual([...keys].sort(), [...slotted].sort());
   for (const key of keys) assert.ok(control(view, key), `${key} has a control`);
   assert.equal(control(view, 'clip_ipl'), null);
+  // A knob the schema gives no control (2.57.0: the retired techniques' own) has none here either.
+  for (const f of ro.RENDER_FIELDS.filter((f) => !f.ui && f.scope === 'geometry')) {
+    assert.equal(control(view, f.key), null, `${f.key} has no control`);
+  }
   // Same label and help as the schema gives the main panel.
   for (const key of keys) {
     assert.equal(label(view, key).dataset.help.endsWith(ro.FIELD_BY_KEY[key].help), true, key);
@@ -1345,21 +1382,31 @@ test('typing is not rewritten under the cursor; a committed value shows what wil
   assert.equal(view.panes[0].layers[0].config.options.voxel2_faces, 0);
 });
 
-test('editing method or pathway renames the pane: a preset when one fits, else Custom', () => {
+test('editing method or pathway renames the pane after the technique it builds, never Custom', () => {
   const { view } = makeOptionsView(2);
   view.panes[0].optsButton.click();
-  edit(view, 'pathway', 'wrap', 'change');
-  assert.equal(view.panes[0].layers[0].config.tech, 'wrap');
-  assert.equal(paneSelect(view, 0).value, 'wrap');
-  assert.match(view.optionsPanel.title.textContent, /Wrap \(cube fit\)$/);
+  const layer = view.panes[0].layers[0];
+  edit(view, 'pathway', 'original', 'change');
+  assert.equal(layer.config.tech, 'original');
+  assert.equal(paneSelect(view, 0).value, 'original');
+  assert.match(view.optionsPanel.title.textContent, /Original \(MATLAB\)$/);
   edit(view, 'meshlab', 'isotropic', 'change');
-  assert.equal(view.panes[0].layers[0].config.tech, 'wrap', 'MeshLab on Wrap still reads Wrap');
-  edit(view, 'pathway', 'voxel2', 'change');
-  assert.equal(view.panes[0].layers[0].config.tech, 'voxel2_iso');
+  assert.equal(layer.config.tech, 'original', 'a MeshLab finish on Original still reads Original');
+  edit(view, 'method', 'curvemesh', 'change');
+  assert.equal(layer.config.tech, 'tube');
+  assert.match(view.optionsPanel.title.textContent, /Tube \(curveToMesh\)$/);
+  // Hybrid under the Original pathway is Hybrid's one field.
   edit(view, 'method', 'hybrid', 'change');
-  assert.equal(view.panes[0].layers[0].config.tech, 'custom');
-  assert.equal(paneSelect(view, 0).value, 'custom');
-  assert.match(view.optionsPanel.title.textContent, /Hybrid \(discs \+ curves\) \/ Voxel remesh$/);
+  assert.equal(layer.config.tech, 'hybrid');
+  assert.equal(layer.config.options.pathway, 'voxel2');
+  assert.equal(paneSelect(view, 0).value, 'hybrid');
+  assert.match(view.optionsPanel.title.textContent, /Hybrid \(discs \+ curves\)$/);
+  // A combination no technique names (the Tube under Voxel remesh) builds as Voxel remesh, and says so.
+  edit(view, 'method', 'curvemesh', 'change');
+  assert.deepEqual([layer.config.options.method, layer.config.options.pathway], ['cylinder', 'voxel2']);
+  assert.equal(layer.config.tech, 'voxel2');
+  assert.equal(paneSelect(view, 0).value, 'voxel2');
+  assert.match(view.optionsPanel.title.textContent, /Voxel remesh$/);
 });
 
 test('which controls show follows the pane\'s technique, as in the 3D render', () => {
@@ -1367,27 +1414,27 @@ test('which controls show follows the pane\'s technique, as in the 3D render', (
   view.panes[0].optsButton.click();
   const visible = () => ro.RENDER_FIELDS
     .filter((f) => f.ui && control(view, f.key) && !label(view, f.key).hidden).map((f) => f.key);
-  assert.ok(visible().includes('voxel2_blend_um') && !visible().includes('wrap_blend'));
-  edit(view, 'pathway', 'wrap', 'change');
-  assert.ok(visible().includes('wrap_blend') && !visible().includes('voxel2_blend_um'));
-  edit(view, 'pathway', 'ultraliser', 'change');
-  assert.ok(visible().includes('ultra_smooth') && visible().includes('ultra_soma'));
-  assert.ok(!visible().includes('pixel_size_um'));
+  // Method and Pathway are the technique select's (2.57.0): carried, never shown.
+  assert.ok(!visible().includes('method') && !visible().includes('pathway'));
+  assert.ok(visible().includes('voxel2_blend_um') && !visible().includes('pixel_size_um'));
+  edit(view, 'pathway', 'original', 'change');
+  assert.ok(!visible().includes('voxel2_blend_um') && !visible().includes('tie_um'));
   edit(view, 'method', 'closedcurve', 'change');
   assert.ok(visible().includes('pixel_size_um'));
+  assert.ok(!visible().includes('voxel2_um'), 'a pathway\'s knob is hidden, not greyed, under Closed curve');
   assert.equal(label(view, 'reduce_fraction').classList.contains('inert'), true, 'Decimate is greyed for closed curve');
-  // The visible set of every method, pathway and MeshLab mode is the schema's own.
-  for (const method of ['cylinder', 'curvemesh', 'closedcurve', 'hybrid']) {
-    for (const pathway of ['original', 'wrap', 'voxel2', 'ultraliser']) {
+  // The visible set of every method and pathway is the schema's own, but for the carried two.
+  for (const method of ['cylinder', 'curvemesh', 'closedcurve', 'hybrid', 'poisson']) {
+    for (const pathway of ['original', 'adaptive_taubin', 'voxel2']) {
       view.panes[0].layers[0].config.options = co.paneOptions({ ...view.panes[0].layers[0].config.options, method, pathway });
       view._syncOptions();
-      assert.deepEqual(visible(), ro.visibleKeys(view.panes[0].layers[0].config.options).filter((k) => control(view, k)),
-        `${method}/${pathway}`);
+      assert.deepEqual(visible(), ro.visibleKeys(view.panes[0].layers[0].config.options)
+        .filter((k) => control(view, k) && !ro.FIELD_BY_KEY[k].carried), `${method}/${pathway}`);
     }
   }
 });
 
-test('the MeshLab control and presets are disabled together, with the reason, where the server lacks it', () => {
+test('the MeshLab control and the technique that needs it are disabled together, with the reason, where the server lacks it', () => {
   const caps = { meshlabOff: false };
   const { view } = makeOptionsView(2, { caps: () => caps });
   view.panes[0].optsButton.click();
@@ -1396,7 +1443,9 @@ test('the MeshLab control and presets are disabled together, with the reason, wh
   view.refreshCaps();
   assert.equal(control(view, 'meshlab').disabled, true);
   assert.match(control(view, 'meshlab').title, /pymeshlab/);
-  assert.ok(paneSelect(view, 0).options.find((o) => o.value === 'voxel2_iso').disabled);
+  const poisson = paneSelect(view, 0).options.find((o) => o.value === 'poisson');
+  assert.ok(poisson.disabled);
+  assert.match(poisson.title, /pymeshlab/);
 });
 
 test('the cost chip prices the focused pane on the cell the picker names', () => {
@@ -1426,14 +1475,14 @@ test('Use 3D render settings: the pane takes the panel\'s options, never its cli
   bridge(view, 'main');
   const o = view.panes[0].layers[0].config.options;
   assert.equal(calls.mainReads, 1);
-  assert.equal(o.pathway, 'wrap');
-  assert.equal(o.wrap_spacing_um, 0.9);
+  assert.equal(o.method, 'hybrid');
+  assert.equal(o.voxel2_um, 0.09);
   assert.equal(o.tie_um, 5);
   assert.equal(o.clip_ipl, undefined);
   assert.equal(o.keep_above, true);
   assert.equal(o.color_by_strata, false);
-  assert.equal(view.panes[0].layers[0].config.tech, 'wrap');
-  assert.equal(control(view, 'pathway').value, 'wrap', 'the panel shows it');
+  assert.equal(view.panes[0].layers[0].config.tech, 'hybrid');
+  assert.equal(shown(view, 'voxel2_um'), '0.09', 'the panel shows it');
   assert.equal(view.panes[1].layers[0].config.options.pathway, 'original', 'other panes are untouched');
   assert.match(statuses.at(-1)[0], /3D render panel.*Press Compare/);
 });
@@ -1505,11 +1554,11 @@ test('Copy tuning goes only to the technique panes that use each knob, and never
   assert.equal(meshJobs().length, 3);
 });
 
-test('Reset to technique defaults keeps the technique, MeshLab mode included, and takes your saved tuning', async () => {
+test('Reset to technique defaults keeps the technique, MeshLab finish included, and takes your saved tuning', async () => {
   await withSavedDefaults({ 'cylinder|voxel2': { voxel2_um: 0.07 } }, () => {
     const { view } = makeOptionsView(2);
     view.panes[0].layers[0].config.options = co.paneOptions({
-      ...view.panes[0].layers[0].config.options, voxel2_um: 0.2, tie_um: 3, meshlab: 'poisson', meshlab_depth: 11,
+      ...view.panes[0].layers[0].config.options, voxel2_um: 0.2, tie_um: 3, meshlab: 'qem', meshlab_fraction: 0.4,
     });
     view._deriveTech(view.panes[0].layers[0]);
     view.panes[0].optsButton.click();
@@ -1517,9 +1566,9 @@ test('Reset to technique defaults keeps the technique, MeshLab mode included, an
     const o = view.panes[0].layers[0].config.options;
     assert.equal(o.voxel2_um, 0.07, 'your saved default');
     assert.equal(o.tie_um, ro.DEFAULT_RENDER.tie_um, 'the recommended value');
-    assert.equal(o.meshlab, 'poisson');
-    assert.equal(o.meshlab_depth, ro.DEFAULT_RENDER.meshlab_depth);
-    assert.equal(view.panes[0].layers[0].config.tech, 'voxel2_poisson');
+    assert.equal(o.meshlab, 'qem');
+    assert.equal(o.meshlab_fraction, ro.DEFAULT_RENDER.meshlab_fraction);
+    assert.equal(view.panes[0].layers[0].config.tech, 'voxel2');
     assert.equal(shown(view, 'voxel2_um'), '0.07');
   });
 });
@@ -1691,7 +1740,9 @@ test('opened from the keyboard, the arrow moves focus into the panel; Esc and th
   // Enter or Space (a click with no click count): the panel is far on in the tab order, so go there.
   arrow.fire('click', { detail: 0 });
   assert.equal(panel.hidden, false);
-  assert.equal(active(), control(view, 'method'), 'the first control of the panel');
+  // Method and Pathway are carried, never shown: the first control shown is pane 2's (Original) Passes.
+  assert.equal(label(view, 'method').hidden, true);
+  assert.equal(active(), control(view, 'smooth_iterations'), 'the first control the panel shows');
   // Esc inside the panel closes it and puts focus back on the arrow it came from.
   panel.fire('keydown', { key: 'Escape' });
   assert.equal(panel.hidden, true);
@@ -1763,7 +1814,7 @@ test('a raster typed equal to the seeded one is the user\'s too, and the next ce
   assert.equal(rasterOf(view, 0), 0.25, 'not the vessel\'s 1 um: the user took it over');
 });
 
-test('a Voxel size being typed into the pane form is not written over (review 2026-10-16)', async () => {
+test('an Outline detail being typed into the pane form is not written over (review 2026-10-16)', async () => {
   resetServer();
   const { view } = makeOptionsView(2);
   setTech(view, 0, 'closedcurve');
@@ -1848,7 +1899,7 @@ test('editing any other control does not take the seeded raster over', async () 
   assert.equal(rasterOf(view, 0), 0.25);
   press(view, 0);
   edit(view, 'meshlab', 'none', 'change');
-  assert.equal(view.panes[0].layers[0].config.pixelChosen, false, 'only a typed Voxel size is the user\'s');
+  assert.equal(view.panes[0].layers[0].config.pixelChosen, false, 'only a typed Outline detail is the user\'s');
   setLoaded('i:1', 2);
   await view.build({ ...curveRecord(3), loadGen: 2 });
   assert.equal(rasterOf(view, 0), 1, 'a vessel is seeded at 1 um again');
@@ -1927,7 +1978,7 @@ test('the open panel shows the raster Compare chose for the cell, and what it co
   await view.build(traced);
   assert.equal(shown(view, 'pixel_size_um'), '0.25', 'the open box shows what was built');
   // 0.0675 s per section at 0.05 um scaled to 0.25 um, over the ~415 sections of the cell, times the
-  // server's 5, and a third more for the 5 um Join bodies the viewer starts at (2.6.2): 5.6 s x 1.3.
+  // server's 5, and a third more for the 5 um Join gaps the viewer starts at (2.6.2): 5.6 s x 1.3.
   const chip = view.optionsPanel.chip;
   assert.equal(chip.textContent, '≈ 7 s');
   assert.ok(!chip.classList.contains('warn'), 'a seeded Closed curve pane is not a warning');
@@ -1953,39 +2004,40 @@ test('an empty mesh from Closed curve or Hybrid does not tell the pane to pick C
 
 test('Copy tuning copies only the knobs both panes use: a destination\'s own tuning is not overwritten with hidden defaults', () => {
   const { view } = makeOptionsView(4);
-  // Pane 1: Voxel remesh with a tie gap.  Pane 3 becomes a Wrap tuned to its own Cube size, Ring detail and Blend.
+  // Pane 1: Voxel remesh with a tie gap.  Pane 3 becomes a Hybrid tuned to its own Smooth outlines,
+  // Bridge skips and Follow links, which Voxel remesh hides.
   view.panes[0].layers[0].config.options = co.paneOptions({ ...view.panes[0].layers[0].config.options, tie_um: 7 });
-  setTech(view, 2, 'wrap');
+  setTech(view, 2, 'hybrid');
   view.panes[2].layers[0].config.options = co.paneOptions({
-    ...view.panes[2].layers[0].config.options, wrap_spacing_um: 0.7, ring_arc_um: 0.6, wrap_blend: 3, tie_um: 12,
+    ...view.panes[2].layers[0].config.options, curve_avg_paths: 0.6, curve_bridge_um: 3, curve_link_bridge_um: 12, tie_um: 12,
   });
   press(view, 0);
   bridge(view, 'copy');
-  const wrap = view.panes[2].layers[0].config.options;
-  assert.equal(wrap.tie_um, 7, 'Tie gaps are shown by both: copied');
-  assert.deepEqual([wrap.wrap_spacing_um, wrap.ring_arc_um, wrap.wrap_blend], [0.7, 0.6, 3],
+  const hybrid = view.panes[2].layers[0].config.options;
+  assert.equal(hybrid.tie_um, 7, 'Join gaps are shown by both: copied');
+  assert.deepEqual([hybrid.curve_avg_paths, hybrid.curve_bridge_um, hybrid.curve_link_bridge_um], [0.6, 3, 12],
     'the source does not use these: it only held their hidden defaults');
-  assert.equal(wrap.pathway, 'wrap');
+  assert.equal(hybrid.method, 'hybrid');
   // The same through the pure function: only knobs both use are named.
   const { options, changed } = co.copyTuning(
     co.paneOptions({ ...ro.DEFAULT_RENDER, pathway: 'voxel2', tie_um: 7 }),
-    co.paneOptions({ ...ro.DEFAULT_RENDER, pathway: 'wrap', wrap_spacing_um: 0.7, ring_arc_um: 0.6, wrap_blend: 3 }));
+    co.paneOptions({ ...ro.DEFAULT_RENDER, method: 'hybrid', pathway: 'voxel2', curve_avg_paths: 0.6, curve_bridge_um: 3, curve_link_bridge_um: 12 }));
   assert.deepEqual(changed, ['tie_um']);
-  assert.equal(options.wrap_spacing_um, 0.7);
-  // A knob the destination uses and the source grays out is not copied either: Passes of an Ultraliser pane.
-  const ultra = co.paneOptions({ ...ro.DEFAULT_RENDER, pathway: 'ultraliser', smooth_iterations: 4 });
+  assert.equal(options.curve_avg_paths, 0.6);
+  // A knob the destination uses and the source grays out is not copied either: Passes of a Tube pane.
+  const tube = co.paneOptions({ ...ro.DEFAULT_RENDER, method: 'curvemesh', pathway: 'original', smooth_iterations: 4 });
   const orig = co.paneOptions({ ...ro.DEFAULT_RENDER, pathway: 'original', smooth_iterations: 2 });
-  assert.equal(co.copyTuning(ultra, orig).options.smooth_iterations, 2);
+  assert.equal(co.copyTuning(tube, orig).options.smooth_iterations, 2);
 });
 
-test('Voxel remesh tuning copied onto a Closed curve pane leaves the pane\'s own Voxel size', () => {
+test('Voxel remesh tuning copied onto a Closed curve pane leaves the pane\'s own Outline detail', () => {
   const { view, statuses } = makeOptionsView(3);
   setTech(view, 1, 'closedcurve');
   view.panes[1].layers[0].config.options = co.paneOptions({ ...view.panes[1].layers[0].config.options, pixel_size_um: 0.1 });
   view.panes[1].layers[0].config.pixelChosen = true;
   press(view, 0);
   bridge(view, 'copy');
-  assert.equal(rasterOf(view, 1), 0.1, 'Voxel remesh has no Voxel size to give');
+  assert.equal(rasterOf(view, 1), 0.1, 'Voxel remesh has no Outline detail to give');
   assert.equal(view.panes[1].layers[0].config.pixelChosen, true);
   assert.match(statuses.at(-1)[0], /copied to 1 other pane|No other pane shares/);
 });
@@ -2357,11 +2409,12 @@ test('Compare builds the layers of a pane one after another, each once, and then
   view.addLayer(pane);
   pickTech(view, 0, 1, 'original');
   view.addLayer(pane);
-  pickTech(view, 0, 2, 'wrap');
+  pickTech(view, 0, 2, 'tube');
   await view.build(record);
   assert.equal(meshJobs().length, 3);
   assert.equal(server.maxOpen, 1, 'the layers of one pane never build at the same time');
-  assert.deepEqual(meshJobs().map((c) => c[2].pathway), ['voxel2', 'original', 'wrap']);
+  assert.deepEqual(meshJobs().map((c) => `${c[2].method}/${c[2].pathway}`),
+    ['cylinder/voxel2', 'cylinder/original', 'curvemesh/original']);
   assert.deepEqual(pane.layers.map((l) => l.state), ['ready', 'ready', 'ready']);
   assert.equal(pane.state, 'ready');
   // Each layer draws under its own key, in its place in the order.
@@ -2460,7 +2513,7 @@ test('a technique built before comes from the browser, not the server: back to i
   const { view } = makeView(2);
   await view.build(record);
   assert.equal(meshJobs().length, 2);
-  setTech(view, 0, 'wrap');
+  setTech(view, 0, 'tube');
   await view.build(record);
   assert.equal(meshJobs().length, 3);
   setTech(view, 0, 'voxel2');
@@ -2610,7 +2663,7 @@ test('a layer that failed keeps its failed chip when another layer takes the ban
   view.addLayer(pane);
   pickTech(view, 0, 1, 'original');
   view.addLayer(pane);
-  pickTech(view, 0, 2, 'wrap');
+  pickTech(view, 0, 2, 'tube');
   await view.build(record);
   assert.deepEqual(pane.layers.map((l) => l.state), ['ready', 'error-build', 'ready']);
   assert.equal(pane.state, 'error-build');
@@ -2635,7 +2688,7 @@ test('a layer that failed keeps its failed chip when another layer takes the ban
   assert.equal(pane.state, 'ready');
   // A failure with its banner up: Dismiss clears the layer's failure.
   server.failBuild = () => true;
-  pane.layers[2].config.options = co.paneOptions({ ...pane.layers[2].config.options, wrap_spacing_um: 0.9 });
+  pane.layers[2].config.options = co.paneOptions({ ...pane.layers[2].config.options, surface_smooth_um: 0.3 });
   view._deriveTech(pane.layers[2]);
   await view.build(record);
   assert.equal(pane.layers[2].state, 'error-build');
@@ -2647,13 +2700,13 @@ test('a layer that failed keeps its failed chip when another layer takes the ban
 });
 
 test('two layers failed in one pane: the banner is the last one\'s, Dismiss shows the other, and the status line never names a banner that is not there', async () => {
-  resetServer({ failBuild: (o) => o.pathway === 'original' || o.pathway === 'wrap' });
+  resetServer({ failBuild: (o) => o.pathway === 'original' });   // Original and the Tube
   const { view, statuses } = makeView(1);
   const pane = view.panes[0];
   view.addLayer(pane);
   pickTech(view, 0, 1, 'original');
   view.addLayer(pane);
-  pickTech(view, 0, 2, 'wrap');
+  pickTech(view, 0, 2, 'tube');
   await view.build(record);
   assert.deepEqual(pane.layers.map((l) => l.state), ['ready', 'error-build', 'error-build']);
   const named = () => (banner(pane).hidden ? null : /Pane 1 layer (\d)/.exec(banner(pane).textContent)?.[1]);
@@ -2677,11 +2730,11 @@ test('two layers failed in one pane: the banner is the last one\'s, Dismiss show
   assert.doesNotMatch(says(), /red banner/);
   assert.notEqual(pane.state, 'error-build');
   // Work still going on in the pane keeps its card: a dismissal then re-shows nothing over it.
-  resetServer({ holdBuilds: true, failBuild: (o) => o.pathway === 'wrap' });
+  resetServer({ holdBuilds: true, failBuild: (o) => o.method === 'curvemesh' });
   const held = makeView(1);
   const hp = held.view.panes[0];
   held.view.addLayer(hp);
-  pickTech(held.view, 0, 1, 'wrap');
+  pickTech(held.view, 0, 1, 'tube');
   hp.layers[0].error = { kind: 'build', error: new Error('earlier'), shown: { title: 'earlier', note: '', retry: null } };
   const run = held.view.build(record);
   await until(() => hp.layers[0].state === 'building', 'the first layer');
@@ -2711,7 +2764,7 @@ test('Stop on a pane stops all of its layers; the other panes carry on', async (
   resetServer({ holdBuilds: true });
   const { view } = makeView(2);
   view.addLayer(view.panes[0]);
-  pickTech(view, 0, 1, 'wrap');
+  pickTech(view, 0, 1, 'tube');
   const run = view.build(record);
   await until(() => meshJobs().length === 2, 'both panes building');
   view.panes[0].card.stopButton.click();
@@ -2849,7 +2902,7 @@ test('error paint on two layers of one pane shares one ramp and one scale', asyn
   const { view } = makeView(1);
   const pane = view.panes[0];
   view.addLayer(pane);
-  pickTech(view, 0, 1, 'wrap');
+  pickTech(view, 0, 1, 'tube');
   await view.build(record);
   view.setErrorAll(true);
   await idle(view);
@@ -2882,7 +2935,7 @@ test('the pane count is 1 to 6, panes are added and taken away at the end, and t
   assert.equal(view.panes[1].layers.length, 2);
   assert.equal(view.panes[0].layers[0].config.wire, true);
   assert.deepEqual(view.panes.map((p) => p.layers[0].config.tech),
-    ['voxel2', 'original', 'tube', 'diff', 'adaptive', 'wrap'], 'new panes start at their defaults');
+    ['voxel2', 'original', 'tube', 'diff', 'closedcurve', 'hybrid'], 'new panes start at their defaults');
   assert.equal(view.grid.className, 'compare-grid panes-6');
   assert.deepEqual(view.panes.slice(0, 2).map((p) => p.state), ['ready', 'ready']);
   assert.deepEqual(view.panes.slice(2).map((p) => p.state), ['idle', 'idle', 'idle', 'idle']);
@@ -2917,19 +2970,19 @@ test('the options panel edits the layer being edited, and says which', () => {
   const { view, panel } = makeOptionsView(2);
   const pane = view.panes[0];
   view.addLayer(pane);
-  pickTech(view, 0, 1, 'wrap');
+  pickTech(view, 0, 1, 'hybrid');
   view.panes[0].optsButton.click();
   assert.equal(panel.hidden, false);
-  assert.match(view.optionsPanel.title.textContent, /^Pane 1 · layer 2 — Wrap \(cube fit\)$/);
-  assert.equal(control(view, 'pathway').value, 'wrap');
-  edit(view, 'wrap_spacing_um', 0.6, 'change');
-  assert.equal(pane.layers[1].config.options.wrap_spacing_um, 0.6);
-  assert.notEqual(pane.layers[0].config.options.wrap_spacing_um, 0.6, 'the other layer is untouched');
+  assert.match(view.optionsPanel.title.textContent, /^Pane 1 · layer 2 — Hybrid \(discs \+ curves\)$/);
+  assert.equal(control(view, 'method').value, 'hybrid');
+  edit(view, 'curve_bridge_um', 3, 'change');
+  assert.equal(pane.layers[1].config.options.curve_bridge_um, 3);
+  assert.notEqual(pane.layers[0].config.options.curve_bridge_um, 3, 'the other layer is untouched');
   assert.equal(pane.layers[0].state, 'idle');
   // Opening the editor on the first layer moves the panel to it.
   view._openEditor(pane.layers[0]);
   assert.match(view.optionsPanel.title.textContent, /^Pane 1 · layer 1 — Voxel remesh$/);
-  assert.equal(control(view, 'pathway').value, 'voxel2');
+  assert.equal(control(view, 'method').value, 'cylinder');
   // A single-layer pane is named as it always was.
   headClick(view, 1);
   view.panes[1].optsButton.click();
@@ -2938,7 +2991,7 @@ test('the options panel edits the layer being edited, and says which', () => {
   view._openEditor(pane.layers[1]);
   view.panes[0].optsButton.click();
   bridge(view, 'reset');
-  assert.equal(pane.layers[1].config.options.wrap_spacing_um, ro.DEFAULT_RENDER.wrap_spacing_um);
+  assert.equal(pane.layers[1].config.options.curve_bridge_um, ro.DEFAULT_RENDER.curve_bridge_um);
 });
 
 test('Copy tuning reaches the other layers of the same pane too', () => {
@@ -3391,7 +3444,7 @@ test('unticking error while a stale layer rebuilds for it leaves no card behind 
   const { view } = makeView(1);
   const pane = view.panes[0];
   await view.build(record);
-  setTech(view, 0, 'wrap');                          // stale: ticking error rebuilds it first
+  setTech(view, 0, 'tube');                          // stale: ticking error rebuilds it first
   server.holdBuilds = true;
   tick(view, 0);
   await until(() => pane.layers[0].state === 'building', 'the rebuild');
@@ -3419,7 +3472,7 @@ test('a hidden layer\'s error map draws its rim points hidden too, and showing t
   assert.equal(pane.renderer.points.get(layer.key).visible, true);
   // Rebuilt hidden with the map on, the new points are hidden as well.
   view.setLayerVisible(layer, false);
-  setTech(view, 0, 'wrap');
+  setTech(view, 0, 'tube');
   await view.build(record);
   assert.equal(layer.painted?.deviation, layer.deviation);
   assert.equal(pane.renderer.points.get(layer.key).visible, false);
@@ -3856,14 +3909,14 @@ test('a failed layer\'s banner comes back whenever what covered it goes: work dr
   await run;
 
   // (c) The layer whose banner is up is removed while another is failed.
-  resetServer({ failBuild: (o) => o.pathway === 'original' || o.pathway === 'wrap' });
+  resetServer({ failBuild: (o) => o.pathway === 'original' });   // Original and the Tube
   made = makeView(1);
   view = made.view;
   pane = view.panes[0];
   view.addLayer(pane);
   pickTech(view, 0, 1, 'original');
   view.addLayer(pane);
-  pickTech(view, 0, 2, 'wrap');
+  pickTech(view, 0, 2, 'tube');
   await view.build(record);
   assert.ok(pane.bannerLayer === pane.layers[2]);
   const second = pane.layers[1];
@@ -3895,7 +3948,7 @@ test('a failure is not shown over work or over a banner that is up, and the firs
   view.addLayer(pane);
   pickTech(view, 0, 1, 'original');
   view.addLayer(pane);
-  pickTech(view, 0, 2, 'wrap');
+  pickTech(view, 0, 2, 'hybrid');
   await view.build(record);                      // all three are built, and current
   // Layers 2 and 3 failed (measurements: a Compare does not clear those, and these are not rebuilt by it).
   pane.layers[1].error = failedAt('second');
@@ -4001,7 +4054,7 @@ test('Reset view and Save picture give the keyboard back to the tools button, as
 
 // -- settings that will not build as set -------------------------------------------------
 
-/** A whole-cell field estimate: a typed Fine voxel of 0.03 um that a Face cap of 400,000 holds to 0.0763
+/** A whole-cell field estimate: a typed Detail of 0.03 um that a Face cap of 400,000 holds to 0.0763
  * (RPC1 c430 under Voxel remesh, as the server answered on 2026-10-20). */
 const heldField = () => ({
   applies: false, peak_mb: 1288,
@@ -4016,7 +4069,7 @@ const heldField = () => ({
 });
 /** A field estimate that builds as typed. */
 const fitsField = () => ({ applies: false, field: { applies: true, typed: true, coarsened: false } });
-/** A Closed curve estimate past the server's memory at 0.006 um, Join bodies included. */
+/** A Closed curve estimate past the server's memory at 0.006 um, Join gaps included. */
 const overCurve = () => ({
   applies: true, method: 'closedcurve', pixel_size_um: 0.006, voxels: 1e7, faces: 8e6, triangles: 1.5e7,
   peak_mb: 9000, serve_mb: 4500, server_mb: 13500, json_mb: 540, tab_mb: 900, seconds: 240,
@@ -4048,7 +4101,7 @@ async function conflictView(answer) {
   return { ...made, asked, cell };
 }
 
-test('a pane\'s options mark a typed Fine voxel the Face cap holds coarser, and a fix changes that layer only', async () => {
+test('a pane\'s options mark a typed Detail µm the Face cap holds coarser, and a fix changes that layer only', async () => {
   resetServer();
   const { view, asked } = await conflictView((o) => (o.voxel2_um === 0.03 && o.voxel2_faces === 400000
     ? heldField() : fitsField()));
@@ -4057,17 +4110,17 @@ test('a pane\'s options mark a typed Fine voxel the Face cap holds coarser, and 
   press(view, 0);
   await until(() => asked.length, 'the first estimate');
   await settle();
-  assert.equal(conflictRow(view).hidden, true, 'the automatic Fine voxel builds as set');
+  assert.equal(conflictRow(view).hidden, true, 'the automatic Detail builds as set');
   assert.ok(!conflictRow(view).id, 'the 3D render panel has the row\'s id');
   edit(view, 'voxel2_um', 0.03, 'change');
   await until(() => !conflictRow(view).hidden, 'the row');
   assert.deepEqual(conflictMarked(view), ['voxel2_faces', 'voxel2_um']);
   assert.ok(label(view, 'voxel2_um').classList.contains('conflict'));
   assert.equal(control(view, 'voxel2_um').attrs.get('aria-invalid'), 'true');
-  assert.match(conflictRow(view).textContent, /Fine voxel 0\.03 µm will be built coarser for c1 · NeitzInferiorMonkey/);
+  assert.match(conflictRow(view).textContent, /Detail 0\.03 µm will be built coarser for c1 · NeitzInferiorMonkey/);
   const fixes = fixButtons(view);
   assert.deepEqual(fixes.map((b) => b.textContent),
-    ['Face cap 2,960,000', 'Face cap 0 (keep every triangle)', 'Fine voxel 0.0763 µm']);
+    ['Face cap 2,960,000', 'Face cap 0 (keep every triangle)', 'Detail 0.0763 µm']);
   assert.ok(fixes[0].className.includes('best'));
   const other = { ...view.panes[1].layers[0].config.options };
   fixes[0].click();
@@ -4086,7 +4139,7 @@ test('a pane\'s options mark a typed Fine voxel the Face cap holds coarser, and 
   assert.equal(conflictRow(view).hidden, true);
 });
 
-test('a pane\'s Closed curve size past the server\'s memory marks Voxel and Join bodies; a fix sets both', async () => {
+test('a pane\'s Closed curve size past the server\'s memory marks Outline detail and Join gaps; a fix sets both', async () => {
   resetServer();
   const { view } = await conflictView((o) => (o.method === 'closedcurve' && o.pixel_size_um === 0.006
     ? overCurve() : fitsCurve(o)));
@@ -4095,7 +4148,7 @@ test('a pane\'s Closed curve size past the server\'s memory marks Voxel and Join
   edit(view, 'pixel_size_um', 0.006, 'change');
   await until(() => !conflictRow(view).hidden, 'the row');
   assert.deepEqual(conflictMarked(view), ['curve_tie_um', 'pixel_size_um']);
-  assert.deepEqual(fixButtons(view).map((b) => b.textContent), ['Voxel 0.011 µm', 'Join bodies off, Voxel 0.009 µm']);
+  assert.deepEqual(fixButtons(view).map((b) => b.textContent), ['Outline detail 0.011 µm', 'Join gaps off, Outline detail 0.009 µm']);
   assert.match(view.optionsPanel.chip.textContent, /too fine/, 'the chip says it too');
   fixButtons(view)[1].click();
   const { config } = view.panes[0].layers[0];

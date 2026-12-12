@@ -93,6 +93,11 @@ export function levelPlan(options, level, defaults = DEFAULT_RENDER, ctx = {}) {
   for (const [step, rows] of Object.entries(RENDER_LAYOUT)) {
     steps[step] = false;
     for (const [key, at] of rows) {
+      // Method and Pathway: the technique picker sets them, and they never show (2.57.0).
+      if (FIELD_BY_KEY[key].carried) {
+        fields[key] = { shown: false, raised: false, level: at };
+        continue;
+      }
       const s = state[key];
       const raised = !s.hidden && at > level && !s.inert && !sameValue(o[key], d[key]);
       const shown = !s.hidden && (at <= level || raised) && (!s.inert || level >= GRAYED_FROM);
@@ -213,10 +218,14 @@ function writeStore(storage, all) {
   }
 }
 
-/** The render remembered for a cell, completed and clamped, or null. */
-export function rememberedFor(storage, source, id) {
+/**
+ * The render remembered for a cell, completed and clamped, or null.  `raw`: as it
+ * was kept, so a load can say what it named that the app no longer offers.
+ */
+export function rememberedFor(storage, source, id, { raw = false } = {}) {
   const kept = readStore(storage)[cellKey(source, id)];
-  return kept && typeof kept === 'object' ? normalizeRender(kept) : null;
+  if (!kept || typeof kept !== 'object') return null;
+  return raw ? kept : normalizeRender(kept);
 }
 
 /** Remember `options` for a cell; false when the browser will not keep it. */

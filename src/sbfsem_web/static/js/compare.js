@@ -327,8 +327,9 @@ export class CompareView {
 
   /** Default technique per pane index: the recommended render, the MATLAB
    * baseline, the tube sweep, the first two measured against each other,
-   * and — at five or six panes — the remaining pathways.  Preset ids. */
-  static DEFAULTS = ['voxel2', 'original', 'tube', 'diff', 'adaptive', 'wrap'];
+   * and — at five or six panes — the two held to the annotations that every
+   * server builds (Screened Poisson needs MeshLab).  Preset ids. */
+  static DEFAULTS = ['voxel2', 'original', 'tube', 'diff', 'closedcurve', 'hybrid'];
 
   /** A new pane's first layer: its default technique at your saved defaults for it. */
   _defaultConfig(index) {
@@ -3445,7 +3446,7 @@ export class CompareView {
     let fitted = '';
     if (fit) {
       if (!this._owns(layer) || task.controller.signal.aborted) return false;
-      fitted = ` at ${fit.pixel} µm, not ${options.pixel_size_um}: the finest Voxel size that fits `
+      fitted = ` at ${fit.pixel} µm, not ${options.pixel_size_um}: the finest Outline detail that fits `
         + `c${record.id}${fit.why ? ` (${fit.why})` : ''}`;
       layer.config.options = paneOptions({ ...layer.config.options, pixel_size_um: fit.pixel });
       this._deriveTech(layer);

@@ -166,7 +166,7 @@ surfaces built from closed-curve annotations.
 | Cylinder (Line3) | Per-annotation tangent frame, rings aligned by Nelder-Mead, hemispherical caps. The MATLAB default. |
 | Tube (curveToMesh) | Variable-radius tube. Faster, no smoothing — smoothing degrades this path. |
 | Closed curve volume | Rasterize each section's outline, stack every section at its own height, smooth, marching cubes. Sections skipped while tracing are interpolated from their neighbors when those are at most 1 µm apart; a longer untraced stretch stays open. Two outlines joined by a Viking link are always interpolated through the sections the link skips, so a branch the annotator carried across bad sections is whole even where the rest of the cell was traced there; two that do not overlap (an outline linked to a disc several microns away across untraced sections) are drawn as a run from one to the other, the way a link between two discs is. A slit across a branch that remains means the link is missing in Viking: add it there and refresh the cell. For cone pedicles and other contour-traced structures. A cell's discs join in as outlines of their own (all of it, for a cell traced only with discs; a cell with traced outlines and discs, the soma traced and the dendrites discs, gets both): each disc is its circle in its own section, and each link between discs on different sections also draws, on every section it crosses, the stretch of the process within one section of that plane, so a process running obliquely stays whole. Processes thinner than about two pixels are smoothed away, so a disc-traced cell wants a fine Pixel size: the raster is kept only where the outlines are, not over the cell's whole bounding box, so a wide cell fits one (Inferior c16137, 128 × 176 µm: one body at 0.1 µm or 0.05 µm; 38 at 0.184 µm, the finest its bounding box fitted until 2026-10-15). The raster's staircase (a soma that comes out as a stack of plates, a dendrite along the section plane with a row of teeth down its rim) can be smoothed: **Smooth surface µm** smooths the finished surface and moves no annotation; **Smooth discs ×r** and **Smooth outlines µm** move the annotations themselves first, by measured amounts; all three are off until turned up (*Averaging out the staircase*, below). |
-| Hybrid (discs + curves) | The closed-curve volume unioned with a Cylinder build of the disc annotations — the only method that shows **every** annotation of a structure traced with both kinds. The disc half honors the pathway and its knobs; the curve half honors Voxel size. Under **Voxel remesh** and **Ultraliser** the two are **one surface** (since 2.7.0): the outline raster joins the discs' whole-cell field and is contoured with it, so where the annotator switched from outlines to discs (Inferior c1178's soma top) the wireframe is one sheet, not a disc-built shell sitting on the traced soma. Under the other pathways the halves are built apart and laid side by side, as before (*Hybrid is one surface*, below). |
+| Hybrid (discs + curves) | The closed-curve volume unioned with a Cylinder build of the disc annotations — the only method that shows **every** annotation of a structure traced with both kinds. The disc half honors the pathway and its knobs; the curve half honors Outline detail. Under **Voxel remesh**, the only pathway the app builds it with since 2.57.0, the two are **one surface** (since 2.7.0): the outline raster joins the discs' whole-cell field and is contoured with it, so where the annotator switched from outlines to discs (Inferior c1178's soma top) the wireframe is one sheet, not a disc-built shell sitting on the traced soma. Under the other pathways (the library and the API) the halves are built apart and laid side by side, as before (*Hybrid is one surface*, below). |
 
 **Mixed and contour-traced structures pick their technique automatically.**
 A cell holding both discs and traced outlines — blood vessels, most
@@ -192,7 +192,7 @@ downloads (GLB, OBJ and the other exports) still build inside one request.
 Removing a cell mid-build abandons its job.
 
 **A finished surface downloads for as long as it keeps arriving.** A fine
-Voxel size can make a surface of millions of triangles (RC1 c9025 at 0.02 µm:
+Outline detail can make a surface of millions of triangles (RC1 c9025 at 0.02 µm:
 8.5 million, 154 MB, 50 MB on the wire), which takes a minute on a slow link.
 The busy line and the progress card count it ("downloading the surface, 23 of
 154 MB"). Only a download that stops arriving for 20 s is dropped and asked for
@@ -200,6 +200,37 @@ again; after three of those, the banner says **Download failed**: the surface
 was built on the server, with its triangles and size, and downloading it
 failed. The server keeps it, so Apply (or ↻ on the cell's row) asks for it
 again without building it again; a coarser setting makes a smaller surface.
+
+### The six techniques
+
+The technique pickers (the toolbar's, the render options' and each Render
+compare layer's) offer six techniques in three families (2.57.0):
+
+| Family | Technique | When |
+|---|---|---|
+| Smooth | **Voxel remesh** (the default) | one smooth surface, any cell, about a second |
+| Held to the annotations | **Screened Poisson** | the closest fit, any cell, one surface; needs MeshLab on the server |
+| | **Closed curve** | traced outlines, the fastest; splits into bodies where links skip |
+| | **Hybrid** | discs and traced outlines as one surface (a blood vessel's discs are swept as tubes) |
+| MATLAB | **Original**, **Tube** | MATLAB's renders, at MATLAB's parameters |
+
+Voxel remesh orig, Wrap, Adaptive + Taubin, Convolution, Ultraliser and the
+three Voxel remesh + MeshLab techniques are no longer offered. Production's
+render requests of the two weeks before used none of them, and measured on four
+cells each is matched or beaten by one of the six (the render audit, section 7,
+`docs/context/render-audit-2026-12-11.md`). The library, the API and
+`sbfsem-measure` still build all of them. A saved session, workspace, Look,
+remembered or attached render, or startup default that names one loads as
+Voxel remesh, and the status line says so: *Wrap (cube fit) is no longer
+offered: loaded as Voxel remesh*. Hybrid saved with its discs and outlines side
+by side loads as the one field. MeshLab's isotropic remesh and quadric
+decimation are a **Finish** of any technique now (Expert level), not
+techniques of their own.
+
+Labels changed with them; the option keys did not: **Detail µm** (was Fine
+voxel), **Outline detail** (was Voxel, the closed-curve raster) and **Join
+gaps µm** (was Join gaps ≤ for the disc pathways and Join gaps µm for Closed
+curve, each with its own default).
 
 ### Where the controls live
 
@@ -223,15 +254,12 @@ c943 beside c21768). At its left edge:
   their window to the front when they are in one).
 
   The **technique picker** beside it is the shortcut for the one setting reached
-  for constantly, grouped by family: *held to the annotations* (Closed curve
-  volume, Hybrid, Screened Poisson), *smooth* (Voxel remesh, Voxel remesh orig,
-  Convolution surface, Ultraliser, Wrap), *smooth, finished in MeshLab* (Voxel
-  remesh put through MeshLab isotropic, quadric or Poisson; grayed out on a
-  server without pymeshlab) and *MATLAB* (Original, Adaptive + Taubin, Tube). It
-  names the MeshLab mode too: Voxel remesh with the MeshLab mode on reads
-  *Voxel remesh + MeshLab …*, while Original with MeshLab on still reads
-  Original. The same list names the techniques of `sbfsem-measure` and of
-  Render compare's panes. **Choosing one applies it to the ticked cells at
+  for constantly, grouped by family: *smooth* (Voxel remesh), *held to the
+  annotations* (Screened Poisson, grayed out on a server without pymeshlab;
+  Closed curve volume; Hybrid) and *MATLAB* (Original, Tube), the six of
+  *The six techniques* (above). A Finish does not change the name: Voxel remesh
+  with MeshLab's isotropic remesh still reads Voxel remesh. The same list names
+  Render compare's panes; `sbfsem-measure` takes these and the retired ones. **Choosing one applies it to the ticked cells at
   once**, at its best (your saved defaults for it, else the recommended values),
   whether the render options are open or not; with no cell ticked it sets the
   technique for the next cell you load. (Before 2.56.0 it only set the panel
@@ -273,15 +301,15 @@ in this browser.
   the next cell you load. **◆** beside it, and beside the cell in the list, marks
   a cell with a render of its own (below).
 - **Four levels, each only adding rows.** *Simple* shows the technique and the
-  one or two settings that decide its detail and fit (Voxel remesh: Fine voxel,
-  Passes and Envelope σ; Closed curve: Voxel; Screened Poisson: Detail µm and
-  Fit α). *Standard* adds what joins and moves: Join bodies, Bridge gaps and
-  Follow links, Smooth discs and outlines, Smooth surface, Decimate and the Face
-  caps, Clip IPL. *Advanced* adds Method and Pathway themselves and each
-  technique's own tuning (blends, kernels, cube fits, Curve links, Exact tubes,
-  Tube depth, the order of the passes), and shows, grayed, the settings the
-  technique ignores, with the reason in their help. *Expert* adds the MeshLab
-  finishing passes. A setting changed away from the technique's default shows
+  one or two settings that decide its detail and fit (Voxel remesh: Detail µm,
+  Passes and Envelope σ; Closed curve: Outline detail; Hybrid: both; Screened
+  Poisson: Detail µm and Fit α). *Standard* adds what joins and moves: Join gaps,
+  Bridge gaps and Follow links, Smooth discs and outlines, Smooth surface,
+  Decimate and the Face caps, Clip IPL. *Advanced* adds each technique's own
+  tuning (the junction fillet, Curve links, Bridge skips, Exact tubes, Tube depth,
+  the order of the passes), and shows, grayed, the settings the technique
+  ignores, with the reason in their help. *Expert* adds **Finish**, MeshLab's
+  remeshing of the finished surface under any technique. A setting changed away from the technique's default shows
   at any level, tagged with the level that holds it, so a level never hides
   something that is set. The line under the steps says what the levels above
   would add ("6 more at Standard, 4 at Advanced, 1 at Expert").
@@ -289,7 +317,7 @@ in this browser.
   was traced with: "1,927 discs and 1,269 traced outlines", and a warning when
   the technique draws traced outlines as discs, as every disc technique does),
   *Technique* (the same family list as the toolbar's, which here sets the panel
-  for Apply rather than applying at once; Method and Pathway from Advanced),
+  for Apply rather than applying at once),
   *Detail and fit*, *Connection*, *Triangles and finishing*, and *View*. A step
   with nothing to show at the level folds away.
 - **The foot:** the cost chip and the note on what Apply would do ("matches
@@ -304,7 +332,7 @@ on the server if there is one, else this browser's startup default (Voxel remesh
 unless you set one), seeded for its annotations (Hybrid for a cell with discs and
 traced outlines, Closed curve for one traced only in outlines). A cell drawn
 with anything else is marked **◆**; its hover names what differs ("Its own
-render: Technique, Join bodies µm"). **Remember for c262** keeps the render the
+render: Technique, Join gaps µm"). **Remember for c262** keeps the render the
 ticked cells are drawn with now, in this browser, and every later load of them
 starts from it: before an attached render and the startup default. Apply first
 to remember what the panel says. **Reset to default** forgets what is
@@ -584,26 +612,25 @@ same, vertex for vertex, with the option changed):
 
 | | Cylinder (Line3) | Tube (curveToMesh) | Closed curve | Hybrid | Screened Poisson |
 |---|---|---|---|---|---|
-| Smoothing (Passes) | yes, but **ignored** under Ultraliser, which smooths itself | **ignored** under Original (MATLAB skipped it for curveToMesh); **used** under every other pathway but Ultraliser (up to 5.2 µm of movement under Adaptive + Taubin) | **ignored** | as Cylinder | **ignored**: Fit α sets how closely it follows the annotations |
-| Decimate | yes | yes | **ignored** — use Voxel size | yes | **ignored**: use its Face cap |
-| Voxel size | — | — | yes | yes | — (Detail µm) |
+| Smoothing (Passes) | yes | **ignored** under Original (MATLAB skipped it for curveToMesh); **used** under the other pathways the library has (up to 5.2 µm of movement under Adaptive + Taubin) | **ignored** | as Cylinder | **ignored**: Fit α sets how closely it follows the annotations |
+| Decimate | yes | yes | **ignored** — use Outline detail | yes | **ignored**: use its Face cap |
+| Outline detail | — | — | yes | yes | — (Detail µm) |
 | Smooth discs ×r | yes (since 2.7.0) | yes (since 2.7.0) | yes | yes: its discs, before their tubes are built | yes |
 | Smooth outlines µm | — | — | yes | yes: its traced outlines | yes |
 | Smooth surface µm | yes | yes | yes | yes | yes |
-| Exact tubes ° | under Voxel remesh and Ultraliser | under Voxel remesh and Ultraliser | **hidden**: no tubes | its discs, under Voxel remesh and Ultraliser | **hidden**: no tubes |
-| Tube depth µm | under Voxel remesh and Ultraliser | under Voxel remesh and Ultraliser | yes: its disc links | its discs, under Voxel remesh and Ultraliser | yes: its disc links |
-| Curve links µm, Join bodies µm | — | — | yes | **hidden**: Hybrid's discs are the Cylinder build's, which ties its own pieces (Tie gaps) | Curve links yes; Join bodies **hidden** |
+| Exact tubes ° | under Voxel remesh | under Voxel remesh | **hidden**: no tubes | its discs | **hidden**: no tubes |
+| Tube depth µm | under Voxel remesh | under Voxel remesh | yes: its disc links | its discs | yes: its disc links |
+| Curve links µm, Join gaps µm (Closed curve's) | — | — | yes | **hidden**: Hybrid's discs are the Cylinder build's, which ties its own pieces (Join gaps µm, Voxel remesh's) | Curve links yes; Join gaps **hidden** |
 | Bridge skips µm, Follow links µm | — | — | yes | yes: its traced outlines and their links | yes |
-| Pathway, its knobs and Order | yes | yes | **ignored**: no pathway is used | yes | **ignored**: no pathway is used |
+| The disc knobs (Envelope σ, Join gaps, Detail µm, Face cap, Junction fillet, Exact tubes) and Order | yes | yes | **hidden**: no pathway is used (Order grayed) | yes | **hidden**: no pathway is used (Order grayed) |
 
 A control the technique ignores also counts as unchanged: picking the technique a
 cell already has, or **Defaults**, says *Those cells already use these settings*
 instead of rebuilding an identical surface.
 
-The pathway can gray controls too: under **Ultraliser**, **Passes** and **Order**
-are grayed (with the reason in their help) in every method, because Ultraliser
-smooths the surface itself (Smoothing, Smooth λ, Inflate) and has no generic
-smoothing pass to repeat or to put before the decimation; Decimate still acts.
+The library's pathways can gray controls too: under **Ultraliser** (the library
+and the API only, since 2.57.0), **Passes** and **Order** are ignored in every
+method, because Ultraliser smooths the surface itself.
 
 ### The three stages, and what can be reordered
 
@@ -643,6 +670,12 @@ sidebar while a long list scrolls under them. The selection count sits
 centered under the list.
 
 ### Pathway
+
+**The app no longer shows Pathway (2.57.0): the technique picker sets it**, and
+the six techniques use three pathways: Voxel remesh, Original and, for a blood
+vessel's Hybrid, Adaptive ring + Taubin. The rest of this section describes
+every pathway the library and the API build, the retired ones included; the
+render options show only the knobs of the six.
 
 **Pathway** selects how the surface is built and finished. **Voxel remesh**
 (the one-surface pathway, below) is the app's default for a fresh browser;
@@ -752,7 +785,7 @@ still not an option — the soma is 62× the radius of the thinnest dendrite —
 but a cluster grid is a ~30 µm box at half a micron per voxel, which is why
 this pathway is now also the fastest of the three on soma-heavy cells.
 
-**Tie gaps ≤** (every pathway that assembles pieces: Voxel remesh orig, Wrap, Voxel
+**Join gaps µm** (every pathway that assembles pieces: Voxel remesh orig, Wrap, Voxel
 remesh, Convolution surface and Ultraliser; Original and Adaptive have none to
 tie) keeps one cell one visual body. The
 pieces these pathways assemble — cluster envelopes, rescue lofts, tubes —
@@ -791,7 +824,7 @@ that some primitive's bounding box touches, each block is marched and
 discarded, and blocks weld exactly along shared faces because they see the
 same sample values there.
 
-Its knobs show in the render options when the pathway is chosen. **Fine voxel** is the
+Its knobs show in the render options when the pathway is chosen. **Detail µm** is the
 grid's voxel in microns; 0 (auto) takes two voxels across the thinnest 2 % of
 the annotations' radii, never under 0.04 µm. Typed or not, it coarsens when
 the raw sheet would exceed three times the face cap (at most 10 million
@@ -807,7 +840,7 @@ while keeping the thin arbor. **Junction fillet** rounds every place two
 bodies meet with a smooth minimum of that radius; 0 is the exact union. Above
 0 it also webs together surfaces of the same cell that pass within that
 distance, and the fillet counts as unsupported surface in the metric.
-Envelope σ and Tie gaps apply as on Voxel remesh orig.
+Envelope σ and Join gaps apply as on Voxel remesh orig.
 
 Measured with `sbfsem-measure` (which now also reports the exterior-only
 deviations, see below):
@@ -851,7 +884,7 @@ Its cost scales with the arbor's surface area over the voxel
 squared, and a huge cell is coarsened to the budgets (and says so in the
 build log and `mesh.meta`) rather than refused.
 
-**A finer Voxel remesh than the default** needs both a small Fine voxel and a
+**A finer Voxel remesh than the default** needs both a small Detail µm and a
 Face cap that lets the raw sheet be that large, because the sheet may be only
 three times the cap (the default 400,000 allows 1.2 million triangles): set the
 Face cap to 0, or over a million, and type the voxel. The limit on the raw
@@ -863,7 +896,7 @@ surface), `sbfsem-measure`, on a Mac that was also doing other work, so the time
 are indicative; the mean deviation from the annotations is 0.59 µm at every row,
 and the capped rows were measured again for 2.19.4 (2.19.3's in parentheses):
 
-| Fine voxel (used) | Face cap | raw → final faces | build | peak MB | field evaluations |
+| Detail µm (used) | Face cap | raw → final faces | build | peak MB | field evaluations |
 |---|---|---|---|---|---|
 | auto (0.076), at the old limit | 0 | 2.13 M | 13 s | 1,256 | 45 M |
 | 0.06 | 0 | 3.37 M | 19 s | 1,811 | 77 M |
@@ -932,7 +965,7 @@ quarter of a kernel radius long (the paper's own elimination of trivial
 segments, and what keeps a 150-disc soma from costing 150 kernels 8 µm
 wide). Same-section jumps are still links at 0.75 µm and stranded discs
 become spheres of their radius. **Kernel R/d** is the one knob (the paper's
-value is 2); Fine voxel, Face cap and Tie gaps apply.
+value is 2); Detail µm, Face cap and Join gaps apply.
 
 Kernel R/d stops at 2.5 in the panel (2.7.1). The weight is set for an infinitely
 long neurite, so anything shorter than its kernel's reach sums to less than the
@@ -969,7 +1002,7 @@ dense coarsening). **Soma proxy** *sphere* substitutes Ultraliser's own
 starting soma, an icosphere of the mean radius (its pull toward the neurites
 is not reproduced), so the skeleton-tool reading of our soma sections can be
 seen; *discs* is our reading. Ultraliser's default resolution is 5 voxels per
-micron (0.2 µm; set Fine voxel to 0.2 to see it); the auto grid here is finer,
+micron (0.2 µm; set Detail µm to 0.2 to see it); the auto grid here is finer,
 sized from the annotations. Dual marching cubes and the MeshFix-based
 watertightness repair are not reproduced; the block grid's contour is
 watertight by construction.
@@ -1086,7 +1119,7 @@ is roughly 25× the work of Tube: 17 s against 0.6 s for an 11,000-annotation
 cell locally, and about five times that on the server. The panel estimates the
 build time for the selected cells and warns when it runs long.
 
-**Voxel size** appears for the closed-curve method and sets the rasterization
+**Outline detail** appears for the closed-curve method and sets the rasterization
 resolution. 0.05 µm is the default and is already finer than the 0.07-0.09 µm
 section spacing; 0.1 µm makes a large pedicle roughly four times lighter to load,
 and 0.025 µm is rarely worth the payload. Loading a whole cell traced with
@@ -1151,25 +1184,25 @@ row's last line). The server answers it from the selected cells' estimates
 (`render-estimate`, `docs/api.md`), worked out the way the build works them out,
 without building:
 
-- **Closed curve and Hybrid: a Voxel size past a limit** (the raster's voxels, its
-  voxel faces, the server's memory, the page's text). **Voxel** is marked; the first
+- **Closed curve and Hybrid: an Outline detail past a limit** (the raster's voxels, its
+  voxel faces, the server's memory, the page's text). **Outline detail** is marked; the first
   fix is the finest size that fits every selected cell (each cell's own is named).
-  When the limit is the server's memory and **Join bodies** or the smoothing (Smooth
+  When the limit is the server's memory and **Join gaps** or the smoothing (Smooth
   discs, Smooth outlines) is on, each of which only adds memory, it is marked too, and
   the fix with it off names the finer size that then fits. Applied as set, each cell
   is built at the finest size that fits it, as before, and a notice says which (in
   expert render mode, as set, which the server refuses).
-- **Voxel remesh, Convolution and Ultraliser: a typed Fine voxel the build would
+- **Voxel remesh and Hybrid's one field: a typed Detail µm the build would
   contour coarser.** The whole-cell grid's voxel is held to the raw triangles the
   **Face cap** allows (three for each one kept, at most 10 million), to the field
-  evaluations those allow, and to 0.02 µm, the finest a build takes. **Fine voxel** is
+  evaluations those allow, and to 0.02 µm, the finest a build takes. **Detail µm** is
   marked, and **Face cap** when a larger cap would help. The fixes: the least Face
   cap that builds the voxel as typed (to 10,000 triangles), Face cap 0 (every triangle
-  kept, the 10 million budget), and the Fine voxel the cap holds the cell to, each
+  kept, the 10 million budget), and the Detail µm the cap holds the cell to, each
   with the raw triangles and the build's memory (about 310 MB plus 0.445 MB for every
   1,000 raw triangles, and 0.37 MB more under a cap, which keeps a second copy to
   decimate). When no cap reaches the typed voxel, the finest any budget allows is
-  named. An automatic Fine voxel (0) the cap holds coarser than the cell's annotations
+  named. An automatic Detail µm (0) the cap holds coarser than the cell's annotations
   ask is not marked, since that is what the cap is for; the cost chip's hover says
   which cap would build it at theirs.
 
@@ -1192,9 +1225,9 @@ out of the server's memory, or it breaks. Since 2.26.0 what happens next is the
 **Off (the default): the app builds settings that work.** It builds the cell again
 with the next of these that may draw it, and the cell keeps the first that does:
 
-1. what mends that failure in the same technique: the Voxel size the server says
-   fits, a Voxel size twice as coarse or the default Fine voxel and Face cap after
-   running out of memory, a finer Voxel size (0.05 µm) when an outline method built
+1. what mends that failure in the same technique: the Outline detail the server says
+   fits, an Outline detail twice as coarse or the default Detail µm and Face cap after
+   running out of memory, a finer Outline detail (0.05 µm) when an outline method built
    nothing;
 2. the technique's defaults (the ones you saved for it, else the recommended);
 3. Voxel remesh, the app's default;
@@ -1224,11 +1257,11 @@ cell is left without a surface and the banner says so; while the render panel ho
 those settings for the selected cell, the controls to change are marked black with red
 text, under any technique, and the row at the top of the panel lists the same ways to
 fix it, best first: the technique (**Method**, **Pathway**) for a build that came back
-empty or broke, **Voxel** for an outline raster refused or out of memory, **Fine voxel**
+empty or broke, **Outline detail** for an outline raster refused or out of memory, **Detail µm**
 and **Face cap** for a whole-cell field out of memory. A fix puts its settings into the
 controls, and Apply builds them.
 How long the server takes to say so, on production: 2.7 to 3.1 s for a cell's first
-answer (c430, c1178), 0.7 to 0.9 s for each new Fine voxel or Face cap, and nothing for
+answer (c430, c1178), 0.7 to 0.9 s for each new Detail µm or Face cap, and nothing for
 an answer already given; the marks appear when it comes. Render compare's options
 panel marks a layer's settings the same way, for the cell the picker names, and a
 fix there changes that layer only (*Render compare*).
@@ -1261,7 +1294,7 @@ union is contoured once. c1178 at Voxel 0.1 µm:
 
 The outline half's own triangle count is added to the Face cap, so the cell keeps the
 detail the two halves had; the grid is sized so the discs keep the voxel they would
-have had alone, and an automatic Fine voxel is never coarser than the Voxel size.
+have had alone, and an automatic Detail µm is never coarser than the Outline detail.
 The mean deviation from the annotations rises by 0.009 µm because the hidden surface,
 which sat among the annotations and scored about 0, is gone; the exterior figure
 (`ext`) is unchanged. Convolution sums kernels, which a raster has none of, and the
@@ -1275,7 +1308,7 @@ alone: RPC1 c2628 (26 discs, 3,978 outlines) at the default settings contours at
 0.052 µm, draws 2.66 million raw triangles where its outline half alone is 312,412,
 and peaks at 2,921 MB. Until 2.19.3 the build gate weighed it by its outline raster
 and its disc annotations, 783 MB. It now plans the field as the build does (the disc
-annotations' pieces and the outline raster at the build's Voxel size) and weighs
+annotations' pieces and the outline raster at the build's Outline detail) and weighs
 the disc half at least at the sheet that plan draws, with the raster on top: c2628
 3,293 MB, and at Voxel 0.1 µm (4,254 MB measured) 4,762. Planning makes the outline
 raster once per cell and size in the server's web process, 0.1 to 1.4 s at 0.25 µm
@@ -1407,7 +1440,7 @@ it marks that frame and, with a dot, the value the option is set to now; under i
 in words, what the smallest and the largest value do, and what the frame's build
 measured: its triangles, its build time and its mean distance from the annotations.
 The words below are the help as before, with the values that suit each volume and
-Voxel size. With *reduce motion* set in the system, the frames are shown side by side,
+Outline detail. With *reduce motion* set in the system, the frames are shown side by side,
 still. Smooth discs has a movie of its own for Closed curve. The movies are made by
 `tools/help_movies.py` from Temporal c118 and Inferior c1178, and made again with it
 when a technique changes how it builds.
@@ -1418,7 +1451,7 @@ A closed-curve surface is built a section at a time, and its steps show: a soma
 drawn as a stack of discs of stepping radii comes out as a stack of plates, a
 dendrite that runs along the section plane as a ribbon with a tooth on its rim
 for every section, and every wobble of an annotator's rim from one section to
-the next as a terrace. **Smooth discs ×r** and **Smooth outlines µm**, beside Voxel size,
+the next as a terrace. **Smooth discs ×r** and **Smooth outlines µm**, beside Outline detail,
 average them out by moving the annotations first (in the render only; how far is in
 each one's help and below); **Smooth surface µm** smooths the finished surface and
 moves none. All three start at 0, which draws the annotations exactly as traced: the
@@ -1462,7 +1495,7 @@ annotations unchanged at 0.073 µm and no vertex moving more than 0.02, 0.05 and
 0.06 µm. On c1178 under Hybrid at 0.1 µm: 0.196 → 0.161 at 0.1 and 0.108 at 0.5
 (at most 0.09 and 0.31 µm); RC1 c410 under Hybrid at 0.25 µm: 0.626 → 0.527 at 0.1
 and 0.380 at 0.5. The volume stays within 0.4 % and the build takes under a second to
-3.5 s longer. A coarse Voxel size has long edges, so a small length is a single pass
+3.5 s longer. A coarse Outline detail has long edges, so a small length is a single pass
 (c1178 under Closed curve at 0.25 µm: 1.19 → 0.98 for any length up to 0.25). It takes
 out fine grain, not steps in the tracing: c1178's traced soma keeps its plates, each
 several sections tall, even at 1 µm (its movie shows it), and averaging those is what
@@ -1480,7 +1513,7 @@ nearest an annotation more than 2 µm in radius, which is what the eye reads as
 terraces in a shaded picture; *mean deviation* is `sbfsem-measure`'s distance
 between the surface and the annotations, in µm. Timings are from a busy machine.
 
-| Cell, Voxel size | Smooth discs, Smooth outlines | creases | ripple | mean deviation | triangles | build, peak memory |
+| Cell, Outline detail | Smooth discs, Smooth outlines | creases | ripple | mean deviation | triangles | build, peak memory |
 |---|---|---|---|---|---|---|
 | c16137, 0.1 µm | 0, 0 | 1.08 | 7.6° | 0.075 | 339,000 | 2 s, 338 MB |
 |  | 0.5, 0 | 0.69 | 3.1° | 0.080 | 324,000 | 4 s, 434 MB |
@@ -1511,7 +1544,7 @@ between the surface and the annotations, in µm. Timings are from a busy machine
 
 What to read in it:
 
-- **Averaging takes out what a finer Voxel size cannot.** A finer raster follows
+- **Averaging takes out what a finer Outline detail cannot.** A finer raster follows
   the annotations more closely, and that is all it does: it does not smooth a
   terrace, it resolves it more sharply. c16137's ripple rises at every step (7.6°
   at 0.1 µm, 10.0° at 0.05, 11.9° at 0.035, 14.5° at 0.025) and its creases are
@@ -1549,7 +1582,7 @@ surface built before averaging existed is found again with both at 0.
 ### Long links, separate bodies and skipped sections (Closed curve)
 
 Four more controls decide how far the Closed curve method reaches between
-annotations. All four are in the render options' Connection step: Join bodies µm and
+annotations. All four are in the render options' Connection step: Join gaps µm and
 Follow links µm from Standard, Bridge skips µm and Curve links µm from Advanced
 (until 2.56.0 the two bridges were in the More menu). They start at
 0, 0, 1 and 5 µm, the values the method has always used, and at those values
@@ -1621,7 +1654,7 @@ What to read in it:
   through the averaged discs (c1178 at 0.1 µm, Smooth discs 1: creases 0.528 →
   0.529).
 
-#### Join bodies µm: one cell, one body
+#### Join gaps µm: one cell, one body
 
 A Closed curve surface can come apart into separate bodies, and in a wireframe
 each is a shell of its own. The voxel grid is smoothed before it is contoured
@@ -1630,7 +1663,7 @@ pixel and a half in radius: at Voxel 0.25 µm, the raster the app picks for a ce
 with traced outlines, a 0.2 µm dendrite breaks into beads. What separates the
 bodies, read off the annotations either side of each gap (2026-10-16):
 
-| Cell, Voxel | bodies | a thin process the smoothing removed | specks with no annotation of their own | linked outlines on adjacent sections that miss each other | unlinked in Viking | gaps under 1 µm / 2 µm |
+| Cell, Outline detail | bodies | a thin process the smoothing removed | specks with no annotation of their own | linked outlines on adjacent sections that miss each other | unlinked in Viking | gaps under 1 µm / 2 µm |
 |---|---|---|---|---|---|---|
 | c1178, 0.25 µm | 44 | 42 (48 discs drawn with no surface at all) | — | — | 1 | 20 / 34 of 43 |
 | c1178, 0.1 µm | 2 | — | — | — | 1 (0.43 µm) | 1 / 1 |
@@ -1641,10 +1674,10 @@ bodies, read off the annotations either side of each gap (2026-10-16):
 
 None is a skipped section or a link over its reach, so the two bridges below
 cannot close them (c2628 at 0.25 µm is 70 bodies with Bridge skips 1 or 2 µm).
-**Join bodies µm** joins every separate body up to that many µm from another with
+**Join gaps µm** joins every separate body up to that many µm from another with
 a tie drawn into the voxel grid along the shortest crossing between their
 surfaces, joined in the order of the shortest gaps first (the minimum spanning
-tree, as Tie gaps does for the voxel pathways), and contours the grid again where
+tree, as Join gaps does for the voxel pathways), and contours the grid again where
 the ties reach. A tie is a pixel and a half in radius at least, so the smoothing
 keeps it, and 0.25 µm where the pixel is finer (the voxel pathways' tie); it
 enters both bodies by two radii. A gap between two runs of sections (a stretch
@@ -1657,7 +1690,7 @@ Measured (`sbfsem-measure`, 2026-10-16; *mean deviation* is the distance between
 the surface and the annotations, then its two halves: *surface*, surface no
 annotation drew, and *annot*, annotations the surface does not reach):
 
-| Cell, Voxel | Join bodies | bodies | ties | mean deviation (surface / annot) | creases | triangles | peak memory |
+| Cell, Outline detail | Join gaps | bodies | ties | mean deviation (surface / annot) | creases | triangles | peak memory |
 |---|---|---|---|---|---|---|---|
 | c1178, 0.25 µm | 0 | 44 | — | 0.100 (0.097 / 0.102) µm | 1.196 | 291,646 | 334 MB |
 |  | 2 µm | 10 | 49 | 0.101 (0.100 / 0.101) | 1.189 | 301,260 | 433 MB |
@@ -1773,7 +1806,7 @@ greyed out.
 
 ### MeshLab remeshing
 
-**More ▾ → MeshLab** remeshes the finished surface with
+**Finish** (Expert level, Triangles step, since 2.57.0) remeshes the finished surface with
 [MeshLab](https://www.meshlab.net) (pymeshlab, on the server, in a process of
 its own), after whatever technique built it. It changes the triangles, not
 the accuracy: fidelity to the annotations is set by the technique, and the
@@ -1783,14 +1816,16 @@ Render compare tab's error map shows it.
 |---|---|---|---|
 | isotropic remesh | **Edge µm** | Uniform, well-shaped triangles with edges about that long, kept within a tenth of an edge of the surface | Inferior c943 at 0.25 µm: 147,700 → 10,916 faces, 0.014 µm from the original, surface→annotation 0.549 → 0.558 µm, slivers 2.3 % → 0.9 %. RC1 c606: 400,000 → 360,285 faces, 0.043 µm, slivers 3.6 % → 0.6 % |
 | quadric decimation | **Keep** | Collapses edges down to that share of the faces, keeping topology and normals | c943 at 25 %: 0.012 µm from the original, 0.549 → 0.547 µm. c606: 0.062 µm, annotation→surface 0.294 → 0.321 µm |
-| screened Poisson | **Depth** | A new watertight surface fitted to the vertices and normals — the step applied to VikingMesh output before Blender | Gains nothing on these meshes and leaves 11 % slivers; depth 9 is too coarse for a large cell (c606: 0.097 µm from the original, surface→annotation 0.744 → 0.811 µm), depth 10 follows it (0.763) |
+| screened Poisson (the library and the API only, since 2.57.0) | **Depth** | A new watertight surface fitted to the vertices and normals — the step applied to VikingMesh output before Blender | Gains nothing on these meshes and leaves 11 % slivers; depth 9 is too coarse for a large cell (c606: 0.097 µm from the original, surface→annotation 0.744 → 0.811 µm), depth 10 follows it (0.763). The **Screened Poisson** technique fits the annotations themselves instead (below) |
 
 Isotropic is the one to use for an export to Blender or to software that
 dislikes marching-cubes slivers; quadric is a better Decimate at the same
 face count. Exports follow what is on screen, so an exported file is the
 remeshed surface. Each job adds the child process's start-up (about 1.6 s)
-to MeshLab's own time: c943 6 s in all, c606 30 s. Render compare offers
-*Voxel remesh + MeshLab isotropic / quadric / Poisson* as techniques.
+to MeshLab's own time: c943 6 s in all, c606 30 s. Until 2.57.0 the pickers
+offered *Voxel remesh + MeshLab isotropic / quadric / Poisson* as techniques;
+a layer or a saved render that names one loads as Voxel remesh with that Finish
+(the Poisson one with none).
 
 The control is grayed out on a server without pymeshlab: it is an optional
 extra (`pip install "sbfsem[meshlab]"`), GPL-3 and about 300 MB installed,
@@ -2282,7 +2317,7 @@ changed; every other vertex keeps the place the last build smoothed it to, which
 the same, to the bit, as smoothing the whole surface. **Ties** (the wires that join
 the surface's separate pieces) are the last build's when the surface still falls
 into the same pieces, the change is inside one of them, and every other piece is
-farther from it than the longest tie (**Tie gaps ≤**, 20 µm); otherwise the gaps are searched
+farther from it than the longest tie (**Join gaps µm**, 20 µm); otherwise the gaps are searched
 again, as before. **Decimation** to the Face cap still runs on the whole surface: it
 removes the cheapest edges across the whole cell until the count is reached, so
 where it stops depends on every part of the cell, and a local version would leave a
@@ -3269,7 +3304,7 @@ not move the panel: only a click, picking a technique in a header, or an arrow
 does.
 
 - **The controls shown are the ones the pane's technique uses**, exactly as in
-  the 3D render: Pathway's own knobs appear with it, Voxel size with Closed
+  the 3D render: Pathway's own knobs appear with it, Outline detail with Closed
   curve and Hybrid (and Smooth discs and Smooth outlines with Closed curve, Smooth outlines alone
   with Hybrid), Passes and Decimate are grayed (with the reason in their
   help) where the method ignores them. Everything the 3D render's **More ▾**
@@ -3293,7 +3328,7 @@ does.
   render shows, for this layer's technique on the cell the picker names.
 - **Closed curve and Hybrid** work here, so a cell traced with closed curves
   (a blood vessel, a mixed cell) can be compared like any other. The default
-  0.05 µm raster is too fine for a whole traced cell, so a pane whose Voxel size
+  0.05 µm raster is too fine for a whole traced cell, so a pane whose Outline detail
   you have not set is given the one the 3D render would use for the cell
   (0.25 µm, 1 µm for vessels) when you press Compare, and the box shows it; the
   next cell gets its own, and a cell with no outlines the technique's usual one.
@@ -3304,8 +3339,8 @@ does.
   build at.
 - **Settings that will not build as set are marked here too** (since 2.19.1), as
   in the 3D render (*Settings that will not build as set*): a layer's Closed curve
-  or Hybrid Voxel size past a limit for the cell the picker names, or its typed
-  Fine voxel the Face cap holds coarser, turns those controls black with red text,
+  or Hybrid Outline detail past a limit for the cell the picker names, or its typed
+  Detail µm the Face cap holds coarser, turns those controls black with red text,
   and a row at the top of the panel says why and lists the fixes, best first. A
   fix goes into that layer alone, as if typed: the other layers and panes and the
   3D render panel keep their settings, and nothing is built until Compare.

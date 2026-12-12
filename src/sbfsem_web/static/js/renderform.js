@@ -104,7 +104,7 @@ export function describeControls(field) {
       return [
         {
           role: 'control', tag: 'input', type: 'text', inputmode: 'decimal',
-          value: numberText(appDefault), label: `${field.label} size, µm`,
+          value: numberText(appDefault), label: `${field.label}, µm`,
         },
         {
           role: 'menu', tag: 'select', label: `${field.label} sizes`,
@@ -406,7 +406,8 @@ export function buildRenderForm({
       const state = fieldState(options, ctx);
       for (const [key, b] of fields) {
         const plan = fieldPlan(b.field, state[key]);
-        b.label.hidden = plan.hidden;
+        // Method and Pathway are the technique picker's (2.57.0): read and written, never shown.
+        b.label.hidden = plan.hidden || b.field.carried;
         b.label.classList.toggle('inert', plan.inert);
         b.label.dataset.help = plan.help;
         // The hover help's movie (helpmovies.js): which option, under which method,

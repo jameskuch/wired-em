@@ -52,8 +52,8 @@ test('Simple shows each technique its own size and fit, and nothing else', () =>
   assert.deepEqual(shownAt(cc, 0), ['pixel_size_um']);
   const poisson = { ...DEFAULT_RENDER, method: 'poisson', pathway: 'original' };
   assert.deepEqual(shownAt(poisson, 0), ['poisson_um', 'poisson_weight']);
-  const wrap = { ...DEFAULT_RENDER, pathway: 'wrap' };
-  assert.deepEqual(shownAt(wrap, 0), ['wrap_spacing_um', 'smooth_iterations', 'voxel_smooth_um']);
+  const hybrid = { ...DEFAULT_RENDER, method: 'hybrid', pathway: 'voxel2' };
+  assert.deepEqual(shownAt(hybrid, 0), ['pixel_size_um', 'voxel2_um', 'smooth_iterations', 'voxel_smooth_um']);
 });
 
 test('each level adds to the one before it', () => {
@@ -95,9 +95,13 @@ test('a setting a level would hide shows anyway, marked raised', () => {
   assert.equal(rp.levelPlan(cc, 1, DEFAULT_RENDER).fields.reduce_fraction.shown, false);
   assert.equal(rp.levelPlan(cc, 2, DEFAULT_RENDER).fields.smooth_iterations.shown, true);
   assert.equal(rp.GRAYED_FROM, 2);
-  // A hidden one never shows, set or not: Cube size outside Wrap.
-  const hidden = rp.levelPlan({ ...DEFAULT_RENDER, wrap_spacing_um: 1 }, 3, DEFAULT_RENDER);
-  assert.equal(hidden.fields.wrap_spacing_um.shown, false);
+  // A hidden one never shows, set or not: Screened Poisson's Detail under Voxel remesh.
+  const hidden = rp.levelPlan({ ...DEFAULT_RENDER, poisson_um: 0.1 }, 3, DEFAULT_RENDER);
+  assert.equal(hidden.fields.poisson_um.shown, false);
+  // Method and Pathway are the technique picker's: built, never shown (2.57.0).
+  for (const key of ['method', 'pathway']) {
+    assert.deepEqual(rp.levelPlan(DEFAULT_RENDER, 3, DEFAULT_RENDER).fields[key], { shown: false, raised: false, level: 2 });
+  }
 });
 
 test('a step with nothing to show is empty, and the levels above say what they add', () => {
@@ -159,14 +163,14 @@ test('a render of its own is told from its start, by what the build reads', () =
   const cc = { ...DEFAULT_RENDER, method: 'closedcurve', pathway: 'original' };
   assert.equal(rp.customRender({ ...cc, smooth_iterations: 5 }, cc).custom, false);
   const own = rp.customRender({ ...cc, pixel_size_um: 0.1, curve_tie_um: 0 }, cc);
-  assert.deepEqual(own, { custom: true, changes: ['Voxel', 'Join bodies µm'] });
+  assert.deepEqual(own, { custom: true, changes: ['Outline detail', 'Join gaps µm'] });
   // Method and pathway are one change, the technique.
   const tech = rp.customRender({ ...base, method: 'poisson', pathway: 'original' }, base);
   assert.equal(tech.changes[0], 'Technique');
   assert.equal(tech.changes.filter((c) => c === 'Technique').length, 1);
   // The cell's own depth coloring is not its render.
   assert.equal(rp.customRender({ ...base, color_by_strata: true }, base).custom, false);
-  assert.match(rp.customText(own, false), /^Its own render: Voxel, Join bodies µm\. For this session/);
+  assert.match(rp.customText(own, false), /^Its own render: Outline detail, Join gaps µm\. For this session/);
   assert.match(rp.customText(own, true), /Remembered for this cell in this browser/);
 });
 
@@ -195,11 +199,12 @@ test('a remembered render is kept per volume and ID, and forgotten', () => {
 test('the pickers list every technique once, under its family', () => {
   const groups = rp.techniqueGroups();
   assert.deepEqual(groups.map(([label]) => label),
-    ['Held to the annotations', 'Smooth', 'Smooth, finished in MeshLab', 'MATLAB']);
+    ['Smooth', 'Held to the annotations', 'MATLAB']);
   const ids = groups.flatMap(([, presets]) => presets.map((p) => p.id));
   assert.deepEqual(new Set(ids), new Set(RENDER_PRESETS.map((p) => p.id)));
   assert.equal(ids.length, RENDER_PRESETS.length);
-  assert.deepEqual(groups[0][1].map((p) => p.id), ['closedcurve', 'hybrid', 'poisson']);
+  assert.deepEqual(groups.map(([, presets]) => presets.map((p) => p.id)),
+    [['voxel2'], ['poisson', 'closedcurve', 'hybrid'], ['original', 'tube']]);
 });
 
 let failed = 0;

@@ -63,22 +63,22 @@ own, and a slow build is held back by a gate on ``api.mesh`` rather than waited 
   program: the launch page's links are stand-ins no program answers (see ``REAL_SCHEMES``), and
   skipped, with the reason, if one ever does.  ``--launch-real-viking`` hands the real links to
   the operating system, which on a Mac with Parallels' shared Windows apps starts Viking in the VM.
-* ``voxel`` -- the Voxel size typed into its box (Enter, Escape, a size it cannot read, the
+* ``voxel`` -- the Outline detail typed into its box (Enter, Escape, a size it cannot read, the
   arrows), the server's estimate on the chip (asked once typing stops), a size past a big cell's
   limits built at the finest that fits it (a small cell beside it keeps its own), the notice, and
   Render compare's pane form and builds (needs --big, RPC1 c2628 by default).
 * ``race`` -- a size applied while an estimate was out is not overwritten when it comes back.
-* ``fine`` -- a Fine voxel the server built coarser than typed is named, with why.
-* ``conflicts`` -- before Apply, a typed Fine voxel the Face cap holds coarser marks both controls
+* ``fine`` -- a Detail µm the server built coarser than typed is named, with why.
+* ``conflicts`` -- before Apply, a typed Detail µm the Face cap holds coarser marks both controls
   black with red text and lists the fixes, the least Face cap first; picking one puts it in the
   controls and clears the marks, and Apply then builds it as typed; a Closed curve size past the
-  server's memory marks Voxel and Join bodies, and the other way sets both; a method that reads
+  server's memory marks Outline detail and Join gaps, and the other way sets both; a method that reads
   neither marks nothing.
 * ``compareconflicts`` -- the same marks and fixes in a Render compare pane's options panel: a pane's typed
-  Fine voxel the Face cap holds coarser marks both of its controls black with red text and lists the fixes;
+  Detail µm the Face cap holds coarser marks both of its controls black with red text and lists the fixes;
   picking the best (a real click) changes only that layer (the other pane, the 3D render panel and its row are
   untouched, nothing is built), and Compare then builds it as typed; a pane's Closed curve size past the
-  server's memory marks Voxel and Join bodies, and the other way sets both in that layer; a method that reads
+  server's memory marks Outline detail and Join gaps, and the other way sets both in that layer; a method that reads
   neither marks nothing.
 * ``compare`` -- Render compare's pane header: it keeps its height in every state (idle, waiting,
   building, measuring, out of date, stopped, failed) at 900, 1140, 1440 and 1920 px, 3 and 6 panes, 1 and
@@ -297,7 +297,7 @@ def waiting_points(c: Chrome) -> list[str]:
 
 
 def apply_tie(c: Chrome, tie: float, select: str) -> None:
-    """Put `tie` in the panel's Tie gaps box and press Apply to selected, for the cell `select`."""
+    """Put `tie` in the panel's Join gaps box and press Apply to selected, for the cell `select`."""
     js(c, """(() => { const s = window.sbfsem.state;
         if (!s.selection.has(%s)) %s.click();
         const box = document.getElementById('tie-um'); box.value = '%s';
@@ -1916,7 +1916,7 @@ def viking_menu(c: Chrome, r: Report, ctx):
     r.check('and its end says "ready" as ever', c.wait_for(f"{STATUS} === 'ready'", 5), js(c, STATUS))
 
 
-# -- the Voxel size: typed, estimated, fitted per cell ------------------------------------
+# -- Outline detail: typed, estimated, fitted per cell ------------------------------------
 
 # Records every estimate asked for and every mesh requested, and holds back the mesh
 # requests of the cells in `__holdIds` (a big cell's build is checked by what was asked
@@ -2039,7 +2039,7 @@ def voxel(c: Chrome, r: Report, ctx):
     chip = chip_settled(c, 180)
     r.check('the chip is red for a size past a cell\'s limit, and says which', 'over' in chip['cls']
             and 'too fine' in chip['text'] and 'Finest size that fits' in chip['help'], chip)
-    # Asked with the options the app sends (Join bodies at the viewer's 5 um, which costs memory).
+    # Asked with the options the app sends (Join gaps at the viewer's 5 um, which costs memory).
     estimate = js(c, """window.sbfsem.api.renderEstimate('%s', %d, { method: 'closedcurve', pixel_size_um: 0.012,
                   curve_tie_um: 5 })""" % (ctx.big_source, ctx.big), wait=True)
     r.check('the server names the finest size that fits the big cell', estimate['over'] and estimate['finest_um']
@@ -2137,7 +2137,7 @@ def voxel(c: Chrome, r: Report, ctx):
     status = js(c, "document.getElementById('compare-status').textContent")
     r.check('Render compare: a layer too fine for its cell is built at the finest size that fits',
             asked == [estimate['finest_um']] and layer == estimate['finest_um']
-            and 'the finest Voxel size that fits' in status, {'asked': asked, 'layer': layer, 'status': status})
+            and 'the finest Outline detail that fits' in status, {'asked': asked, 'layer': layer, 'status': status})
 
 
 def race(c: Chrome, r: Report, ctx):
@@ -2192,7 +2192,7 @@ def race(c: Chrome, r: Report, ctx):
 
 
 def fine(c: Chrome, r: Report, ctx):
-    r.start('fine: a Fine voxel the server built coarser is named, with why')
+    r.start('fine: a Detail µm the server built coarser is named, with why')
     boot(c, ctx.url)
     key = load(c, ctx.cell)
     select_only(c, [key])
@@ -2205,10 +2205,10 @@ def fine(c: Chrome, r: Report, ctx):
     x, y, *_ = c.center('#apply-selected')
     c.click(x, y)
     shown = c.wait_for("!document.getElementById('render-notice').hidden"
-                       " && document.getElementById('render-notice-title').textContent.startsWith('Fine voxel')", 240)
+                       " && document.getElementById('render-notice-title').textContent.startsWith('Detail built')", 240)
     note = js(c, """[document.getElementById('render-notice-title').textContent,
         document.getElementById('render-notice-text').textContent]""")
-    r.check('the notice says which Fine voxel was used and why', shown and '0.01 µm typed' in note[1]
+    r.check('the notice says which Detail was used and why', shown and '0.01 µm typed' in note[1]
             and ('finest typed voxel' in note[1] or 'raw triangles' in note[1] or 'field evaluations' in note[1]), note)
 
 
@@ -2238,14 +2238,14 @@ def conflicts(c: Chrome, r: Report, ctx):
           fixes: [...{CONFLICT}.querySelectorAll('.render-conflict-use')].map((b) => [b.textContent, b.classList.contains('best')]),
           invalid: document.getElementById('voxel2-um').getAttribute('aria-invalid') }};
     }})()""")
-    r.check('a typed Fine voxel the Face cap holds coarser marks both', shown
+    r.check('a typed Detail µm the Face cap holds coarser marks both', shown
             and got['marked'] == ['voxel2_faces', 'voxel2_um'] and got['invalid'] == 'true', got)
     r.check('black, with red text: the field and its box', got['field'] == ['rgb(0, 0, 0)', 'rgb(255, 0, 0)']
             and got['box'] == ['rgb(0, 0, 0)', 'rgb(255, 0, 0)'], got)
     r.check('the row says why and lists the fixes, the least Face cap first', f'coarser for c{ctx.cell}' in got['text']
             and got['fixes'] and got['fixes'][0][0].startswith('Face cap ') and got['fixes'][0][1]
             and any(f[0] == 'Face cap 0 (keep every triangle)' for f in got['fixes'])
-            and got['fixes'][-1][0].startswith('Fine voxel '), got['fixes'])
+            and got['fixes'][-1][0].startswith('Detail '), got['fixes'])
     x, y, *_ = c.center('#render-conflict .render-conflict-use.best')
     c.click(x, y)
     cleared = c.wait_for(f'{CONFLICT}.hidden', 60)
@@ -2260,10 +2260,10 @@ def conflicts(c: Chrome, r: Report, ctx):
     c.settle(2)
     note = js(c, "document.getElementById('render-notice').hidden ? '' : "
                  "document.getElementById('render-notice-title').textContent")
-    r.check('Apply builds it as typed: no Fine voxel notice', not note.startswith('Fine voxel')
+    r.check('Apply builds it as typed: no Detail notice', not note.startswith('Detail built')
             and js(c, 'window.sbfsem.renderer.meshes.size') == meshes, note)
 
-    # Closed curve past the server's memory, with Join bodies on: an estimate held to it.
+    # Closed curve past the server's memory, with Join gaps on: an estimate held to it.
     js(c, r"""(() => {
       const api = window.sbfsem.api;
       const real = api.renderEstimate;
@@ -2282,9 +2282,9 @@ def conflicts(c: Chrome, r: Report, ctx):
     press_key(c, BOX, 'Enter')
     shown = c.wait_for(f'!{CONFLICT}.hidden', 60)
     got = js(c, f"({{ marked: {MARKED}, fixes: [...{CONFLICT}.querySelectorAll('.render-conflict-use')].map((b) => b.textContent) }})")
-    r.check('Closed curve too fine: Voxel and Join bodies are marked, the finest size first',
+    r.check('Closed curve too fine: Outline detail and Join gaps are marked, the finest size first',
             shown and got['marked'] == ['curve_tie_um', 'pixel_size_um']
-            and got['fixes'] == ['Voxel 0.011 µm', 'Join bodies off, Voxel 0.009 µm'], got)
+            and got['fixes'] == ['Outline detail 0.011 µm', 'Join gaps off, Outline detail 0.009 µm'], got)
     buttons = js(c, f"[...{CONFLICT}.querySelectorAll('.render-conflict-use')].length")
     del buttons
     x, y, *_ = c.center('#render-conflict li:nth-child(2) .render-conflict-use')
@@ -2299,7 +2299,7 @@ def conflicts(c: Chrome, r: Report, ctx):
 # -- compare -----------------------------------------------------------------------------
 
 COMPARE = 'window.sbfsem.compare'
-TECHS = ['voxel2', 'original', 'tube', 'wrap']
+TECHS = ['voxel2', 'original', 'tube', 'closedcurve']
 
 
 def _compare_tab(c: Chrome, panes: int) -> None:
@@ -2441,7 +2441,7 @@ def compareconflicts(c: Chrome, r: Report, ctx):
           ids: document.querySelectorAll('#render-conflict').length,
           main: document.getElementById('render-conflict').hidden }};
     }})()""")
-    r.check('a pane\'s typed Fine voxel the Face cap holds coarser marks both of its controls', shown
+    r.check('a pane\'s typed Detail µm the Face cap holds coarser marks both of its controls', shown
             and got['marked'] == ['voxel2_faces', 'voxel2_um'] and got['invalid'] == 'true', got)
     r.check('black, with red text: the field and its box', got['field'] == ['rgb(0, 0, 0)', 'rgb(255, 0, 0)']
             and got['box'] == ['rgb(0, 0, 0)', 'rgb(255, 0, 0)'], got)
@@ -2449,7 +2449,7 @@ def compareconflicts(c: Chrome, r: Report, ctx):
             f'coarser for c{ctx.cell} · {ctx.source}' in got['text']
             and got['fixes'] and got['fixes'][0][0].startswith('Face cap ') and got['fixes'][0][1]
             and any(f[0] == 'Face cap 0 (keep every triangle)' for f in got['fixes'])
-            and got['fixes'][-1][0].startswith('Fine voxel '), got['fixes'])
+            and got['fixes'][-1][0].startswith('Detail '), got['fixes'])
     r.check('the pane\'s row is its own: the 3D render panel\'s stays hidden, one element has its id',
             got['rows'] == 2 and got['ids'] == 1 and got['main'], got)
     other = js(c, f'JSON.stringify({COMPARE}.panes[1].layers[0].config.options)')
@@ -2477,7 +2477,7 @@ def compareconflicts(c: Chrome, r: Report, ctx):
     r.check('Compare builds it as typed', built['asked'] >= 1 and not built['coarsened']
             and built['used'] is not None and abs(built['used'] - 0.02) < 1e-6, built)
 
-    # Closed curve past the server's memory, with Join bodies on: an estimate held to it.
+    # Closed curve past the server's memory, with Join gaps on: an estimate held to it.
     js(c, r"""(() => {
       const api = window.sbfsem.api;
       const real = api.renderEstimate;
@@ -2497,9 +2497,9 @@ def compareconflicts(c: Chrome, r: Report, ctx):
     press_key(c, pane_box, 'Enter')
     shown = c.wait_for(f'!{PANE_ROW}.hidden', 60)
     got = js(c, f"({{ marked: {PANE_MARKED}, fixes: [...{PANE_ROW}.querySelectorAll('.render-conflict-use')].map((b) => b.textContent) }})")
-    r.check('a pane\'s Closed curve too fine: Voxel and Join bodies are marked, the finest size first',
+    r.check('a pane\'s Closed curve too fine: Outline detail and Join gaps are marked, the finest size first',
             shown and got['marked'] == ['curve_tie_um', 'pixel_size_um']
-            and got['fixes'] == ['Voxel 0.011 µm', 'Join bodies off, Voxel 0.009 µm'], got)
+            and got['fixes'] == ['Outline detail 0.011 µm', 'Join gaps off, Outline detail 0.009 µm'], got)
     _click_js(c, f'{PANE_ROW}.querySelector("li:nth-child(2) .render-conflict-use")')
     c.wait_for(f'{PANE_ROW}.hidden', 60)
     now = js(c, f"""({{ box: [{pane_box}.value, {PANE_FORM}.control('curve_tie_um').value],
@@ -2575,7 +2575,7 @@ def compare(c: Chrome, r: Report, ctx):
     c.settle(3)
     states['ready'] = head()
     js(c, """(() => { const v = %s; const p = v.panes[0]; for (const k of [1, 2]) { p.editing = k; v._fillEditor(p);
-        const s = p.techSelect; s.value = k === 1 ? 'adaptive' : 'voxel2_iso'; s.dispatchEvent(new Event('change', { bubbles: true })); } })()"""
+        const s = p.techSelect; s.value = k === 1 ? 'tube' : 'original'; s.dispatchEvent(new Event('change', { bubbles: true })); } })()"""
        % COMPARE)
     c.settle(3)
     states['two out of date'] = head()
@@ -2736,7 +2736,7 @@ def comparestate(c: Chrome, r: Report, ctx):
     _compare_tab(c, 1)
     pane = _pane_el(0)
     status = "document.getElementById('compare-status').textContent"
-    # Builds of the Original fail, as a server out of memory would say (and later the Tube's: pathway and method).
+    # Builds of the Original fail, as a server out of memory would say (and later Closed curve's: pathway and method).
     js(c, """(() => { const api = window.sbfsem.api; const was = api.mesh; window.__fail = new Set(['original/cylinder']);
         api.mesh = async (source, id, opts, extra) => { if (window.__fail.has(opts.pathway + '/' + opts.method)) {
           throw Object.assign(new Error('out of memory'), { serverDetail: 'out of memory', failedStage: 'isotropic remesh' }); }
@@ -2755,11 +2755,11 @@ def comparestate(c: Chrome, r: Report, ctx):
     r.check('and the status line that sends people to the banner is true', 'red banner' in line and js(c, shown), line)
     # Two failed layers (the second and a fourth, new one; the third is current and is not built again): the
     # banner is the last one's, and Dismiss gives it to the other.
-    js(c, "window.__fail.add('wrap/cylinder')")
+    js(c, "window.__fail.add('original/closedcurve')")
     _click_js(c, f'{pane}.addButton')
     _click_js(c, f'{pane}.addLayerItem')
     js(c, """(() => { const v = %s; const p = v.panes[0]; p.editing = 3; v._fillEditor(p, { keepOpen: true });
-        p.techSelect.value = 'wrap'; p.techSelect.dispatchEvent(new Event('change', { bubbles: true })); })()""" % COMPARE)
+        p.techSelect.value = 'closedcurve'; p.techSelect.dispatchEvent(new Event('change', { bubbles: true })); })()""" % COMPARE)
     js(c, f'{COMPARE}._closePop()')
     _click_js(c, "document.getElementById('compare-build')")
     c.wait_for(f'{pane}.layers[3].state === "error-build" && {pane}.layers[1].state === "error-build" && !{COMPARE}.running', 600)
@@ -5485,7 +5485,7 @@ def main() -> int:
     parser.add_argument('--other', type=int, default=410, help='a cell of --other-source')
     parser.add_argument('--other-source', default='RC1')
     parser.add_argument('--big', type=int, default=2628,
-                        help='a large traced cell of --big-source, too big for a fine Voxel size')
+                        help='a large traced cell of --big-source, too big for a fine Outline detail')
     parser.add_argument('--big-source', default='RPC1')
     parser.add_argument('--only', help='comma list of: ' + ', '.join(SECTIONS))
     parser.add_argument('--shots', help='annodepth: write its pictures (the 3D view) into this folder')

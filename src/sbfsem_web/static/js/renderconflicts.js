@@ -38,6 +38,8 @@ export const buildsField = (options) => (options.method === 'cylinder' || option
   && FIELD_PATHWAYS.has(options.pathway);
 
 const label = (key) => FIELD_BY_KEY[key]?.label ?? key;
+/** A label before a value that carries its own unit: "Detail 0.03 µm", not "Detail µm 0.03 µm". */
+const named = (key) => label(key).replace(/ µm$/, '');
 const um = (v) => `${Math.round(Number(v) * 10000) / 10000} µm`;
 /** "1,460,000". */
 export const capText = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -47,7 +49,7 @@ const close = (a, b) => Math.abs(Number(a) - Number(b)) < 1e-9;
 // -- Closed curve and Hybrid: the Voxel size --------------------------------------------
 
 /** What turning each one off sets, and how it is said. */
-const OFF_WORDS = { joins: 'Join bodies off', averaging: 'smoothing off', both: 'Join bodies and smoothing off' };
+const OFF_WORDS = { joins: 'Join gaps off', averaging: 'smoothing off', both: 'Join gaps and smoothing off' };
 
 function curveConflicts(entries, options, { expert = false } = {}) {
   const over = entries.filter((x) => usable(x.estimate) && x.estimate.over?.length);
@@ -63,7 +65,7 @@ function curveConflicts(entries, options, { expert = false } = {}) {
     const each = over.length > 1
       ? ` (each one's finest: ${over.map((x) => `${x.name} ${x.estimate.finest_um}`).join(', ')} µm)` : '';
     suggestions.push({
-      text: `${label('pixel_size_um')} ${um(fits)}`,
+      text: `${named('pixel_size_um')} ${um(fits)}`,
       detail: `the finest that fits ${cellList(names)}${each}; every other setting stays`,
       set: { pixel_size_um: fits },
       best: true,
@@ -84,7 +86,7 @@ function curveConflicts(entries, options, { expert = false } = {}) {
     } else {
       const fits = Math.max(...alts.map((a) => Number(a.finest_um)));
       suggestions.push({
-        text: `${OFF_WORDS[kind]}, ${label('pixel_size_um')} ${um(fits)}`,
+        text: `${OFF_WORDS[kind]}, ${named('pixel_size_um')} ${um(fits)}`,
         detail: `${kind === 'averaging' || kind === 'both' ? 'the staircase is then not averaged out; ' : ''}`
           + `the finest that fits ${cellList(names)} without ${kind === 'joins' ? 'joining bodies' : 'it'}`,
         set: { ...set, pixel_size_um: fits },
@@ -95,8 +97,8 @@ function curveConflicts(entries, options, { expert = false } = {}) {
   return {
     keys: [...keys],
     headline: over.length === 1 && entries.length === 1
-      ? `${label('pixel_size_um')} ${um(px)} is too fine for ${names[0]}`
-      : `${label('pixel_size_um')} ${um(px)} is too fine for ${over.length} of ${entries.length} cells`,
+      ? `${named('pixel_size_um')} ${um(px)} is too fine for ${names[0]}`
+      : `${named('pixel_size_um')} ${um(px)} is too fine for ${over.length} of ${entries.length} cells`,
     reasons,
     suggestions,
     note: expert
@@ -139,7 +141,7 @@ const FIELD_REASONS = {
   faces: (f) => `Face cap ${capText(f.voxel2_faces)} lets the build draw ${countText(f.raw_budget)} raw triangles`
     + ' (three for each one kept), too few for a finer grid',
   work: (f) => `the build may make ${countText(f.work_budget)} field evaluations, too few for a finer grid`,
-  floor: (f) => `${um(f.floor_um)} is the finest Fine voxel a build takes`,
+  floor: (f) => `${um(f.floor_um)} is the finest Detail a build takes`,
 };
 
 /** The field estimate of an entry, when there is one to read. */
@@ -196,7 +198,7 @@ function fieldConflicts(entries, options) {
   if (unreachable.length && options.voxel2_faces > 0 && fields.every((f) => f.reason !== 'floor')) {
     const v = Math.max(...unreachable.map((f) => f.finest_um));
     suggestions.push({
-      text: `${label('voxel2_um')} ${um(v)}, ${label('voxel2_faces')} 0`,
+      text: `${named('voxel2_um')} ${um(v)}, ${label('voxel2_faces')} 0`,
       detail: `the finest any budget allows ${cellList(unreachable.map((f) => names[fields.indexOf(f)]))}`,
       set: { voxel2_um: v, voxel2_faces: 0 },
     });
@@ -204,9 +206,9 @@ function fieldConflicts(entries, options) {
   // Keep the Face cap: the Fine voxel it holds the build to.
   const holds = Math.max(...fields.map((f) => f.voxel_um));
   suggestions.push({
-    text: `${label('voxel2_um')} ${um(holds)}`,
+    text: `${named('voxel2_um')} ${um(holds)}`,
     detail: fields.every((f) => f.reason === 'floor')
-      ? 'the finest Fine voxel a build takes'
+      ? 'the finest Detail a build takes'
       : options.voxel2_faces > 0
         ? `what Face cap ${capText(options.voxel2_faces)} holds ${cellList(names)} to; nothing else changes`
         : `the finest any budget allows ${cellList(names)}; nothing else changes`,
@@ -216,8 +218,8 @@ function fieldConflicts(entries, options) {
   return {
     keys: [...keys],
     headline: held.length === 1 && entries.length === 1
-      ? `${label('voxel2_um')} ${um(typed)} will be built coarser for ${names[0]}`
-      : `${label('voxel2_um')} ${um(typed)} will be built coarser for ${held.length} of ${entries.length} cells`,
+      ? `${named('voxel2_um')} ${um(typed)} will be built coarser for ${names[0]}`
+      : `${named('voxel2_um')} ${um(typed)} will be built coarser for ${held.length} of ${entries.length} cells`,
     reasons,
     suggestions,
     note: 'Applied as set, each is built at the voxel shown, and a notice says so.',
@@ -275,7 +277,7 @@ export function fieldNotes(entries, options) {
       ways.push(`0 (≈ ${countText(f.uncapped.triangles)} triangles, ≈ ${mbText(f.uncapped.peak_mb)})`);
     }
     const reach = ways.length ? `; Face cap ${ways.join(' or ')} builds it there` : '';
-    return [`${x.name}: Fine voxel auto is ${um(f.voxel_um)}; its annotations ask for ${um(f.asked_um)}${reach}.`];
+    return [`${x.name}: Detail auto is ${um(f.voxel_um)}; its annotations ask for ${um(f.asked_um)}${reach}.`];
   });
 }
 

@@ -1,6 +1,6 @@
 // The words and the cache of the build estimate (static/js/renderestimate.js): the
-// cost chip of an outline method, the notice that names each cell's Voxel size, the
-// Fine voxel notice, and the cache that asks the server once per cell and settings,
+// cost chip of an outline method, the notice that names each cell's Outline detail, the
+// Detail notice, and the cache that asks the server once per cell and settings,
 // never while a size is being typed.  Run it with
 //
 //     node tests/js/test_renderestimate.mjs
@@ -90,7 +90,7 @@ test('the chip: one cell, several, past a limit', () => {
   const one = est.estimateChip([{ name: 'c943', estimate: small() }]);
   assert.equal(one.text, '≈ 91 k tri · 504 MB · 3 s');
   assert.equal(one.level, 'ok');
-  assert.match(one.help, /^Building c943 at this Voxel size, as the server estimates it before building:/);
+  assert.match(one.help, /^Building c943 at this Outline detail, as the server estimates it before building:/);
   assert.match(one.help, /c943 at 0\.05 µm: ≈ 49 k voxel faces \(limit 10 M\) from 587 k raster voxels/);
   assert.match(one.help, /Finest size that fits: 0\.005 µm\./);
   assert.match(one.help, /a raster at 0\.1 µm/);
@@ -107,7 +107,7 @@ test('the chip: one cell, several, past a limit', () => {
   const two = est.estimateChip([
     { name: 'c943', estimate: small() }, { name: 'c2628', estimate: estimate({ over: ['faces'] }) }]);
   assert.equal(two.text, '✕ 1 of 2 too fine');
-  assert.match(two.help, /^Building 2 cells at this Voxel size/);
+  assert.match(two.help, /^Building 2 cells at this Outline detail/);
   // Amber for the sum of several cells' waits, each short.
   const many = est.estimateChip(Array.from({ length: 4 }, (_, i) => (
     { name: `c${i}`, estimate: small({ seconds: 20 }) })));
@@ -120,23 +120,23 @@ test('the chip: one cell, several, past a limit', () => {
 
 test('the notice names each cell and its size', () => {
   const one = est.coarsenedNotice([{ name: 'c2628', from: 0.012, to: 0.021, why: 'voxel faces' }]);
-  assert.equal(one.headline, 'Voxel size set to 0.021 µm');
+  assert.equal(one.headline, 'Outline detail set to 0.021 µm');
   assert.equal(one.detail, ' c2628: 0.012 → 0.021 µm (voxel faces). Each is the finest size that fits that '
     + 'cell; a finer one is past what the server or this page can hold.');
   const two = est.coarsenedNotice([
     { name: 'c2628', from: 0.012, to: 0.021, why: '' }, { name: 'c16137', from: 0.012, to: 0.013, why: '' }]);
-  assert.equal(two.headline, 'Voxel size set per cell (2 cells)');
+  assert.equal(two.headline, 'Outline detail set per cell (2 cells)');
   assert.match(two.detail, /^ c2628: 0\.012 → 0\.021 µm; c16137: 0\.012 → 0\.013 µm\./);
   const same = est.coarsenedNotice([
     { name: 'c1', from: 0.01, to: 0.03, why: '' }, { name: 'c2', from: 0.01, to: 0.03, why: '' }]);
-  assert.equal(same.headline, 'Voxel size set to 0.03 µm');
+  assert.equal(same.headline, 'Outline detail set to 0.03 µm');
   assert.equal(est.coarsenedNotice([]), null);
 });
 
-test('the Fine voxel notice: a typed size that came out coarser, and why', () => {
+test('the Detail notice: a typed size that came out coarser, and why', () => {
   const mesh = { voxel2_um: 0.02, voxel2_asked_um: 0.01, voxel2_coarsened: true, voxel2_reason: 'floor' };
   const note = est.fineVoxelNotice('c943', mesh, { voxel2_um: 0.01 });
-  assert.equal(note.headline, 'Fine voxel built at 0.02 µm');
+  assert.equal(note.headline, 'Detail built at 0.02 µm');
   assert.equal(note.detail, ' for c943, not the 0.01 µm typed: the whole-cell grid\'s finest typed voxel is 0.02 µm.');
   assert.match(est.fineVoxelNotice('c1', { ...mesh, voxel2_um: 0.0712, voxel2_reason: 'faces' },
     { voxel2_um: 0.05 }).detail, /more raw triangles than this Face cap allows/);

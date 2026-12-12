@@ -184,7 +184,7 @@ export function estimateChip(entries, { cells = '' } = {}) {
   }
   const lines = list.map((x) => cellLine(x.name, x.estimate));
   const who = cells || (list.length === 1 ? list[0].name : `${list.length} cells`);
-  let help = `Building ${who} at this Voxel size, as the server estimates it before building:\n\n`
+  let help = `Building ${who} at this Outline detail, as the server estimates it before building:\n\n`
     + lines.join('\n\n');
   const amber = list.flatMap((x) => warnings(x.estimate).map((w) => `${x.name}: ${w}`));
   if (secs > LONG_WAIT_S && list.length > 1) amber.unshift(`about ${secondsText(secs)} for all of them`);
@@ -214,8 +214,8 @@ export function coarsenedNotice(fits) {
   if (!fits.length) return null;
   const sizes = [...new Set(fits.map((f) => f.to))];
   const headline = fits.length === 1 || sizes.length === 1
-    ? `Voxel size set to ${sizes.join(' / ')} µm`
-    : `Voxel size set per cell (${fits.length} cells)`;
+    ? `Outline detail set to ${sizes.join(' / ')} µm`
+    : `Outline detail set per cell (${fits.length} cells)`;
   const lines = fits.map((f) => `${f.name}: ${f.from} → ${f.to} µm${f.why ? ` (${f.why})` : ''}`);
   const detail = ` ${lines.join('; ')}. Each is the finest size that fits that cell; a finer one`
     + ' is past what the server or this page can hold.';
@@ -242,7 +242,7 @@ export function fineVoxelNotice(name, mesh, options) {
       + ' for each raw triangle of a budget over 3 million)',
   }[mesh.voxel2_reason] || 'it is past one of the whole-cell grid\'s budgets';
   return {
-    headline: `Fine voxel built at ${rounded} µm`,
+    headline: `Detail built at ${rounded} µm`,
     detail: ` for ${name}, not the ${asked} µm typed: ${why}.`,
   };
 }

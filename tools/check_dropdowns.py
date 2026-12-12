@@ -482,12 +482,8 @@ def prepare(c: Chrome, sid: str) -> bool:
     c.ev(f"for (let n = document.getElementById('{sid}').closest('details'); n; n = n.parentElement && n.parentElement.closest('details')) n.open = true")
     if sid == 'pixel-size-menu':
         set_value(c, 'render-method', 'closedcurve')
-    elif sid == 'ultra-soma':
-        set_value(c, 'render-method', 'cylinder')
-        set_value(c, 'pathway', 'ultraliser')
     elif sid == 'post-order':
-        # Grayed out (and so not clickable) under Ultraliser, which the soma proxy above left
-        # chosen, and under Closed curve: a pathway that smooths.
+        # Grayed out (and so not clickable) under Closed curve: a pathway that smooths.
         set_value(c, 'render-method', 'cylinder')
         set_value(c, 'pathway', 'voxel2')
     # The render options scroll in their own column (2.56.0): brought into view, and the
@@ -612,9 +608,19 @@ def option_of_row(c: Chrome, sid: str, row: int) -> int:
         return [...s.options].indexOf([...s.options].filter((o) => !o.hidden)[{row}]); }})()""")
 
 
+#: Built and read, never shown: the technique pickers set them (2.57.0).
+NEVER_SHOWN = ('render-method', 'pathway')
+
+
 def s_static(c: Chrome, r: Report, ctx):
     r.start('every static select: opens a list of its visible options, a pick fires input then change once')
-    ids = ctx['static']
+    hidden = [sid for sid in NEVER_SHOWN if sid in ctx['static']]
+    prepare(c, 'rp-technique')
+    r.check('Method and Pathway are on the page and never shown (the technique picker sets them)',
+            hidden == list(NEVER_SHOWN)
+            and c.ev("['render-method', 'pathway'].every((id) => document.getElementById(id).closest('.field').hidden)"),
+            hidden)
+    ids = [sid for sid in ctx['static'] if sid not in NEVER_SHOWN]
     problems: list[str] = []
     empty = []
     picked = 0
@@ -699,8 +705,8 @@ def s_static(c: Chrome, r: Report, ctx):
 
 def s_keys_closed(c: Chrome, r: Report, ctx):
     r.start('keys on a closed select (Windows): only the keys Chrome opens its own list on open ours')
-    prepare(c, 'pathway')
-    sel = '#pathway'
+    prepare(c, 'rp-technique')
+    sel = '#rp-technique'
 
     def fresh():
         close_list(c)
@@ -754,9 +760,9 @@ def s_keys_closed(c: Chrome, r: Report, ctx):
 
 def s_keys_open(c: Chrome, r: Report, ctx):
     r.start('keys while a list is open (select-only combobox pattern)')
-    prepare(c, 'pathway')
-    sel = '#pathway'
-    labels = c.ev("[...document.querySelector('#pathway').options].map((o) => o.text)")
+    prepare(c, 'rp-technique')
+    sel = '#rp-technique'
+    labels = c.ev("[...document.querySelector('#rp-technique').options].map((o) => o.text)")
     n = len(labels)
 
     def reopen(start=None):
@@ -808,7 +814,7 @@ def s_keys_open(c: Chrome, r: Report, ctx):
     entries = c.log()
     r.check('Escape closes the list and nothing else sees it',
             c.pop() is None and not any(e['type'] == 'keydown' for e in entries)
-            and c.ev("document.activeElement.id") == 'pathway'
+            and c.ev("document.activeElement.id") == 'rp-technique'
             and c.ev(f"document.querySelector('{sel}').selectedIndex") == 2, entries)
     # Enter commits.
     reopen(2)
@@ -818,7 +824,7 @@ def s_keys_open(c: Chrome, r: Report, ctx):
     entries = c.log()
     kinds = [e['type'] for e in entries if e['type'] in ('input', 'change')]
     r.check('Enter commits: one input then one change, the list closes, focus stays',
-            kinds == ['input', 'change'] and c.pop() is None and c.ev("document.activeElement.id") == 'pathway'
+            kinds == ['input', 'change'] and c.pop() is None and c.ev("document.activeElement.id") == 'rp-technique'
             and c.ev(f"document.querySelector('{sel}').selectedIndex") == 3, [kinds, entries])
     # Space commits when no type-ahead is running.
     reopen(3)
@@ -855,7 +861,7 @@ def s_keys_open(c: Chrome, r: Report, ctx):
     c.key('Tab')
     kinds = [e['type'] for e in c.log() if e['type'] in ('input', 'change')]
     r.check('Tab commits, closes and moves the focus on',
-            kinds == ['input', 'change'] and c.pop() is None and c.ev("document.activeElement.id") != 'pathway', kinds)
+            kinds == ['input', 'change'] and c.pop() is None and c.ev("document.activeElement.id") != 'rp-technique', kinds)
     # A held key repeats its keydown: it must not commit, close and reopen in a loop.
     reopen(2)
     c.key(' ', repeat=True)
@@ -882,7 +888,7 @@ def s_keys_open(c: Chrome, r: Report, ctx):
 
 def s_headings(c: Chrome, r: Report, ctx):
     r.start('optgroup headings, disabled and hidden options (a select the app has none of)')
-    prepare(c, 'pathway')
+    prepare(c, 'rp-technique')
     make_playground(c, groups=True)
     pop = open_by_click(c, '#dd-test')
     r.check('headings become rows that cannot be picked, hidden options are skipped',
@@ -950,11 +956,11 @@ def s_placement(c: Chrome, r: Report, ctx):
     r.check('wide enough to show its widest label, as wide as the select at least',
             bool(pop) and pop['width'] >= c.ev("document.querySelector('#quick-technique').getBoundingClientRect().width") - 1)
     close_list(c)
-    prepare(c, 'render-method')
-    pop = open_by_click(c, '#render-method')
-    sel = c.ev("document.querySelector('#render-method').getBoundingClientRect().bottom")
+    prepare(c, 'post-order')
+    pop = open_by_click(c, '#post-order')
+    sel = c.ev("document.querySelector('#post-order').getBoundingClientRect().bottom")
     r.check('a select in the panel above the toolbar opens downward or upward without covering itself',
-            bool(pop) and (pop['top'] >= sel or pop['bottom'] <= c.ev("document.querySelector('#render-method').getBoundingClientRect().top")))
+            bool(pop) and (pop['top'] >= sel or pop['bottom'] <= c.ev("document.querySelector('#post-order').getBoundingClientRect().top")))
     close_list(c)
 
     make_playground(c, 300)
@@ -1051,13 +1057,13 @@ def s_more_menu(c: Chrome, r: Report, ctx):
 
 def s_dismiss(c: Chrome, r: Report, ctx):
     r.start('dismissing a list: outside presses, other controls, the select itself')
-    prepare(c, 'pathway')
+    prepare(c, 'rp-technique')
     # What the 3D view's canvas would have seen.
     c.ev("""(() => { window.__canvas = { pointerdown: 0, click: 0 };
       const cv = document.querySelector('#viewport canvas') || document.querySelector('#viewport');
       cv.addEventListener('pointerdown', () => window.__canvas.pointerdown++);
       cv.addEventListener('click', () => window.__canvas.click++); })()""")
-    open_by_click(c, '#pathway')
+    open_by_click(c, '#rp-technique')
     cx, cy = ctx['width'] * 0.6, 200
     c.click(cx, cy)
     seen = c.ev('window.__canvas')
@@ -1068,32 +1074,32 @@ def s_dismiss(c: Chrome, r: Report, ctx):
     r.check('the next click on the 3D view is a normal one (the swallow did not outlive the gesture)',
             seen['pointerdown'] == 1 and seen['click'] == 1, seen)
     # A button: one click is enough and it works.
-    prepare(c, 'pathway')
-    open_by_click(c, '#pathway')
+    prepare(c, 'rp-technique')
+    open_by_click(c, '#rp-technique')
     c.ev("window.__btn = 0; document.getElementById('toggle-display').addEventListener('click', () => window.__btn++)")
     x, y, *_ = c.center('#toggle-display')
     c.click(x, y)
     r.check('a button works in one click and the list closes', c.pop() is None and c.ev('window.__btn') == 1)
     c.ev("document.getElementById('toggle-display').click()")
     # Another select: its own list opens in the same click.
-    prepare(c, 'pathway')
-    open_by_click(c, '#pathway')
-    x, y, *_ = c.center('#render-method')
+    prepare(c, 'rp-technique')
+    open_by_click(c, '#rp-technique')
+    x, y, *_ = c.center('#post-order')
     c.click(x, y)
     pop = c.pop()
     r.check('a press on another select closes the first list and opens that one\'s in one click',
-            bool(pop) and pop['count'] == 1 and pop['n'] == 4 and c.ev("document.querySelector('[aria-expanded=true]').id") == 'render-method', pop and pop['n'])
+            bool(pop) and pop['count'] == 1 and pop['n'] == 2 and c.ev("document.querySelector('[aria-expanded=true]').id") == 'post-order', pop and pop['n'])
     # The select itself toggles.
-    x, y, *_ = c.center('#render-method')
+    x, y, *_ = c.center('#post-order')
     c.click(x, y)
     r.check('a press on the open select closes its list', c.pop() is None)
     # Escape, resize, scroll.
-    open_by_click(c, '#render-method')
+    open_by_click(c, '#post-order')
     c.send('Emulation.setDeviceMetricsOverride', width=ctx['width'] - 40, height=ctx['height'], deviceScaleFactor=1,
            mobile=False, screenWidth=2560, screenHeight=1600)
     c.settle(3)
     r.check('a window resize closes the list', c.pop() is None)
-    open_by_click(c, '#render-method')
+    open_by_click(c, '#post-order')
     c.send('Input.dispatchMouseEvent', type='mouseWheel', x=ctx['width'] * 0.7, y=300, deltaX=0, deltaY=100)
     c.settle()
     r.check('the mouse wheel over the page behind it (zooming the render) closes the list', c.pop() is None)
@@ -1101,7 +1107,7 @@ def s_dismiss(c: Chrome, r: Report, ctx):
            mobile=False, screenWidth=2560, screenHeight=1600)
     c.settle(2)
     # Right button outside: closes, and is not swallowed.
-    open_by_click(c, '#render-method')
+    open_by_click(c, '#post-order')
     c.press(cx, cy, 'right')
     c.release(cx, cy, 'right')
     c.settle()
@@ -1126,12 +1132,12 @@ def s_dismiss(c: Chrome, r: Report, ctx):
     r.check('a press that began on a row picks it',
             c.pop() is None and c.ev("document.getElementById('dd-test').value") == 'v3')
     c.ev("document.getElementById('dd-box')?.remove()")
-    prepare(c, 'pathway')
+    prepare(c, 'rp-technique')
 
 
 def s_live(c: Chrome, r: Report, ctx):
     r.start('the page changing under an open list')
-    prepare(c, 'pathway')
+    prepare(c, 'rp-technique')
     make_playground(c, 5)
     open_by_click(c, '#dd-test')
     c.key('ArrowDown')
@@ -1333,8 +1339,8 @@ def s_cell(c: Chrome, r: Report, ctx):
 
 def s_help(c: Chrome, r: Report, ctx):
     r.start('the help panel and the list')
-    prepare(c, 'pathway')
-    x, y, *_ = c.center('#pathway')
+    prepare(c, 'rp-technique')
+    x, y, *_ = c.center('#rp-technique')
     c.move(x, y)
     time.sleep(1.2)
     r.check('control: hovering the Method row\'s select shows its help after a deliberate hover',
@@ -1569,13 +1575,13 @@ def mix(a, b, share: float):
 def s_visual(c: Chrome, r: Report, ctx):
     r.start('screenshots and colors: the list is part of the page, closed controls are unchanged')
     from PIL import Image, ImageChops, ImageDraw
-    prepare(c, 'pathway')
+    prepare(c, 'rp-technique')
     clip = c.ev("""(() => { const r = document.querySelector('#panel-render').getBoundingClientRect();
       return { x: Math.max(0, r.left), y: Math.max(0, r.top - 330), width: Math.min(r.width, 700), height: r.height + 330 }; })()""")
     closed = Image.open(io.BytesIO(c.shot(clip))).convert('RGB')
-    open_by_click(c, '#pathway')
+    open_by_click(c, '#rp-technique')
     pop = c.pop()
-    select = c.ev("(() => { const r = document.querySelector('#pathway').getBoundingClientRect();"
+    select = c.ev("(() => { const r = document.querySelector('#rp-technique').getBoundingClientRect();"
                   " return [r.left, r.top, r.right, r.bottom]; })()")
     opened = Image.open(io.BytesIO(c.shot(clip))).convert('RGB')
     to_clip = lambda x, y: (int(x - clip['x']), int(y - clip['y']))  # noqa: E731
@@ -1623,13 +1629,13 @@ def s_visual(c: Chrome, r: Report, ctx):
         c.wait_for("document.readyState === 'complete'", 20)
         c.wait_for("document.querySelector('#volume').options.length > 0", 20)
         time.sleep(0.5)
-        prepare(c, 'pathway')
-        region = c.ev("""(() => { const r = document.querySelector('#method-field').getBoundingClientRect();
+        prepare(c, 'rp-technique')
+        region = c.ev("""(() => { const r = document.getElementById('rp-technique').closest('.field').getBoundingClientRect();
           const q = document.querySelector('#quick-technique').getBoundingClientRect();
           const v = document.querySelector('#volume').getBoundingClientRect();
           return [r, q, v].map((b) => ({ x: b.left, y: b.top, width: b.width, height: b.height })); })()""")
         shots[mode] = [c.shot(rg) for rg in region]
-    r.check('the closed Method, toolbar and Volume selects are pixel-identical with the list on and off',
+    r.check('the closed technique, toolbar and Volume selects are pixel-identical with the list on and off',
             shots['page'] == shots['native'])
     c.ev("localStorage.removeItem('%s')" % STORAGE_KEY)
     c.ev('location.reload()')
@@ -1689,9 +1695,9 @@ def matrix(c: Chrome, ctx, folder: str):
                     out.write(c.shot())
                 done.append(path)
 
-            prepare(c, 'pathway')
-            open_by_click(c, '#pathway')
-            snap('method')
+            prepare(c, 'rp-technique')
+            open_by_click(c, '#rp-technique')
+            snap('technique')
             close_list(c)
             prepare(c, 'quick-technique')
             open_by_click(c, '#quick-technique')

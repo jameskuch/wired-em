@@ -343,16 +343,25 @@ def test_every_control_has_what_it_needs():
 
 
 def test_panel_slots_list_every_control_once_in_slot_order():
+    # 38 until 2.57.0 retired eleven with their techniques (the library and API keep them).
     listed = [k for keys in schema.PANEL_SLOTS.values() for k in keys]
-    assert len(listed) == len(set(listed)) == 38
+    assert len(listed) == len(set(listed)) == 27
     assert set(listed) == {f.key for f in schema.FIELDS if f.ui}
     for slot, keys in schema.PANEL_SLOTS.items():
         for key in keys:
             assert BY_KEY[key].slot == slot, key
     ids = [i for f in schema.FIELDS for i in f.ids.values()]
     assert len(ids) == len(set(ids)), "an element id is claimed twice"
-    # A wrapper and a control each, Decimate's readout, Clip IPL's side, the Voxel size's list.
-    assert len(ids) == 2 * 38 + 3
+    # A wrapper and a control each, Decimate's readout, Clip IPL's side, Outline detail's list.
+    assert len(ids) == 2 * 27 + 3
+    # Method and Pathway are built and read, never shown: the technique picker sets them.
+    assert [f.key for f in schema.FIELDS if f.carried] == ["method", "pathway"]
+    retired = [f.key for f in schema.FIELDS if not f.ui and "retired" in f.ui_reason]
+    assert retired == [
+        "ring_arc_um", "wrap_spacing_um", "wrap_blend", "wrap_reject_sigma", "wrap_passes",
+        "conv_support", "ultra_soma", "ultra_smooth", "ultra_lambda", "ultra_inflate", "meshlab_depth"]
+    for key in retired:
+        assert not BY_KEY[key].slot and not BY_KEY[key].ids, key
     assert [f.key for f in schema.FIELDS if f.companion] == ["clip_ipl"]
     assert BY_KEY["clip_ipl"].companion == "keep_above"
 
@@ -361,7 +370,7 @@ def test_the_panel_layout_places_every_control_once_with_a_level():
     """The 3D render's panel shows its controls by step and level (2.56.0): every
     control with a slot has a place there, once, and nothing else has one."""
     placed = [key for rows in schema.PANEL_LAYOUT.values() for key, _ in rows]
-    assert len(placed) == len(set(placed)) == 38
+    assert len(placed) == len(set(placed)) == 27
     assert set(placed) == {f.key for f in schema.FIELDS if f.slot}
     assert list(schema.PANEL_LAYOUT) == [step for step, _ in schema.STEPS]
     assert schema.LEVELS == ("Simple", "Standard", "Advanced", "Expert")
@@ -370,15 +379,17 @@ def test_the_panel_layout_places_every_control_once_with_a_level():
     # Simple holds each technique's own size and its fit, and nothing that joins,
     # moves or caps: those are Standard's, MeshLab is Expert's.
     simple = sorted(k for k, v in levels.items() if v == 0)
-    assert simple == sorted(["pixel_size_um", "poisson_um", "voxel2_um", "wrap_spacing_um",
+    assert simple == sorted(["pixel_size_um", "poisson_um", "voxel2_um",
                              "smooth_iterations", "voxel_smooth_um", "poisson_weight"])
-    assert {k for k, v in levels.items() if v == 3} == {
-        "meshlab", "meshlab_edge_um", "meshlab_fraction", "meshlab_depth"}
+    # Finish, MeshLab's remeshing of any technique's surface, is Expert's (2.57.0).
+    assert {k for k, v in levels.items() if v == 3} == {"meshlab", "meshlab_edge_um", "meshlab_fraction"}
+    assert [key for key, _ in schema.PANEL_LAYOUT["triangles"]][-3:] == [
+        "meshlab", "meshlab_edge_um", "meshlab_fraction"]
     for key in ("curve_avg_discs", "curve_avg_paths", "curve_tie_um", "tie_um",
                 "curve_link_bridge_um", "reduce_fraction", "voxel2_faces", "poisson_faces"):
         assert levels[key] == 1, key
     # Every technique shows something to set at Simple, whatever its pathway.
-    for p in schema.PRESETS:
+    for p in schema.APP_PRESETS:
         options = {**schema.app_defaults(), "method": p.method, "pathway": p.pathway, **p.set}
         state = schema.field_state(options)
         shown = [k for k in simple if not state[k].hidden and not state[k].inert]
@@ -387,15 +398,16 @@ def test_the_panel_layout_places_every_control_once_with_a_level():
 
 def test_every_preset_is_in_one_family():
     families = [f for f, _ in schema.FAMILIES]
-    assert families == ["faithful", "smooth", "meshlab", "matlab"]
-    by_family = {f: [p.id for p in schema.PRESETS if p.family == f] for f in families}
+    assert families == ["smooth", "faithful", "matlab"]
+    by_family = {f: [p.id for p in schema.APP_PRESETS if p.family == f] for f in families}
     assert by_family == {
-        "faithful": ["closedcurve", "hybrid", "poisson"],
-        "smooth": ["voxel2", "voxel", "convolution", "ultraliser", "wrap"],
-        "meshlab": ["voxel2_iso", "voxel2_qem", "voxel2_poisson"],
-        "matlab": ["original", "adaptive", "tube"],
+        "smooth": ["voxel2"],
+        "faithful": ["poisson", "closedcurve", "hybrid"],
+        "matlab": ["original", "tube"],
     }
-    assert all(p.family == "meshlab" for p in schema.PRESETS if p.meshlab() != "none")
+    assert all(p.family in families for p in schema.PRESETS)
+    # A MeshLab mode is a Finish of any technique (2.57.0), no technique of its own.
+    assert all(p.retired for p in schema.PRESETS if p.meshlab() != "none")
 
 
 def test_the_technique_tuning_is_todays_thirty_two_knobs():
@@ -502,8 +514,9 @@ def test_the_inert_and_hidden_rules_are_the_measured_ones():
     option changed): the closed-curve method reads the voxel size (and, when they
     are on, the two averaging strengths, the curved links, the joined bodies and the
     bridges) and nothing else; the tube skips the smoother only under Original;
-    Ultraliser smooths itself.  The pixel size and those six closed-curve options
-    are the only fields the method hides."""
+    Ultraliser smooths itself.  The method hides the pixel size and those six
+    closed-curve options, and the disc methods' own knobs under the two methods that
+    read no pathway (2.57.0: grayed before, beside Closed curve's own)."""
     pathway_knobs = [
         "pathway", "post_order", "voxel_detail", "voxel_smooth_um", "tie_um", "ring_arc_um",
         "wrap_spacing_um", "wrap_blend", "wrap_reject_sigma", "wrap_passes", "voxel2_um",
@@ -515,6 +528,7 @@ def test_the_inert_and_hidden_rules_are_the_measured_ones():
         *pathway_knobs[3:14], "tube_depth_um", *pathway_knobs[14:], "reduce_fraction",
     ]
     assert [f.key for f in schema.FIELDS if "method" in f.show] == [
+        "voxel_smooth_um", "tie_um", "voxel2_um", "voxel2_faces", "voxel2_blend_um", "exact_tube_deg",
         "pixel_size_um", "curve_avg_discs", "curve_avg_paths", "curve_links_um", "curve_tie_um",
         "curve_bridge_um", "curve_link_bridge_um", "poisson_um", "poisson_weight", "poisson_faces"]
 
@@ -535,7 +549,7 @@ def test_the_inert_and_hidden_rules_are_the_measured_ones():
     for key in pathway_knobs:
         assert state[key].inert or state[key].hidden, key
         assert not schema.field_state({"method": "cylinder", "pathway": "voxel2"})[key].inert, key
-    assert state["voxel2_um"].inert and state["tie_um"].inert
+    assert state["voxel2_um"].hidden and state["tie_um"].hidden
     assert not state["pixel_size_um"].hidden and not state["pixel_size_um"].inert
     assert not state["meshlab"].inert
     assert schema.field_state({"method": "cylinder"})["pixel_size_um"].hidden
@@ -660,7 +674,10 @@ PATHWAY_NAMES = {
 def test_a_pathway_knobs_help_names_exactly_the_pathways_that_show_it():
     """Envelope sigma, Tie gaps and Ring detail named fewer pathways than showed them (found
     2026-10-15): the first sentence of a pathway-specific knob's help lists the pathways whose
-    choice shows the knob, so the two cannot drift again."""
+    choice shows the knob, so the two cannot drift again.  The pathways the app builds
+    (2.57.0): a retired pathway's name is not in the panel to be named."""
+    app = {p for p, _ in BY_KEY["pathway"].choices} - set(BY_KEY["pathway"].retired_choices)
+    assert app == {"original", "adaptive_taubin", "voxel2"}
     names = sorted(PATHWAY_NAMES.values(), key=len, reverse=True)
     pattern = re.compile("|".join(re.escape(n) for n in names))
     checked = 0
@@ -670,20 +687,17 @@ def test_a_pathway_knobs_help_names_exactly_the_pathways_that_show_it():
             continue
         lead = f.help.split(". ")[0]
         named = set(pattern.findall(lead))
-        assert named == {PATHWAY_NAMES[p] for p in shown_for}, (f.key, lead)
+        assert named == {PATHWAY_NAMES[p] for p in shown_for if p in app}, (f.key, lead)
         checked += 1
-    assert checked == 16
-    assert BY_KEY["voxel_smooth_um"].help.startswith(
-        "Voxel remesh, Voxel remesh orig, Ultraliser and Wrap. ")
-    assert BY_KEY["tie_um"].help.startswith(
-        "Voxel remesh, Voxel remesh orig, Convolution surface, Ultraliser and Wrap. ")
-    assert BY_KEY["ring_arc_um"].help.startswith("Adaptive ring + Taubin and Wrap (cube fit). ")
+    assert checked == 6
+    assert BY_KEY["voxel_smooth_um"].help.startswith("Voxel remesh, and Hybrid's discs. ")
+    assert BY_KEY["tie_um"].help.startswith("Voxel remesh, and Hybrid's discs. ")
 
 
 # -- 6. the presets ------------------------------------------------------------
 PRESET_IDS = [
-    "voxel2", "voxel", "convolution", "ultraliser", "original", "adaptive", "wrap", "tube",
-    "closedcurve", "hybrid", "poisson", "voxel2_iso", "voxel2_qem", "voxel2_poisson",
+    "voxel2", "poisson", "closedcurve", "hybrid", "original", "tube",
+    "voxel", "convolution", "ultraliser", "adaptive", "wrap", "voxel2_iso", "voxel2_qem", "voxel2_poisson",
 ]
 
 
@@ -697,7 +711,10 @@ def _valid_value(key: str, value: Any) -> bool:
 
 
 def test_there_is_one_list_of_fourteen_presets():
+    """The app offers six (2.57.0); the library, the API and sbfsem-measure keep all fourteen."""
     assert [p.id for p in schema.PRESETS] == PRESET_IDS
+    assert [p.id for p in schema.APP_PRESETS] == PRESET_IDS[:6]
+    assert [p.id for p in schema.PRESETS if p.retired] == PRESET_IDS[6:]
     assert len({p.label for p in schema.PRESETS}) == 14
     seen: set[tuple[str, str, str]] = set()
     for p in schema.PRESETS:
@@ -726,7 +743,7 @@ def test_presets_are_valid_options_and_plain_ones_force_nothing():
             assert p.set["meshlab"] != "none", p.id
     assert [p.id for p in schema.PRESETS if p.requires] == [
         "poisson", "voxel2_iso", "voxel2_qem", "voxel2_poisson"]
-    assert [p.id for p in schema.PRESETS if p.short] == ["ultraliser", "poisson"]
+    assert [p.id for p in schema.PRESETS if p.short] == ["poisson", "ultraliser"]
 
 
 def test_the_tube_is_one_cached_mesh_in_the_app_and_unsmoothed_in_the_measurements():

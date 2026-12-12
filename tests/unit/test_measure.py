@@ -58,7 +58,9 @@ PINNED_TECHNIQUES = {
     "wrap": {"method": "cylinder", "pathway": "wrap"},
     "tube": {"method": "curvemesh", "pathway": "original", "smooth_iterations": 0},
     "closedcurve": {"method": "closedcurve", "pathway": "original", "pixel_size_um": 0.25},
-    "hybrid": {"method": "hybrid", "pathway": "voxel", "pixel_size_um": 0.25},
+    # Hybrid is one field since 2.57.0, as the app builds it; its old pieces are
+    # `--technique voxel --set method=hybrid`.
+    "hybrid": {"method": "hybrid", "pathway": "voxel2", "pixel_size_um": 0.25},
 }
 
 

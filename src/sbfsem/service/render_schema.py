@@ -56,6 +56,7 @@ __all__ = [
     "PANEL_LAYOUT",
     "PANEL_SLOTS",
     "PATHWAYLESS_METHODS",
+    "APP_PRESETS",
     "PRESETS",
     "REQUIRES",
     "STEPS",
@@ -155,6 +156,13 @@ class Field:
     requires: str | None = None
     #: In the browser's ``DEFAULT_RENDER`` (everything but the API-only ``clip_z``).
     in_render: bool = True
+    #: Set by the technique pickers, never by hand (Method and Pathway, 2.57.0): the
+    #: control is built, so the form reads and writes it, and never shown.
+    carried: bool = False
+    #: Choices the API still accepts and the app no longer offers (2.57.0): the
+    #: browser's select leaves them out, and ``normalizeRender`` reads them as
+    #: what the app builds instead.  The server's pattern keeps them.
+    retired_choices: tuple[Any, ...] = ()
 
     def app_value(self) -> Any:
         return self.default if self.app_default is SAME else self.app_default
@@ -181,7 +189,9 @@ class Field:
             "hasAppDefault": self.app_default is not SAME,
             "min": self.min, "max": self.max, "step": self.step,
             "server": [list(b) for b in self.server_bounds()],
-            "choices": [list(c) for c in self.choices],
+            "choices": [list(c) for c in self.choices if c[0] not in self.retired_choices],
+            "retiredChoices": list(self.retired_choices),
+            "carried": self.carried,
             "slot": self.slot,
             "show": {k: list(v) for k, v in self.show.items()},
             "inert": [
@@ -213,7 +223,7 @@ def _plain(value: Any) -> Any:
 # the panel is now generated from them.
 _HELP: dict[str, str] = {
     "method": (
-        "How the surface is built from the annotations. Cylinder (Line3) fits a tangent frame per annotation and aligns each ring — the most faithful, and about 25x the work of Tube. Tube sweeps a variable-radius tube along the centerline. Closed curve rasterizes traced outlines into a voxel grid and runs marching cubes; a cell's discs join in as circles of their own radius, with the links between them (all of it, for a cell traced only with discs). Hybrid unions the closed-curve volume with a Cylinder build of the disc annotations — the only method that shows every annotation of a structure traced with both kinds (blood vessels, for example). Under Voxel remesh and Ultraliser the outlines join the discs' field and the two are one surface (Inferior c1178: 5 separate sheets became 1, its disc-drawn soma top no longer a shell of its own sitting on the traced soma); under the other pathways the two halves are laid side by side. Screened Poisson (Kazhdan and Hoppe 2013) reads the same annotations as Closed curve — traced outlines, and each disc as its circle with its links — as points on the surface, each facing out, and fits one watertight surface held to the points rather than averaged over them, on an octree that is fine only where the annotations are: thin processes keep their width and the soma costs no more than its surface. Disc, traced and mixed cells take the same three settings. RPC1 c262 (traced and disc processes 0.1 to 0.5 µm across): 0.026 µm from the annotations in 6 pieces, where Closed curve at 0.25 µm is 0.201 in 84, Hybrid 0.139 and Voxel remesh 0.260; Inferior c1178: 0.071 in one, Voxel remesh 0.593. It takes longer: about 20 s for either here."
+        "How the surface is built from the annotations. Cylinder (Line3) fits a tangent frame per annotation and aligns each ring — the most faithful, and about 25x the work of Tube. Tube sweeps a variable-radius tube along the centerline. Closed curve rasterizes traced outlines into a voxel grid and runs marching cubes; a cell's discs join in as circles of their own radius, with the links between them (all of it, for a cell traced only with discs). Hybrid draws the traced outlines and the discs as one surface: the outlines join the discs' Voxel remesh field (Inferior c1178: 5 separate sheets became 1, its disc-drawn soma top no longer a shell of its own sitting on the traced soma). A blood vessel's discs are swept as tubes instead and laid beside its outlines, the field's work over a vessel's extent being minutes where tubes take seconds. Screened Poisson (Kazhdan and Hoppe 2013) reads the same annotations as Closed curve — traced outlines, and each disc as its circle with its links — as points on the surface, each facing out, and fits one watertight surface held to the points rather than averaged over them, on an octree that is fine only where the annotations are: thin processes keep their width and the soma costs no more than its surface. Disc, traced and mixed cells take the same three settings. RPC1 c262 (traced and disc processes 0.1 to 0.5 µm across): 0.026 µm from the annotations in 6 pieces, where Closed curve at 0.25 µm is 0.201 in 84, Hybrid 0.139 and Voxel remesh 0.260; Inferior c1178: 0.071 in one, Voxel remesh 0.593. It takes longer: about 20 s for either here."
     ),
     "pathway": (
         "How the surface is built and finished, measured on c1178 (soma faceting = mean angle between neighboring faces; volume against the analytic lofted-cone value of 13,563 µm³).\n"
@@ -237,36 +247,36 @@ _HELP: dict[str, str] = {
         "Keeps this share of the mesh's triangles and collapses the rest. The shape barely changes; what shrinks is the download and how much your graphics card has to draw. A 10,000-annotation cell is 829,000 triangles at 100% and 249,000 at 30%. Try 30% when a cell is slow to appear or you are showing several at once."
     ),
     "pixel_size_um": (
-        "Rasterization resolution for the closed-curve method and the outline half of Hybrid, in microns: pick a size from the list beside the box or type one from 0.005 to 1 µm (Enter or leaving the box sets it; anything else goes back to what was there). Halving it doubles the voxel faces in the sections' planes and quadruples those between sections: for a cone pedicle, 0.10 µm takes under a second where 0.025 µm takes ten.\n"
+        "Outline detail: the voxel the closed-curve method, and Hybrid for its traced outlines, rasterizes at, in microns: pick a size from the list beside the box or type one from 0.005 to 1 µm (Enter or leaving the box sets it; anything else goes back to what was there). Halving it doubles the voxel faces in the sections' planes and quadruples those between sections: for a cone pedicle, 0.10 µm takes under a second where 0.025 µm takes ten.\n"
         "\n"
         "The chip at the end of the row estimates the build for the selected cells as you choose: triangles, the server's memory and seconds (hover it for the reasoning). Amber is a long wait or a large share of the server's memory; red is a size past a limit, with the finest size that fits. A size too fine for a cell (more than 300 million raster voxels or 10 million voxel faces, more memory than the server gives a build, or a mesh too large for the page to read) is built at the finest size that fits that cell, and a notice says which cell got which size."
     ),
     "voxel_smooth_um": (
-        "Voxel remesh, Voxel remesh orig, Ultraliser and Wrap. Strength of the smoothing that turns the literal stack of annotated discs into the smooth outer envelope, in microns at a 5 µm body — larger bodies scale it up proportionally (a 10.9 µm soma gets ~1.1 µm at the default 0.5), because annotators' radius steps grow with the body. 0 shows the literal annotations, terraces and all; past ~1 genuine small features start to soften; 2 is deliberately too far. Under Wrap it smooths only the lofted pieces Wrap adds around its cube-fit bodies (on c1178 most of the surface does not move between 0.5 and 1.5)."
+        "Voxel remesh, and Hybrid's discs. Strength of the smoothing that turns the literal stack of annotated discs into the smooth outer envelope, in microns at a 5 µm body — larger bodies scale it up proportionally (a 10.9 µm soma gets ~1.1 µm at the default 0.5), because annotators' radius steps grow with the body. 0 shows the literal annotations, terraces and all; past ~1 genuine small features start to soften; 2 is deliberately too far."
     ),
     "tie_um": (
-        "Voxel remesh, Voxel remesh orig, Convolution surface, Ultraliser and Wrap. One cell should be one visual body, but the pieces these pathways assemble can miss each other by a hair — and Viking itself holds branches nobody ever linked (c1178 has seven). Any remaining gap up to this many microns is closed with a 0.25 µm tie wire along the shortest crossing; wider gaps stay honestly open. 0 turns ties off and shows the raw pieces."
+        "Voxel remesh, and Hybrid's discs. One cell should be one visual body, but Viking holds branches nobody ever linked (c1178 has seven), and a field can leave a thin process a hair from the rest. Any gap up to this many microns is closed with a 0.25 µm tie wire along the shortest crossing; wider gaps stay honestly open. 0 turns ties off and shows the raw pieces. Closed curve's Join gaps µm does the same for its bodies, with its own default."
     ),
     "voxel2_um": (
-        "Voxel remesh, Convolution surface and Ultraliser. Edge of the whole-cell grid's voxel, in microns. 0 (auto) sizes it from the annotations — two voxels across the thinnest 2% of radii, never under 0.04 µm; a voxel typed here is honored down to 0.02 µm. Either way it coarsens if the raw sheet would pass three times the Face cap (10 million triangles at most, and with no cap), or the build would pass its evaluation budget; when a typed voxel comes out coarser, a notice says which voxel was used and why. Halving the voxel is about 4× the triangles and 3–4× the build time; the deviation from the annotations barely moves (c106: 0.092 µm at 0.05 and at 0.10)."
+        "Voxel remesh, and Hybrid's one field. Detail: the edge of the whole-cell grid's voxel, in microns. 0 (auto) sizes it from the annotations — two voxels across the thinnest 2% of radii, never under 0.04 µm; a voxel typed here is honored down to 0.02 µm. Either way it coarsens if the raw sheet would pass three times the Face cap (10 million triangles at most, and with no cap), or the build would pass its evaluation budget; when a typed voxel comes out coarser, a notice says which voxel was used and why. Halving the voxel is about 4× the triangles and 3–4× the build time; the deviation from the annotations barely moves (c106: 0.092 µm at 0.05 and at 0.10)."
     ),
     "voxel2_faces": (
-        "Voxel remesh, Convolution surface and Ultraliser. Triangle cap applied after smoothing. A whole-cell sheet spends triangles uniformly; quadric decimation takes them back off the flat soma and keeps them on the thin arbor. 0 keeps every triangle. The sheet marched before smoothing may be three times this, up to 10 million triangles (0 allows all 10 million), which is what limits how fine the voxel can go."
+        "Voxel remesh, and Hybrid's one field. Triangle cap applied after smoothing. A whole-cell sheet spends triangles uniformly; quadric decimation takes them back off the flat soma and keeps them on the thin arbor. 0 keeps every triangle. The sheet marched before smoothing may be three times this, up to 10 million triangles (0 allows all 10 million), which is what limits how fine Detail can go."
     ),
     "voxel2_blend_um": (
-        "Voxel remesh only (not orig). Fillet radius, in microns, where bodies meet. 0 is the exact union — a crease along the true intersection curve; 0.2–0.4 rounds every dendrite root and branch point the way tissue does. Above 0 it also webs together surfaces of the same cell that pass within that distance of each other, and the fillet counts as unsupported surface in the deviation metric."
+        "Voxel remesh, and Hybrid's one field. Fillet radius, in microns, where bodies meet. 0 is the exact union — a crease along the true intersection curve; 0.2–0.4 rounds every dendrite root and branch point the way tissue does. Above 0 it also webs together surfaces of the same cell that pass within that distance of each other, and the fillet counts as unsupported surface in the deviation metric."
     ),
     "exact_tube_deg": (
-        "Voxel remesh and Ultraliser, for the tubes of Cylinder, Tube and Hybrid's discs. A thin process is drawn as round cones from each disc to the next, and each cone ends in a ball a radius tall, so where a process crosses the sections steeply, its discs a section or two apart, the balls overlap across many sections and the tube takes the outer edge of every wobble of the annotated centers and radii. Above 0, a pair of discs on a stretch running within this many degrees of straight through the sections is drawn instead as the hull of the two discs, whose slice at each section is the disc exactly as annotated; an oblique process keeps its round cones, whose slice is the ellipse a slanted round process makes. No annotation moves. 0, the default, draws every pair as a round cone.\n"
+        "Voxel remesh, and Hybrid's discs. A thin process is drawn as round cones from each disc to the next, and each cone ends in a ball a radius tall, so where a process crosses the sections steeply, its discs a section or two apart, the balls overlap across many sections and the tube takes the outer edge of every wobble of the annotated centers and radii. Above 0, a pair of discs on a stretch running within this many degrees of straight through the sections is drawn instead as the hull of the two discs, whose slice at each section is the disc exactly as annotated; an oblique process keeps its round cones, whose slice is the ellipse a slanted round process makes. No annotation moves. 0, the default, draws every pair as a round cone.\n"
         "\n"
         "Measured at 35° under Voxel remesh on eight cells (Inferior c943, c1178, c16137, c21768, c10912, Temporal c118, c106, c160). On the six with steep thin stretches, the tube's median cross-section through a steep disc falls from 1.16 to 1.73 times the disc's own area to 0.98 to 1.26 (Temporal c160 1.20 → 0.98, Inferior c1178 1.73 → 1.23). The mean distance from the annotations is the same or up to 7 % smaller (c160 0.090 → 0.084 µm, c21768 0.180 → 0.176; c106 0.5 % larger), and the volume up to 1.3 % smaller. The cost is a ring of creases at each section where one hull meets the next: creases per µm² of surface up to 3.6 times as many (c160 0.10 → 0.37, c21768 0.15 → 0.32, c1178 0.081 → 0.092). Smooth surface µm 0.5 takes most of them back out and keeps the closer fit (c118 0.27 → 0.16, against 0.13 with round cones; c21768 0.32 → 0.17, against 0.15). At 50° more pairs are hulls: c160's steep tubes 0.95 times, its mean distance 0.076 µm, its creases 0.63.\n"
         "\n"
         "Why it is not the default: annotators draw a disc at a process's width (0.85 of the traced half-width at every tilt, measured at 212 places where a traced outline links to a disc), so a tube exact to its discs is about 0.72 of a round process's traced cross-section, and the round cones' extra lands near the traced size on average. Exact tubes are closer to the annotations, not necessarily to the cell."
     ),
     "tube_depth_um": (
-        "Voxel remesh, Ultraliser and Closed curve. How far a tube between two linked discs may reach above and below its own axis, in µm. A disc says how wide a process is, never how deep. Voxel remesh and Ultraliser draw every tube round, as deep as it is wide, so a fat process crossing the sections at a slant rises a full radius above and below its stacked discs. Closed curve draws each link on its own two sections only, so a process climbing at a shallow angle comes out a ribbon two sections tall. Above 0 the methods draw the same tube: as wide as its discs, at most this deep, never thinner than the discs themselves. A process no wider than twice this stays round; a wider one keeps near its stacked discs. Under Hybrid it reaches the disc half; the traced outlines are drawn as traced. No annotation moves. 0, the default, leaves each method as it was.\n"
+        "Voxel remesh, Hybrid and Closed curve. How far a tube between two linked discs may reach above and below its own axis, in µm. A disc says how wide a process is, never how deep. Voxel remesh draws every tube round, as deep as it is wide, so a fat process crossing the sections at a slant rises a full radius above and below its stacked discs. Closed curve draws each link on its own two sections only, so a process climbing at a shallow angle comes out a ribbon two sections tall. Above 0 the methods draw the same tube: as wide as its discs, at most this deep, never thinner than the discs themselves. A process no wider than twice this stays round; a wider one keeps near its stacked discs. Under Hybrid it reaches the disc half; the traced outlines are drawn as traced. No annotation moves. 0, the default, leaves each method as it was.\n"
         "\n"
-        "Measured on Inferior c1178 at Voxel 0.25 µm, the depth of the surface through the middle of each disc link per width of its discs (a round tube is about 1): its thin links climbing under 20°, Closed curve 0.44 → 0.89 at 0.6 µm, Hybrid 1.01 → 1.00; the soma's left process (discs 1.2 to 1.7 µm in radius), Hybrid 1.21 → 1.00, Closed curve 0.87 → 0.98. Closed curve at 0.6: 42 → 32 separate bodies, creases per µm² of surface 1.19 → 0.57, build 1.7 → 3.6 s; Inferior c16137, traced with discs alone, 98 → 50 bodies. Hybrid at 0.6: the mean distance from the annotations 0.157 → 0.135 µm, one body. That distance is measured to each disc in its own section plane, so it scores any depth as surface no annotation drew (Closed curve's rises from 0.097 to 0.140 µm): it cannot say which depth is right.\n"
+        "Measured on Inferior c1178 at Outline detail 0.25 µm, the depth of the surface through the middle of each disc link per width of its discs (a round tube is about 1): its thin links climbing under 20°, Closed curve 0.44 → 0.89 at 0.6 µm, Hybrid 1.01 → 1.00; the soma's left process (discs 1.2 to 1.7 µm in radius), Hybrid 1.21 → 1.00, Closed curve 0.87 → 0.98. Closed curve at 0.6: 42 → 32 separate bodies, creases per µm² of surface 1.19 → 0.57, build 1.7 → 3.6 s; Inferior c16137, traced with discs alone, 98 → 50 bodies. Hybrid at 0.6: the mean distance from the annotations 0.157 → 0.135 µm, one body. That distance is measured to each disc in its own section plane, so it scores any depth as surface no annotation drew (Closed curve's rises from 0.097 to 0.140 µm): it cannot say which depth is right.\n"
         "\n"
         "What it cannot know: annotators draw a disc at a process's width, and a round process crossing the sections at a slant is longer in each section than it is wide. A depth under a process's radius draws it flatter than a round process would be. Beside c1178's left process its traced outlines measure 6.7 × 4.3 µm, the shape a round process 4.3 µm wide makes crossing the sections at about 40°; there the round tube is the closer of the two."
     ),
@@ -295,13 +305,13 @@ _HELP: dict[str, str] = {
         "Wrap (cube fit) only. Neighborhood reach as a multiple of the cube size: how far each cube looks for mesh vertices when fitting its local plane. Larger values smooth more."
     ),
     "meshlab": (
-        "Remesh the finished surface with MeshLab (pymeshlab, run on the server in a process of its own). It changes the triangles, not the accuracy: fidelity to the annotations is set by the technique.\n"
+        "Finish: remesh the finished surface with MeshLab (pymeshlab, run on the server in a process of its own), under any technique. It changes the triangles, not the accuracy: fidelity to the annotations is set by the technique.\n"
         "\n"
         "Isotropic: uniform, well-shaped triangles with edges about this long, kept within a tenth of an edge of the surface. Inferior c943: 147,700 → 10,916 faces at 0.25 µm, 0.014 µm from the original, slivers 2.3 % → 0.9 %. Best for exports to Blender and for meshing software that dislikes marching-cubes slivers.\n"
         "\n"
         "Quadric (QEM): collapses edges down to this share of the faces, keeping topology and normals. c943 at 25 %: 0.012 µm from the original. Better than Decimate at the same face count.\n"
         "\n"
-        "Poisson: a new watertight surface fitted to the vertices and normals, the step applied to VikingMesh output before Blender. On these meshes it gains nothing and leaves more slivers (11 %); depth 9 loses detail on a large cell (RC1 c606: 0.10 µm from the original).\n"
+        "MeshLab's Poisson finish, a new surface fitted to the finished one's vertices, is no longer offered (2.57.0): it returned its input (RPC1 c262 0.260 µm from the annotations before and after) and left more slivers. To fit a surface to the annotations, use the Screened Poisson technique.\n"
         "\n"
         "Exports follow what is on screen, so the exported file is the remeshed one."
     ),
@@ -319,21 +329,21 @@ _HELP: dict[str, str] = {
         "\n"
         "How far, at 0.5: 72 to 91 % of a cell's discs move, a median 0.015 to 0.044 µm and 95 % of them under 0.10 to 0.20 µm (Inferior c1178, c16137, c943, Temporal c118); soma discs a median 0.16 to 0.24 µm and at most 0.77 µm; radii within 6 %. At 1, c118's soma discs move up to 1.56 µm. For scale, the section correction moves Inferior c1178 a median 0.109 µm, at most 3.99 µm.\n"
         "\n"
-        "Why move them. Under Cylinder, Tube and Hybrid a tube is the union of round cones from each disc to the next, so it takes the outer edge of every wobble in the annotators' centers and radii and comes out fatter than the process: Inferior c1178's thin discs a median 1.27 times their own area under Voxel remesh, 1.11 at 0.5. Under Closed curve it also averages out the staircase of a cell traced with discs (a soma drawn as a stack of plates), and then smooths the finished surface over the same length, except where a process is only a pixel or two across: Inferior c16137 at Voxel 0.1 µm, strength 1, creases per µm² of surface 1.08 → 0.45, the mean distance from the annotations 0.075 → 0.081 µm."
+        "Why move them. Under Cylinder, Tube and Hybrid a tube is the union of round cones from each disc to the next, so it takes the outer edge of every wobble in the annotators' centers and radii and comes out fatter than the process: Inferior c1178's thin discs a median 1.27 times their own area under Voxel remesh, 1.11 at 0.5. Under Closed curve it also averages out the staircase of a cell traced with discs (a soma drawn as a stack of plates), and then smooths the finished surface over the same length, except where a process is only a pixel or two across: Inferior c16137 at Outline detail 0.1 µm, strength 1, creases per µm² of surface 1.08 → 0.45, the mean distance from the annotations 0.075 → 0.081 µm."
     ),
     "curve_avg_paths": (
         "Closed curve and Hybrid. Moves the traced outlines before the surface is built (never in Viking), to average out their staircase from one section to the next: each outline is replaced by the average of its neighbors' along its chain of links, point for point, over this many microns of the chain, and the finished surface is then smoothed over the same distance. Microns, not sections, because sections are 70 nm apart in one volume and 90 nm in another; 0.25 µm is three or four sections. 0, the default, draws every outline exactly as traced; to smooth the finished surface without moving any outline, use Smooth surface µm.\n"
         "\n"
         "How far, at 0.25 µm: a median outline point moves 0.019 µm (RC1 c410, 1,959 outlines) to 0.070 µm (Inferior c1178's soma), 95 % of them under 0.13 to 0.33 µm, but a point where an outline changes shape sharply from one section to the next (a process leaving it) can move 2 to 3 µm; at 0.1 µm, 0.010 to 0.043 µm, at most 0.8 to 1.1 µm.\n"
         "\n"
-        "RPC1 c2628 at Voxel 0.1 µm: 0.25 cuts the creases per µm² of surface from 1.76 to 0.69 and raises the mean distance from the annotations from 0.111 to 0.138 µm; 0.1 is gentler (1.30, 0.121 µm), 0.5 stronger (0.42, 0.162 µm)."
+        "RPC1 c2628 at Outline detail 0.1 µm: 0.25 cuts the creases per µm² of surface from 1.76 to 0.69 and raises the mean distance from the annotations from 0.111 to 0.138 µm; 0.1 is gentler (1.30, 0.121 µm), 0.5 stronger (0.42, 0.162 µm)."
     ),
     "surface_smooth_um": (
         "Every method. Smooths the finished surface over this many microns and moves no annotation: the surface is drawn through the annotations as the method draws it, then each vertex takes volume-preserving Taubin passes (no shrinking) for a length of this many microns, none where its process is only a pixel or two across, so a thin dendrite is not eroded. What it takes out is the fine grain a build leaves: the pixel-wide teeth where a Closed curve contour crosses from one section's footprint to the next, the kinks where discs a section apart are joined across a small offset, the rings Exact tubes leaves. Steps several sections tall that are in the tracing itself stay (Inferior c1178's traced soma keeps its plates at 1 µm): averaging those is what Smooth discs and Smooth outlines do, by moving the annotations. 0, the default, leaves the surface as built. Smooth discs and Smooth outlines do something else: they move the annotations before the surface is built.\n"
         "\n"
-        "Measured, the mean distance from the annotations the same to within 0.003 µm and the volume to within 0.4 % in every case: Inferior c16137, Closed curve at Voxel 0.1 µm, creases per µm² of surface 1.08 → 0.78 at 0.1, 0.51 at 0.25, 0.32 at 0.5, the surface moving at most 0.02, 0.05 and 0.06 µm; Inferior c1178, Hybrid at Voxel 0.1 µm, 0.196 → 0.161 at 0.1, 0.108 at 0.5 (at most 0.09 and 0.31 µm); RC1 c410, Hybrid at 0.25 µm, 0.626 → 0.527 at 0.1, 0.380 at 0.5. A coarse Voxel size has long edges, so small lengths are one pass (c1178, Closed curve at 0.25 µm: 1.19 → 0.98 for anything up to 0.25, 0.70 at 0.5). Under Voxel remesh alone it changes little: Passes already smooths that surface (Temporal c118 0.132 → 0.112 to 0.139). It adds under a second to 3.5 s to a build.\n"
+        "Measured, the mean distance from the annotations the same to within 0.003 µm and the volume to within 0.4 % in every case: Inferior c16137, Closed curve at Outline detail 0.1 µm, creases per µm² of surface 1.08 → 0.78 at 0.1, 0.51 at 0.25, 0.32 at 0.5, the surface moving at most 0.02, 0.05 and 0.06 µm; Inferior c1178, Hybrid at Outline detail 0.1 µm, 0.196 → 0.161 at 0.1, 0.108 at 0.5 (at most 0.09 and 0.31 µm); RC1 c410, Hybrid at 0.25 µm, 0.626 → 0.527 at 0.1, 0.380 at 0.5. A coarse Outline detail has long edges, so small lengths are one pass (c1178, Closed curve at 0.25 µm: 1.19 → 0.98 for anything up to 0.25, 0.70 at 0.5). Under Voxel remesh alone it changes little: Passes already smooths that surface (Temporal c118 0.132 → 0.112 to 0.139). It adds under a second to 3.5 s to a build.\n"
         "\n"
-        "Where it stops. A vertex takes at most 20 passes, which is a length of about 6.7 of the mesh's edges; past it every setting builds the same surface. On Inferior c1178 that is about 0.65 µm under Closed curve at Voxel 0.1 µm (edges 0.096 µm), 0.8 µm under Hybrid at 0.1 µm and 1.3 µm under Closed curve at 0.25 µm. More passes would not reach further: Taubin takes out only grain a few edges long, and with no stop at all 2 µm moved c1178's surface at most 0.11 µm. So 0.25 to 0.5 at Voxel 0.1 µm, 0.5 to 1.25 at 0.25 µm. To smooth steps several sections tall, use Smooth discs or Smooth outlines."
+        "Where it stops. A vertex takes at most 20 passes, which is a length of about 6.7 of the mesh's edges; past it every setting builds the same surface. On Inferior c1178 that is about 0.65 µm under Closed curve at Outline detail 0.1 µm (edges 0.096 µm), 0.8 µm under Hybrid at 0.1 µm and 1.3 µm under Closed curve at 0.25 µm. More passes would not reach further: Taubin takes out only grain a few edges long, and with no stop at all 2 µm moved c1178's surface at most 0.11 µm. So 0.25 to 0.5 at Outline detail 0.1 µm, 0.5 to 1.25 at 0.25 µm. To smooth steps several sections tall, use Smooth discs or Smooth outlines."
     ),
     "curve_links_um": (
         "Closed curve only. A link between two discs is drawn as a straight band from one to the other, and a chain of long links as a zigzag with a corner at every disc. Above 0, a link whose discs are at least this many µm apart follows a smooth curve through the chain instead: it passes through both disc centers and takes its direction at each from the discs on the far side (a Catmull-Rom spline, in 3D, so a run that leaves a chain of discs climbing leaves it climbing). It stays straight at a chain's end, at a branch and where the chain turns back by more than 90°, never bends tighter than the process's own radius, and keeps within a quarter of its length of the straight band. 0 draws every link straight.\n"
@@ -341,9 +351,9 @@ _HELP: dict[str, str] = {
         "Inferior c1178 at 1 µm: 163 of its 211 links that long curve, the turn at their discs falls from 29° to 13° (median), and the farthest a curve strays from its straight band is 0.58 µm, on a link that crosses 22 untraced sections; c16137: 33 of 37, 18° to 9°, 0.07 µm. 1 is the suggestion: a link under 1 µm is under four radii of a typical dendrite, reads as a joint rather than a band, and 95 % of them would stray under 0.05 µm. It adds about a second to the build."
     ),
     "curve_tie_um": (
-        "Closed curve only. One cell should be one body, but a Closed curve surface can come apart: the voxel grid's smoothing removes any process under about a pixel and a half in radius (at Voxel 0.25 µm a 0.2 µm dendrite breaks into beads, and a thin traced process into specks), and Viking holds parts nobody linked. Bodies up to this many µm apart are joined by a tie drawn into the grid along the shortest crossing between their surfaces, a pixel and a half thick at least, so the surface stays one sheet; wider gaps stay open. 0 shows the bodies as they come. The viewer starts at 5 µm; the library and the API at 0. A tie is surface no annotation drew (on Inferior c16137 at 0.25 µm, 5 µm moves the mean distance of the unsupported surface from the annotations from 0.064 to 0.108 µm).\n"
+        "Closed curve only. One cell should be one body, but a Closed curve surface can come apart: the voxel grid's smoothing removes any process under about a pixel and a half in radius (at Outline detail 0.25 µm a 0.2 µm dendrite breaks into beads, and a thin traced process into specks), and Viking holds parts nobody linked. Bodies up to this many µm apart are joined by a tie drawn into the grid along the shortest crossing between their surfaces, a pixel and a half thick at least, so the surface stays one sheet; wider gaps stay open. 0 shows the bodies as they come. The viewer starts at 5 µm; the library and the API at 0. (Voxel remesh's Join gaps µm does the same for its pieces, with its own default.) A tie is surface no annotation drew (on Inferior c16137 at 0.25 µm, 5 µm moves the mean distance of the unsupported surface from the annotations from 0.064 to 0.108 µm).\n"
         "\n"
-        "At Voxel 0.25 µm Inferior c1178 is 44 bodies: 23 at 1 µm, 11 at 2 µm, 1 at 5 µm (58 ties, about 1.5 s); RPC1 c2628 70: 8, 3 and 1. At 0.1 µm c1178 is 2 bodies and 1 from 1 µm, c2628 94 and 1 from 2 µm (397 ties, about 2.5 s). A finer Voxel keeps thin processes whole by itself."
+        "At Outline detail 0.25 µm Inferior c1178 is 44 bodies: 23 at 1 µm, 11 at 2 µm, 1 at 5 µm (58 ties, about 1.5 s); RPC1 c2628 70: 8, 3 and 1. At 0.1 µm c1178 is 2 bodies and 1 from 1 µm, c2628 94 and 1 from 2 µm (397 ties, about 2.5 s). A finer Outline detail keeps thin processes whole by itself."
     ),
     "curve_bridge_um": (
         "Closed curve and Hybrid. Annotators skip sections. Where two traced sections are at most this many µm apart, the sections skipped between them are filled by interpolating the two sections' outlines; a longer skip stays open, because a body invented across it would be a guess. 1 µm, the default (a constant until 2026-10-16), bridges 93 % of the untraced runs in the 160 most-traced structures of the eight volumes, 82 % of which are one or two sections. It acts on traced outlines: a cell traced with discs alone has its links drawn instead. 0 bridges nothing."
@@ -361,7 +371,7 @@ _HELP: dict[str, str] = {
         "Screened Poisson: the most triangles the surface keeps; quadric decimation takes the rest off where the surface is flattest. It also sets the budget the automatic Detail is held to (three times the cap), so a lower cap builds faster. 0 keeps all of them (the automatic Detail then draws at most 3 million). RPC1 c262: 2.4 million drawn, 0.023 µm from the annotations, 20 s; 0.026 µm at 1,000,000 (the default); 0.037 µm at 400,000, 11 s."
     ),
     "post_order": (
-        "Smoothing and decimation both run after the mesh is built, and the order changes the result. Smooth first works on the full-resolution mesh and gives a far better surface — measured on c1178 at 30% decimation, 26° faceting smoothing first against 53° decimating first. Decimate first is cheaper, because the smoother then has fewer vertices to move. Adaptive rings is not part of this choice: it happens during generation, before either."
+        "Smoothing and decimation both run after the mesh is built, and the order changes the result. Smooth first works on the full-resolution mesh and gives a far better surface — measured on c1178 at 30% decimation, 26° faceting smoothing first against 53° decimating first. Decimate first is cheaper, because the smoother then has fewer vertices to move."
     ),
     "wrap_reject_sigma": (
         "Wrap (cube fit) only. Outlier cut in standard deviations: vertices whose distance from the cube's fitted plane exceeds this many σ lose their vote before the refit."
@@ -402,11 +412,16 @@ _PATHWAYS = (
     ("wrap", "Wrap (cube fit)"),
 )
 
+#: The pathways no technique of the app's builds (2.57.0): Voxel remesh orig, Wrap,
+#: Convolution and Ultraliser.  Adaptive ring + Taubin stays: a blood vessel's
+#: Hybrid sweeps its discs as those tubes.
+_RETIRED_PATHWAYS = ("voxel", "convolution", "ultraliser", "wrap")
+
 _MESHLAB_MODES = (
-    ("none", "off"),
-    ("isotropic", "isotropic remesh"),
-    ("qem", "quadric decimation"),
-    ("poisson", "screened Poisson"),
+    ("none", "none"),
+    ("isotropic", "MeshLab isotropic remesh"),
+    ("qem", "MeshLab quadric decimation"),
+    ("poisson", "MeshLab screened Poisson"),
 )
 
 def _ids(wrapper: str, control: str, **more: str) -> dict[str, str]:
@@ -434,6 +449,10 @@ def _ids(wrapper: str, control: str, **more: str) -> dict[str, str]:
 
 #: The methods that read no pathway: their surface is not built by one.
 PATHWAYLESS_METHODS = ("closedcurve", "poisson")
+#: The methods that do: a pathway's own knobs show only under them (2.57.0;
+#: under the other two they were greyed, and named like their own Detail and
+#: Join gaps).
+_DISC_METHODS = ("cylinder", "curvemesh", "hybrid")
 
 #: The reason the closed-curve method gives for every pathway option.
 _NO_PATHWAY: tuple[Mapping[str, Any], ...] = ({
@@ -452,12 +471,13 @@ _NO_PATHWAY: tuple[Mapping[str, Any], ...] = ({
 FIELDS: tuple[Field, ...] = (
     Field(
         "method", "enum", "Method", "cylinder", help=_HELP["method"],
-        choices=_METHODS, slot="strip", wire=_GEOMETRY_ARGS,
+        choices=_METHODS, slot="strip", wire=_GEOMETRY_ARGS, carried=True,
         ids=_ids("method-field", "render-method"),
     ),
     Field(
         "pathway", "enum", "Pathway", "original", help=_HELP["pathway"], app_default="voxel2",
-        choices=_PATHWAYS, server_enum=True, slot="strip", wire=_GEOMETRY,
+        choices=_PATHWAYS, server_enum=True, slot="strip", wire=_GEOMETRY, carried=True,
+        retired_choices=_RETIRED_PATHWAYS,
         ids=_ids("pathway-field", "pathway"),
         inert=_NO_PATHWAY,
     ),
@@ -499,77 +519,77 @@ FIELDS: tuple[Field, ...] = (
     Field(
         "voxel_smooth_um", "float", "Envelope σ", 0.5, help=_HELP["voxel_smooth_um"],
         min=0, max=2, step=0.1, slot="strip", tune=True, wire=_GEOMETRY,
-        show={"pathway": ("voxel", "voxel2", "ultraliser", "wrap")},
+        show={"method": _DISC_METHODS, "pathway": ("voxel", "voxel2", "ultraliser", "wrap")},
         ids=_ids("voxel-smooth-field", "voxel-smooth"),
         inert=_NO_PATHWAY,
     ),
     Field(
-        "tie_um", "float", "Tie gaps ≤", 20.0, help=_HELP["tie_um"],
+        "tie_um", "float", "Join gaps µm", 20.0, help=_HELP["tie_um"],
         min=0, max=100, step=1, slot="strip", tune=True, wire=_GEOMETRY,
-        show={"pathway": ("voxel", "wrap", "voxel2", "convolution", "ultraliser")},
+        show={"method": _DISC_METHODS, "pathway": ("voxel", "wrap", "voxel2", "convolution", "ultraliser")},
         ids=_ids("tie-field", "tie-um"),
         inert=_NO_PATHWAY,
     ),
     Field(
         "ring_arc_um", "float", "Ring detail", 0.35, help=_HELP["ring_arc_um"],
-        min=0.1, max=1.5, step=0.05, slot="strip", tune=True, wire=_GEOMETRY,
+        min=0.1, max=1.5, step=0.05, tune=True, wire=_GEOMETRY, ui=False,
+        ui_reason="retired from the app with the techniques that read it (2.57.0); the library and the API keep it",
         show={"pathway": ("adaptive_taubin", "wrap")},
-        ids=_ids("ring-arc-field", "ring-arc"),
         inert=_NO_PATHWAY,
     ),
     Field(
         "wrap_spacing_um", "float", "Cube size", 0.4, help=_HELP["wrap_spacing_um"],
-        min=0.15, max=2, step=0.05, slot="strip", tune=True, wire=_GEOMETRY,
+        min=0.15, max=2, step=0.05, tune=True, wire=_GEOMETRY, ui=False,
+        ui_reason="retired from the app with the techniques that read it (2.57.0); the library and the API keep it",
         show={"pathway": ("wrap",)},
-        ids=_ids("wrap-spacing-field", "wrap-spacing"),
         inert=_NO_PATHWAY,
     ),
     Field(
         "wrap_blend", "float", "Blend", 2.0, help=_HELP["wrap_blend"],
-        min=1.2, max=6, step=0.1, slot="strip", tune=True, wire=_GEOMETRY,
+        min=1.2, max=6, step=0.1, tune=True, wire=_GEOMETRY, ui=False,
+        ui_reason="retired from the app with the techniques that read it (2.57.0); the library and the API keep it",
         show={"pathway": ("wrap",)},
-        ids=_ids("wrap-blend-field", "wrap-blend"),
         inert=_NO_PATHWAY,
     ),
     Field(
         "wrap_reject_sigma", "float", "Reject σ", 2.0, help=_HELP["wrap_reject_sigma"],
-        min=0.5, max=6, step=0.25, slot="more", tune=True, wire=_GEOMETRY,
+        min=0.5, max=6, step=0.25, tune=True, wire=_GEOMETRY, ui=False,
+        ui_reason="retired from the app with the techniques that read it (2.57.0); the library and the API keep it",
         show={"pathway": ("wrap",)},
-        ids=_ids("wrap-reject-field", "wrap-reject"),
         inert=_NO_PATHWAY,
     ),
     Field(
         "wrap_passes", "int", "Refits", 2, help=_HELP["wrap_passes"],
-        min=0, max=6, step=1, slot="more", tune=True, wire=_GEOMETRY,
+        min=0, max=6, step=1, tune=True, wire=_GEOMETRY, ui=False,
+        ui_reason="retired from the app with the techniques that read it (2.57.0); the library and the API keep it",
         show={"pathway": ("wrap",)},
-        ids=_ids("wrap-passes-field", "wrap-passes"),
         inert=_NO_PATHWAY,
     ),
     Field(
-        "voxel2_um", "float", "Fine voxel", 0.0, help=_HELP["voxel2_um"],
+        "voxel2_um", "float", "Detail µm", 0.0, help=_HELP["voxel2_um"],
         min=0, max=0.3, step=0.01, slot="strip", tune=True, wire=_GEOMETRY,
-        show={"pathway": ("voxel2", "convolution", "ultraliser")},
+        show={"method": _DISC_METHODS, "pathway": ("voxel2", "convolution", "ultraliser")},
         ids=_ids("voxel2-um-field", "voxel2-um"),
         inert=_NO_PATHWAY,
     ),
     Field(
         "voxel2_faces", "int", "Face cap", 400_000, help=_HELP["voxel2_faces"],
         min=0, max=5_000_000, step=10_000, slot="strip", tune=True, wire=_GEOMETRY,
-        show={"pathway": ("voxel2", "convolution", "ultraliser")},
+        show={"method": _DISC_METHODS, "pathway": ("voxel2", "convolution", "ultraliser")},
         ids=_ids("voxel2-faces-field", "voxel2-faces"),
         inert=_NO_PATHWAY,
     ),
     Field(
         "voxel2_blend_um", "float", "Junction fillet", 0.0, help=_HELP["voxel2_blend_um"],
         min=0, max=1, step=0.05, slot="strip", tune=True, wire=_GEOMETRY,
-        show={"pathway": ("voxel2",)},
+        show={"method": _DISC_METHODS, "pathway": ("voxel2",)},
         ids=_ids("voxel2-blend-field", "voxel2-blend"),
         inert=_NO_PATHWAY,
     ),
     Field(
         "exact_tube_deg", "float", "Exact tubes °", 0.0, help=_HELP["exact_tube_deg"],
         min=0, max=60, step=5, slot="strip", tune=True, wire=_GEOMETRY,
-        show={"pathway": ("voxel2", "ultraliser")},
+        show={"method": _DISC_METHODS, "pathway": ("voxel2", "ultraliser")},
         ids=_ids("exact-tube-field", "exact-tube"),
         inert=_NO_PATHWAY,
     ),
@@ -581,52 +601,52 @@ FIELDS: tuple[Field, ...] = (
         ids=_ids("tube-depth-field", "tube-depth"),
         inert=({"when": {"method": ("cylinder", "curvemesh", "hybrid"),
                          "pathway": ("original", "adaptive_taubin", "voxel", "wrap", "convolution")},
-                "why": "Only Voxel remesh, Ultraliser and Closed curve draw tubes this can flatten; "
-                       "this pathway ignores it."},),
+                "why": "Only Voxel remesh, Hybrid's one field and Closed curve draw tubes this can "
+                       "flatten; this technique ignores it."},),
     ),
     Field(
         "conv_support", "float", "Kernel R/d", 2.0, help=_HELP["conv_support"],
         # The panel stops where a soma still holds (2.7.1; convolution.py's notes);
         # the server keeps the range it always accepted.
-        min=1.2, max=2.5, step=0.1, server=(("ge", 1.2), ("le", 4.0)), slot="strip",
-        tune=True, wire=_GEOMETRY,
+        min=1.2, max=2.5, step=0.1, server=(("ge", 1.2), ("le", 4.0)),
+        tune=True, wire=_GEOMETRY, ui=False,
+        ui_reason="retired from the app with the techniques that read it (2.57.0); the library and the API keep it",
         show={"pathway": ("convolution",)},
-        ids=_ids("conv-support-field", "conv-support"),
         inert=_NO_PATHWAY,
     ),
     Field(
         "ultra_soma", "enum", "Soma proxy", "discs", help=_HELP["ultra_soma"],
         choices=(("discs", "discs (ours)"), ("sphere", "sphere (Ultraliser)")),
-        server_enum=True, slot="strip", tune=True, wire=_GEOMETRY,
+        server_enum=True, tune=True, wire=_GEOMETRY, ui=False,
+        ui_reason="retired from the app with the techniques that read it (2.57.0); the library and the API keep it",
         show={"pathway": ("ultraliser",)},
-        ids=_ids("ultra-soma-field", "ultra-soma"),
         inert=_NO_PATHWAY,
     ),
     Field(
         "ultra_smooth", "int", "Smoothing", 15, help=_HELP["ultra_smooth"],
-        min=0, max=100, step=1, slot="strip", tune=True, wire=_GEOMETRY,
+        min=0, max=100, step=1, tune=True, wire=_GEOMETRY, ui=False,
+        ui_reason="retired from the app with the techniques that read it (2.57.0); the library and the API keep it",
         show={"pathway": ("ultraliser",)},
-        ids=_ids("ultra-smooth-field", "ultra-smooth"),
         inert=_NO_PATHWAY,
     ),
     Field(
         "ultra_lambda", "float", "Smooth λ", 0.5, help=_HELP["ultra_lambda"],
-        min=0, max=1, step=0.05, slot="strip", tune=True, wire=_GEOMETRY,
+        min=0, max=1, step=0.05, tune=True, wire=_GEOMETRY, ui=False,
+        ui_reason="retired from the app with the techniques that read it (2.57.0); the library and the API keep it",
         show={"pathway": ("ultraliser",)},
-        ids=_ids("ultra-lambda-field", "ultra-lambda"),
         inert=_NO_PATHWAY,
     ),
     Field(
         "ultra_inflate", "float", "Inflate", 0.52, help=_HELP["ultra_inflate"],
-        min=0, max=1, step=0.01, slot="strip", tune=True, wire=_GEOMETRY,
+        min=0, max=1, step=0.01, tune=True, wire=_GEOMETRY, ui=False,
+        ui_reason="retired from the app with the techniques that read it (2.57.0); the library and the API keep it",
         show={"pathway": ("ultraliser",)},
-        ids=_ids("ultra-inflate-field", "ultra-inflate"),
         inert=_NO_PATHWAY,
     ),
     Field(
-        "meshlab", "enum", "MeshLab", "none", help=_HELP["meshlab"],
+        "meshlab", "enum", "Finish", "none", help=_HELP["meshlab"],
         choices=_MESHLAB_MODES, server_enum=True, slot="more", tune=True, wire=_GEOMETRY,
-        requires="meshlab", ids=_ids("meshlab-field", "meshlab-mode"),
+        requires="meshlab", retired_choices=("poisson",), ids=_ids("meshlab-field", "meshlab-mode"),
     ),
     Field(
         "meshlab_edge_um", "float", "Edge µm", 0.25, help=_HELP["meshlab_edge_um"],
@@ -642,16 +662,16 @@ FIELDS: tuple[Field, ...] = (
     ),
     Field(
         "meshlab_depth", "int", "Depth", 9, help=_HELP["meshlab_depth"],
-        min=5, max=11, step=1, slot="more", tune=True, wire=_GEOMETRY,
+        min=5, max=11, step=1, tune=True, wire=_GEOMETRY, ui=False,
+        ui_reason="retired from the app with the techniques that read it (2.57.0); the library and the API keep it",
         show={"meshlab": ("poisson",)},
-        ids=_ids("meshlab-depth-field", "meshlab-depth"),
     ),
     Field(
         "reduce_fraction", "percent", "Decimate", 1.0, help=_HELP["reduce_fraction"],
         min=0.1, max=1, step=0.05, server=(("gt", 0), ("le", 1)), slot="strip", tune=True,
         wire=_GEOMETRY_ARGS,
         inert=({"when": {"method": ("closedcurve",)},
-                "why": "The closed-curve method ignores this; use Voxel size to control detail."},
+                "why": "The closed-curve method ignores this; use Outline detail to control detail."},
                {"when": {"method": ("poisson",)},
                 "why": "Screened Poisson ignores this; its Face cap sets the triangles."}),
         ids=_ids("reduce-field", "reduce-frac", out="reduce-out"),
@@ -665,7 +685,7 @@ FIELDS: tuple[Field, ...] = (
     # 0.011); a small structure can go that far.  The server still accepts any
     # pixel above 0 (its refusals name the finest that fits).
     Field(
-        "pixel_size_um", "numchoice", "Voxel", 0.05, help=_HELP["pixel_size_um"],
+        "pixel_size_um", "numchoice", "Outline detail", 0.05, help=_HELP["pixel_size_um"],
         min=0.005, max=1, server=(("gt", 0), ("le", 1)), slot="strip", tune=True,
         wire=_GEOMETRY_ARGS,
         choices=((1, "1 µm (vessels)"), (0.25, "0.25 µm (whole cells)"), (0.1, "0.10 µm (coarse)"),
@@ -697,7 +717,7 @@ FIELDS: tuple[Field, ...] = (
         ids=_ids("curve-links-field", "curve-links"),
     ),
     Field(
-        "curve_tie_um", "float", "Join bodies µm", 0.0, help=_HELP["curve_tie_um"], app_default=5.0,
+        "curve_tie_um", "float", "Join gaps µm", 0.0, help=_HELP["curve_tie_um"], app_default=5.0,
         min=0, max=20, step=0.25, slot="strip", tune=True, wire=_GEOMETRY,
         show={"method": ("closedcurve",)},
         ids=_ids("curve-tie-field", "curve-tie"),
@@ -779,14 +799,14 @@ FIELDS: tuple[Field, ...] = (
 PANEL_SLOTS: dict[str, tuple[str, ...]] = {
     "strip": (
         "method", "pathway", "smooth_iterations", "reduce_fraction", "pixel_size_um",
-        "poisson_um", "poisson_weight", "poisson_faces", "curve_avg_discs", "curve_avg_paths", "surface_smooth_um", "curve_links_um", "curve_tie_um",
+        "poisson_um", "poisson_weight", "poisson_faces", "curve_avg_discs", "curve_avg_paths",
+        "surface_smooth_um", "curve_links_um", "curve_tie_um",
         "voxel_smooth_um", "tie_um", "voxel2_um", "voxel2_faces", "voxel2_blend_um", "exact_tube_deg",
-        "tube_depth_um", "conv_support", "ultra_soma", "ultra_smooth", "ultra_lambda", "ultra_inflate",
-        "ring_arc_um", "wrap_spacing_um", "wrap_blend",
+        "tube_depth_um",
     ),
     "more": (
-        "meshlab", "meshlab_edge_um", "meshlab_fraction", "meshlab_depth", "post_order",
-        "wrap_reject_sigma", "wrap_passes", "curve_bridge_um", "curve_link_bridge_um", "clip_ipl",
+        "meshlab", "meshlab_edge_um", "meshlab_fraction", "post_order",
+        "curve_bridge_um", "curve_link_bridge_um", "clip_ipl",
     ),
 }
 
@@ -808,18 +828,16 @@ STEPS: tuple[tuple[str, str], ...] = (
 #: Where each control of the 3D render's panel sits: its step, in order, and the
 #: level (an index into ``LEVELS``) that shows it.  Every option with a
 #: ``PANEL_SLOTS`` place has one here (Render compare's panes keep the slots).
-#: Simple holds each technique's own size and fit: Voxel for Closed curve,
-#: Detail and Fit for Screened Poisson, Fine voxel, Envelope and Passes for the
-#: voxel pathways, Cube size for Wrap.
+#: Simple holds each technique's own size and fit: Outline detail for Closed
+#: curve, Detail and Fit for Screened Poisson, Detail, Envelope and Passes for
+#: Voxel remesh.  Method and Pathway sit in the Technique step and never show
+#: (``carried``): the technique picker there sets both.
 PANEL_LAYOUT: dict[str, tuple[tuple[str, int], ...]] = {
     "technique": (("method", 2), ("pathway", 2)),
     "detail": (
-        ("pixel_size_um", 0), ("poisson_um", 0), ("voxel2_um", 0), ("wrap_spacing_um", 0),
+        ("pixel_size_um", 0), ("poisson_um", 0), ("voxel2_um", 0),
         ("smooth_iterations", 0), ("voxel_smooth_um", 0), ("poisson_weight", 0),
-        ("surface_smooth_um", 1),
-        ("voxel2_blend_um", 2), ("conv_support", 2), ("ultra_soma", 2), ("ultra_smooth", 2),
-        ("ultra_lambda", 2), ("ultra_inflate", 2), ("ring_arc_um", 2), ("wrap_blend", 2),
-        ("wrap_reject_sigma", 2), ("wrap_passes", 2),
+        ("surface_smooth_um", 1), ("voxel2_blend_um", 2),
     ),
     "connection": (
         ("curve_avg_discs", 1), ("curve_avg_paths", 1), ("curve_tie_um", 1), ("tie_um", 1),
@@ -828,7 +846,7 @@ PANEL_LAYOUT: dict[str, tuple[tuple[str, int], ...]] = {
     ),
     "triangles": (
         ("reduce_fraction", 1), ("voxel2_faces", 1), ("poisson_faces", 1), ("post_order", 2),
-        ("meshlab", 3), ("meshlab_edge_um", 3), ("meshlab_fraction", 3), ("meshlab_depth", 3),
+        ("meshlab", 3), ("meshlab_edge_um", 3), ("meshlab_fraction", 3),
     ),
     "view": (("clip_ipl", 1),),
 }
@@ -864,7 +882,11 @@ class Preset:
     volume at the 0.25 um the app uses for whole cells).  ``short`` is a
     narrower label for a pane header, where there is one.  ``requires`` names
     an optional server feature (``REQUIRES``) the preset needs.  ``family`` is
-    the group the pickers list it under (``FAMILIES``).
+    the group the pickers list it under (``FAMILIES``).  ``also`` names other
+    pathways that are this technique (a blood vessel's Hybrid sweeps its discs as
+    Adaptive ring + Taubin tubes).  A ``retired`` technique (2.57.0) is in no
+    picker of the app, which reads it as Voxel remesh; ``sbfsem-measure``, the
+    library and the API keep it.
     """
 
     id: str
@@ -876,6 +898,8 @@ class Preset:
     set: Mapping[str, Any] = field(default_factory=dict)
     measure_set: Mapping[str, Any] = field(default_factory=dict)
     requires: str | None = None
+    also: tuple[str, ...] = ()
+    retired: bool = False
 
     def meshlab(self) -> str:
         return str(self.set.get("meshlab", "none"))
@@ -884,49 +908,60 @@ class Preset:
         return _plain({
             "id": self.id, "label": self.label, "short": self.short, "method": self.method,
             "pathway": self.pathway, "family": self.family, "set": dict(self.set),
-            "requires": self.requires,
+            "requires": self.requires, "also": list(self.also),
         })
 
 
-#: In the order the picker lists them.  The three MeshLab entries put the app's
-#: default technique through MeshLab, so the error map and a Difference pane can
-#: say what each remesh costs.  (The tube is geometry-identical at 0, 1 and 3
-#: smoothing passes, so it carries no ``smooth_iterations`` of its own and
-#: shares the main view's cached mesh.)
 #: The groups the technique pickers list the presets under (the render audit's
-#: families, 2026-12-11): what each does with the annotations.
+#: families, 2026-12-11): what each does with the annotations.  The app's
+#: default first (2.57.0).
 FAMILIES: tuple[tuple[str, str], ...] = (
-    ("faithful", "Held to the annotations"),
     ("smooth", "Smooth"),
-    ("meshlab", "Smooth, finished in MeshLab"),
+    ("faithful", "Held to the annotations"),
     ("matlab", "MATLAB"),
 )
 
+#: In the order the pickers list them: the six techniques of the app (the render
+#: audit's section 7, built as 2.57.0), then the retired ones, which only
+#: ``sbfsem-measure`` names.  (The tube is geometry-identical at 0, 1 and 3
+#: smoothing passes, so it carries no ``smooth_iterations`` of its own and
+#: shares the main view's cached mesh.)  The three MeshLab entries put Voxel
+#: remesh through MeshLab, so a measurement can say what each remesh costs; in
+#: the app MeshLab's isotropic and quadric remesh are the Finish choice of any
+#: technique.
 PRESETS: tuple[Preset, ...] = (
     Preset("voxel2", "Voxel remesh", "cylinder", "voxel2", "smooth"),
-    Preset("voxel", "Voxel remesh orig", "cylinder", "voxel", "smooth"),
-    Preset("convolution", "Convolution surface", "cylinder", "convolution", "smooth"),
-    Preset("ultraliser", "Ultraliser (voxelized proxies)", "cylinder", "ultraliser", "smooth",
-           short="Ultraliser"),
-    Preset("original", "Original (MATLAB)", "cylinder", "original", "matlab"),
-    Preset("adaptive", "Adaptive + Taubin", "cylinder", "adaptive_taubin", "matlab"),
-    Preset("wrap", "Wrap (cube fit)", "cylinder", "wrap", "smooth"),
-    Preset("tube", "Tube (curveToMesh)", "curvemesh", "original", "matlab",
-           measure_set={"smooth_iterations": 0}),
-    Preset("closedcurve", "Closed curve volume", "closedcurve", "original", "faithful",
-           measure_set={"pixel_size_um": 0.25}),
-    Preset("hybrid", "Hybrid (discs + curves)", "hybrid", "voxel", "faithful",
-           measure_set={"pixel_size_um": 0.25}),
     # Kazhdan's solver is MeshLab's: offered only where the server has it.
     Preset("poisson", "Screened Poisson (annotations)", "poisson", "original", "faithful",
            short="Screened Poisson", requires="meshlab"),
-    Preset("voxel2_iso", "Voxel remesh + MeshLab isotropic", "cylinder", "voxel2", "meshlab",
-           set={"meshlab": "isotropic"}, requires="meshlab"),
-    Preset("voxel2_qem", "Voxel remesh + MeshLab quadric", "cylinder", "voxel2", "meshlab",
-           set={"meshlab": "qem"}, requires="meshlab"),
-    Preset("voxel2_poisson", "Voxel remesh + MeshLab Poisson", "cylinder", "voxel2", "meshlab",
-           set={"meshlab": "poisson"}, requires="meshlab"),
+    Preset("closedcurve", "Closed curve volume", "closedcurve", "original", "faithful",
+           measure_set={"pixel_size_um": 0.25}),
+    # Always the one field (2.57.0); a blood vessel's discs are swept as tubes,
+    # the field's work over a vessel's extent being minutes where tubes are seconds.
+    Preset("hybrid", "Hybrid (discs + curves)", "hybrid", "voxel2", "faithful",
+           also=("adaptive_taubin",), measure_set={"pixel_size_um": 0.25}),
+    Preset("original", "Original (MATLAB)", "cylinder", "original", "matlab"),
+    Preset("tube", "Tube (curveToMesh)", "curvemesh", "original", "matlab",
+           measure_set={"smooth_iterations": 0}),
+    # Retired from the app in 2.57.0 (the render audit's measurements, section 7).
+    Preset("voxel", "Voxel remesh orig", "cylinder", "voxel", "smooth", retired=True),
+    Preset("convolution", "Convolution surface", "cylinder", "convolution", "smooth",
+           retired=True),
+    Preset("ultraliser", "Ultraliser (voxelized proxies)", "cylinder", "ultraliser", "smooth",
+           short="Ultraliser", retired=True),
+    Preset("adaptive", "Adaptive + Taubin", "cylinder", "adaptive_taubin", "matlab",
+           retired=True),
+    Preset("wrap", "Wrap (cube fit)", "cylinder", "wrap", "smooth", retired=True),
+    Preset("voxel2_iso", "Voxel remesh + MeshLab isotropic", "cylinder", "voxel2", "smooth",
+           set={"meshlab": "isotropic"}, requires="meshlab", retired=True),
+    Preset("voxel2_qem", "Voxel remesh + MeshLab quadric", "cylinder", "voxel2", "smooth",
+           set={"meshlab": "qem"}, requires="meshlab", retired=True),
+    Preset("voxel2_poisson", "Voxel remesh + MeshLab Poisson", "cylinder", "voxel2", "smooth",
+           set={"meshlab": "poisson"}, requires="meshlab", retired=True),
 )
+
+#: The techniques the app offers, in the pickers' order.
+APP_PRESETS: tuple[Preset, ...] = tuple(p for p in PRESETS if not p.retired)
 
 _PRESET_BY_ID = {p.id: p for p in PRESETS}
 
@@ -985,16 +1020,19 @@ def field_state(
     return out
 
 
-def match_preset(options: Mapping[str, Any]) -> Preset | None:
+def match_preset(options: Mapping[str, Any], retired: bool = False) -> Preset | None:
     """The named technique a set of options is, as the browser's ``matchPreset``
-    names it: the presets of its method and pathway, the one with its MeshLab
-    mode first; ``None`` for a method and pathway no preset has.  A method that
-    reads no pathway (Closed curve, Screened Poisson) is its preset whatever the
-    pathway says: picked from the Method list, it keeps the app's Voxel remesh
-    pathway, and was "Custom…" until 2.55.0."""
+    names it: the presets of its method and pathway (or one of its ``also``), the
+    one with its MeshLab mode first; ``None`` for a method and pathway no preset
+    has.  A method that reads no pathway (Closed curve, Screened Poisson) is its
+    preset whatever the pathway says: picked from the Method list, it keeps the
+    app's Voxel remesh pathway, and was "Custom…" until 2.55.0.  The app's six
+    techniques only, unless ``retired``: then the app's first, the retired after."""
     method = options.get("method")
-    same = [p for p in PRESETS if p.method == method
-            and (method in PATHWAYLESS_METHODS or p.pathway == options.get("pathway"))]
+    pathway = options.get("pathway")
+    pool = PRESETS if retired else APP_PRESETS
+    same = [p for p in pool if p.method == method
+            and (method in PATHWAYLESS_METHODS or p.pathway == pathway or pathway in p.also)]
     meshlab = options.get("meshlab", "none") or "none"
     for preset in same:
         if preset.meshlab() == meshlab:
@@ -1143,8 +1181,18 @@ def js_source() -> str:
         "// The named techniques, in the order the pickers list them.",
         "export const RENDER_PRESETS = [",
     ]
-    for p in PRESETS:
+    for p in APP_PRESETS:
         lines.append("  " + json.dumps(p.to_js(), ensure_ascii=False) + ",")
+    lines += [
+        "];",
+        "",
+        "// The techniques retired from the app (2.57.0): a render that names one loads",
+        "// as Voxel remesh, and these name what it was.",
+        "export const RENDER_RETIRED = [",
+    ]
+    for p in PRESETS:
+        if p.retired:
+            lines.append("  " + json.dumps(p.to_js(), ensure_ascii=False) + ",")
     lines += ["];"]
     return "\n".join(lines) + "\n"
 

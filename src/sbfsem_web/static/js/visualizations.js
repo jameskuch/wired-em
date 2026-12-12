@@ -22,7 +22,7 @@
 // the default, never what the cell had.
 
 import { DEFAULT_DISPLAY, normalizeDisplay } from './state.js';
-import { effectiveSignature, normalizeRender } from './renderoptions.js';
+import { effectiveSignature, normalizeRender, retiredNote } from './renderoptions.js';
 
 /** Where this browser keeps the visualizations a person saved. */
 export const STORE_KEY = 'sbfsem.visualizations.v1';
@@ -205,6 +205,8 @@ export function normalizeVisualization(raw, { id = null } = {}) {
   const render = raw.render && typeof raw.render === 'object' && !Array.isArray(raw.render) ? raw.render : {};
   const display = raw.display && typeof raw.display === 'object' && !Array.isArray(raw.display) ? raw.display : {};
   const scene = normalizeScene(raw.scene);
+  // A look saved with a technique the app no longer offers (2.57.0): what applying it says.
+  const retired = retiredNote(render);
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 80) : (id ?? slug(name)),
     name,
@@ -214,6 +216,7 @@ export function normalizeVisualization(raw, { id = null } = {}) {
     display: lookDisplay(display),
     opacity: clamp01(raw.opacity, 0.92),
     ...(scene ? { scene } : {}),
+    ...(retired ? { retired } : {}),
   };
 }
 

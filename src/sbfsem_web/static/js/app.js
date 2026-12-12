@@ -37,7 +37,7 @@ import {
   TECH_KNOBS, loadTechDefaults, storeTechDefaults, techKey, techniqueDefaults,
   curvePixelFor, CURVE_METHODS, curvePixelSeed, estimateBuildSeconds,
   RENDER_PRESETS, RENDER_REQUIRES, matchPreset, presetOptions, knobSummary, withIplMethod,
-  drawsIplDepth, flatQuery,
+  drawsIplDepth, flatQuery, retiredNote, hybridPathwayFor,
 } from './renderoptions.js';
 import {
   EstimateCache, estimateChip, estimateQuery, fittedPixel, fitStillWanted, interim, mainReason,
@@ -605,7 +605,7 @@ function showRenderError(record, options, reason, { failure = null, exhausted = 
     next = `${exhaustedNote(`c${record.id}`, failure, record.summary)}.`;
   } else if (failure) {
     next = 'the Render panel marks the settings to change, with ways to fix them'
-      + (failure.fits ? ` (Voxel size ${failure.fits} µm or coarser fits).` : '.');
+      + (failure.fits ? ` (Outline detail ${failure.fits} µm or coarser fits).` : '.');
   } else if (downloaded) {
     // Built, and kept on the server: only the download is left to do.
     next = 'ask for it again (Apply, or ↻ on its row).';
@@ -668,6 +668,7 @@ async function boot() {
   // fresh browser starts with (a restored session overwrites this below).
   buildRenderPanel();
   writeControls(startupRender() || DEFAULT_RENDER);
+  keepStartupRender();
   renderer = new Renderer3D($('viewport'), {
     onPick: async (pick) => {
       pickedRing(pick);
@@ -1176,7 +1177,10 @@ async function restoreSession(saved, { workspace = false } = {}) {
         // curves -- the stored voxel-on-c1 state that re-broke on every
         // restore. Re-seed exactly those; a stored Hybrid or Closed-curve
         // choice (possibly hand-tuned) is the user's and is kept.
-        let render = entry.render;
+        // A technique the app no longer offers (2.57.0) loads as the one it is read as.
+        const retired = entry.render ? retiredNote(entry.render) : '';
+        if (retired) statusEl.textContent = `c${entry.id}: ${retired}`;
+        let render = entry.render && keptHybrid(normalizeRender(entry.render), detail.summary);
         const method = (render && render.method) || 'cylinder';
         if (method === 'cylinder' || method === 'curvemesh') {
           const seeded = renderForAnnotations(detail.summary, render);
@@ -1856,10 +1860,9 @@ function renderForAnnotations(summary, base) {
   if (!curves) return { render: base, note: '' };
   const rasterUm = curvePixelFor(s);
   if (discs > 0) {
-    const discPathway = s.type_id === 3 ? { pathway: 'adaptive_taubin' } : {};
     return {
       render: normalizeRender({
-        ...base, method: 'hybrid', pixel_size_um: rasterUm, ...discPathway,
+        ...base, method: 'hybrid', pixel_size_um: rasterUm, pathway: hybridPathwayFor(s),
       }),
       note: `mixed annotations (${discs.toLocaleString()} discs, `
         + `${curves.toLocaleString()} outlines) — using the Hybrid technique`,
@@ -1906,6 +1909,11 @@ async function loadMany(ids) {
   await loadCells(ids.map((id) => ({ source, id })));
 }
 
+/** `render` with Hybrid's pathway the cell's own: the one field, a vessel's discs as tubes. */
+function keptHybrid(render, summary) {
+  return render.method === 'hybrid' ? { ...render, pathway: hybridPathwayFor(summary) } : render;
+}
+
 /**
  * What a cell that is new to the list starts with: the render it has attached
  * on the server, else the panel's `base` seeded for what its annotations can
@@ -1916,13 +1924,20 @@ function startingRender(detail, base) {
   // Remembered for the cell in this browser (the render options' Remember, 2.56.0).
   let kept = null;
   try {
-    kept = rememberedFor(window.localStorage, detail.summary.source, detail.summary.id);
+    kept = rememberedFor(window.localStorage, detail.summary.source, detail.summary.id, { raw: true });
   } catch { /* storage blocked: nothing kept */ }
-  if (kept) return { render: kept, note: 'loaded with the render remembered for it in this browser' };
+  // A technique the app no longer offers (2.57.0) loads as the one it is read as, and says so.
+  const retired = (render) => (retiredNote(render) ? ` (${retiredNote(render)})` : '');
+  if (kept) {
+    return {
+      render: keptHybrid(normalizeRender(kept), detail.summary),
+      note: `loaded with the render remembered for it in this browser${retired(kept)}`,
+    };
+  }
   if (detail.attached_render) {
     return {
-      render: normalizeRender(detail.attached_render),
-      note: 'loaded with its attached render',
+      render: keptHybrid(normalizeRender(detail.attached_render), detail.summary),
+      note: `loaded with its attached render${retired(detail.attached_render)}`,
     };
   }
   return renderForAnnotations(detail.summary, base);
@@ -2265,21 +2280,9 @@ function updateMethodControls() {
   const cells = targets.length === 1 ? `c${targets[0].id}` : `${targets.length} cells`;
   let help = `Rebuilding ${cells} with this method takes ${humanSeconds(total)} on the server.`;
   if (heavy) {
-    if (options.pathway === 'voxel') {
-      help += ` Voxel remesh orig rebuilds every segment at least 1.5 µm across from `
-        + `its distance field, about as much work as Original.`;
-    } else if (options.pathway === 'convolution') {
-      help += ` The convolution surface sums a kernel along every skeleton segment `
-        + `on a whole-cell grid; a soma's kernels reach two radii out, so it is the `
-        + `most expensive field. A coarser Fine voxel (0.1 µm) cuts it 4–5×.`;
-    } else if (options.pathway === 'ultraliser') {
-      help += ` Ultraliser voxelizes the proxies on a whole-cell grid and then `
-        + `smooths the contour; a coarser Fine voxel (0.2 µm is its own default) `
-        + `cuts the work several-fold.`;
-    } else if (options.pathway === 'voxel2') {
+    if (options.pathway === 'voxel2' && options.method === 'cylinder') {
       help += ` Voxel remesh contours the whole cell as one field at dendrite `
-        + `resolution — one surface, at several times the work of Voxel remesh orig. `
-        + `A coarser Fine voxel (0.1 µm) cuts it 4–5×.`;
+        + `resolution. A coarser Detail µm (0.1 µm) cuts it 4–5×.`;
     } else if (options.method === 'cylinder') {
       const alt = targets.reduce((sum, r) =>
         sum + estimateBuildSeconds(r, { ...options, method: 'curvemesh' }), 0);
@@ -2287,7 +2290,7 @@ function updateMethodControls() {
         + `25x the work of Tube — the same cells take ${humanSeconds(alt)} as Tube. `
         + `Smoothing is not the expensive part.`;
     } else if (CURVE_METHODS.has(options.method)) {
-      help += ` Halving Voxel size multiplies the grid about eightfold; `
+      help += ` Halving Outline detail multiplies the grid about eightfold; `
         + `0.10 µm is four times lighter than 0.05 µm.`;
     }
     if (slowest > 120) help += ' The browser waits the whole time.';
@@ -2366,7 +2369,7 @@ function showEstimateChip(chip, targets, options) {
     chip.hidden = false;
     chip.textContent = '≈ …';
     chip.classList.remove('warn', 'over');
-    chip.dataset.help = 'Asking the server what building the selected cells at this Voxel size would '
+    chip.dataset.help = 'Asking the server what building the selected cells at this Outline detail would '
       + 'cost (it answers in about a second, a few the first time for a cell never built with outlines).';
     chip.title = '';
     return true;
@@ -2586,6 +2589,7 @@ function buildRenderPanel() {
   conflictPanel = new ConflictPanel({
     form: renderForm,
     mount: $('rp-conflicts'),
+    technique: $('rp-technique').closest('.field'),
     // A suggestion goes into the controls as if typed; Apply builds it.
     onPick: (set) => {
       writeControls({ ...readControls(), ...set });
@@ -2824,6 +2828,19 @@ function startupRender() {
   catch { return null; }
 }
 
+/**
+ * A startup default saved under a technique the app no longer offers (2.57.0)
+ * opens as the one it is read as: kept so, and said once.
+ */
+function keepStartupRender() {
+  const saved = startupRender();
+  const note = saved ? retiredNote(saved) : '';
+  if (!note) return;
+  try { localStorage.setItem(STARTUP_RENDER_KEY, JSON.stringify(normalizeRender(saved))); } catch { /* said below */ }
+  statusEl.textContent = `This browser's startup default: ${note}`;
+  statusEl.className = 'status';
+}
+
 function setStartupRender() {
   const options = readControls();
   try {
@@ -2964,7 +2981,7 @@ async function applyRenderTo(records, { fitPixel = false } = {}) {
     const seeded = fitPixel ? curvePixelSeed(r, options) : null;
     if (seeded) fitted.set(r, seeded);
     const asked = setRenderOptions(r.key, {
-      ...options, ...(seeded ? { pixel_size_um: seeded } : {}),
+      ...keptHybrid(options, r.summary), ...(seeded ? { pixel_size_um: seeded } : {}),
       color_by_strata: r.render.color_by_strata,
     });
     // Settings asked for anew: what the cell fell back from is no longer what it asks.
@@ -2977,7 +2994,7 @@ async function applyRenderTo(records, { fitPixel = false } = {}) {
     // One size for every fitted cell: the panel shows what was rendered.
     if (sizes.length === 1) setPixelSize(sizes[0]);
     const cells = [...fitted.keys()].map((r) => `c${r.id}`).join(', ');
-    showRenderNotice(`Voxel size set to ${sizes.join(' / ')} µm`,
+    showRenderNotice(`Outline detail set to ${sizes.join(' / ')} µm`,
       ` for ${cells}, instead of the ${options.pixel_size_um} µm default:`
       + ` cells traced with outlines are rasterized coarser under`
       + ` ${techniqueLabel(options)}, or they run past the server's voxel limit.`);
@@ -5020,8 +5037,10 @@ function setLook(record, vis) {
   const live = state.neurons.get(record.key) ?? record;
   const look = visualizationLook(vis, live, { hasBoundary: volumeHasBoundary });
   setDisplay(live.key, look.display);
-  // The render as given, even where the build would read it the same: the cell then shows the visualization by name.
-  if (!setRenderOptions(live.key, look.render)) live.render = normalizeRender(look.render);
+  // The render as given, even where the build would read it the same: the cell then shows the
+  // visualization by name.  Hybrid is the cell's own: one surface, a vessel's discs as tubes.
+  const render = keptHybrid(look.render, live.summary);
+  if (!setRenderOptions(live.key, render)) live.render = normalizeRender(render);
   live.opacity = look.opacity;
   renderer.setStyle(live.key, { opacity: look.opacity });
   return live;
@@ -5053,7 +5072,7 @@ async function applyVisualization(record, vis) {
   statusEl.textContent = `Drawing c${live.id} as "${vis.name}"…`;
   statusEl.className = 'status';
   await rebuildOne(live);
-  statusEl.textContent = `c${live.id} is drawn as "${vis.name}"`;
+  statusEl.textContent = `c${live.id} is drawn as "${vis.name}"${vis.retired ? `: ${vis.retired}` : ''}`;
 }
 
 /** Give every loaded cell a visualization's look (the right-click menu's follow-up). */
@@ -5069,7 +5088,7 @@ async function applyVisualizationToAll(vis) {
     const live = state.neurons.get(record.key);
     if (live) await rebuildOne(live);
   }
-  statusEl.textContent = `${records.length} cells are drawn as "${vis.name}"`;
+  statusEl.textContent = `${records.length} cells are drawn as "${vis.name}"${vis.retired ? `: ${vis.retired}` : ''}`;
 }
 
 /** Copy one cell's display and color settings onto the given cells. */
@@ -7147,7 +7166,7 @@ async function saveExport(path, filename) {
     const why = error instanceof ApiError ? error.detail : String(error.message || error);
     const finest = FINEST_PIXEL.exec(why)?.[4];
     statusEl.textContent = `Export of ${filename} failed — ${why}`
-      + (finest ? `. Set Voxel size to ${finest} µm or coarser in the Render panel and press Apply.` : '');
+      + (finest ? `. Set Outline detail to ${finest} µm or coarser in the Render panel and press Apply.` : '');
     statusEl.className = 'status error';
     return false;
   }
@@ -8624,7 +8643,7 @@ function applyPanelTechnique() {
   writeControls(seeded ? { ...defaults, pixel_size_um: seeded } : defaults);
   updateScopeNote();
   if (seeded) {
-    showRenderNotice(`Voxel size set to ${seeded} µm`,
+    showRenderNotice(`Outline detail set to ${seeded} µm`,
       ` instead of the ${defaults.pixel_size_um} µm default: a cell traced`
       + ` with outlines is rasterized at ${seeded} µm under ${technique.label},`
       + ' or it can run past the server\'s voxel limit.');

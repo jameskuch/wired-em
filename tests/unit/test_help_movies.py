@@ -31,7 +31,7 @@ def test_every_movie_is_of_an_option_the_panel_shows():
     methods = {value for value, _ in by_key["method"].choices}
     for movie_id, movie in _manifest().items():
         field = by_key.get(movie["key"])
-        assert field is not None and field.ui and field.scope == "geometry", movie_id
+        assert field is not None and field.ui and not field.carried and field.scope == "geometry", movie_id
         assert movie["label"] == field.label, movie_id
         if movie["variant"]:
             assert movie["variant"] in methods and movie_id == f"{movie['key']}@{movie['variant']}"

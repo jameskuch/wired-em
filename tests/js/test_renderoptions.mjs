@@ -51,8 +51,9 @@ const BASELINE_KEYS = [
 // a wider kernel loses the soma, convolution.MAX_PANEL_SUPPORT), and when Smooth surface
 // joined the keys (2.9.0: d6b841e4..., then 902aab8c...), and Exact tubes after it
 // (cf4ebfd0...), and Tube depth after that (2.49.0: 855d7559...), and Screened Poisson's
-// Detail, Fit and Face cap (2.55.0).
-const GOLDEN = 'df06aecf030eb687cba062e01651cded2dd77befe825533639b6238d8fa75e64';
+// Detail, Fit and Face cap (2.55.0), and when the app kept six techniques and read the rest
+// as Voxel remesh (2.57.0: only method and pathway changed, on 4,308 of the 5,000 inputs).
+const GOLDEN = '41c914349c76a1a838d62f47f8e5386a10cdc35da8418b4c00d5404fa12d231a';
 
 function mulberry32(a) {
   return () => {
@@ -142,8 +143,9 @@ test('normalizeRender keeps its semantics: clamp, round ints, non-finite to defa
   assert.equal(n.reduce_fraction, 0.1);
   assert.equal(n.voxel2_faces, 12346);
   assert.equal(n.meshlab_depth, 11);
-  // No enum strictness: a value the select does not list passes through.
-  assert.equal(normalizeRender({ pathway: 'x' }).pathway, 'x');
+  // A method and pathway no technique of the app's names is read as Voxel remesh (2.57.0).
+  assert.equal(normalizeRender({ pathway: 'x' }).pathway, 'voxel2');
+  assert.equal(normalizeRender({ method: 'x' }).method, 'cylinder');
   // Number('') is 0 and is then clamped to the minimum, not reset to the default.
   assert.equal(normalizeRender({ ring_arc_um: Number('') }).ring_arc_um, 0.1);
 });
@@ -220,13 +222,22 @@ test('fieldState: the measured rules, by hand', () => {
   assert.equal(passes({ method: 'hybrid', pathway: 'voxel' }).inert, false);
   assert.equal(s({ method: 'curvemesh' }).reduce_fraction.inert, false);
   assert.equal(s({ method: 'closedcurve' }).reduce_fraction.inert, true);
-  // The closed-curve method reads the voxel size and nothing of the pathway: the pathway,
-  // its knobs and Order gray out whichever pathway happens to be selected.
-  for (const key of ['pathway', 'post_order', 'voxel_smooth_um', 'tie_um', 'voxel2_um',
-    'voxel2_faces', 'voxel2_blend_um']) {
+  // The closed-curve method reads the voxel size and nothing of the pathway: the pathway and
+  // Order gray out whichever pathway happens to be selected, and the pathway's own knobs
+  // hide (2.57.0: grayed, they sat beside Closed curve's own Join gaps and Detail).
+  for (const key of ['pathway', 'post_order']) {
     assert.equal(s({ method: 'closedcurve', pathway: 'voxel2' })[key].inert, true, key);
     assert.equal(s({ method: 'cylinder', pathway: 'voxel2' })[key].inert, false, key);
     assert.equal(s({ method: 'hybrid', pathway: 'voxel2' })[key].inert, false, key);
+  }
+  for (const key of ['voxel_smooth_um', 'tie_um', 'voxel2_um', 'voxel2_faces', 'voxel2_blend_um',
+    'exact_tube_deg']) {
+    for (const method of ['closedcurve', 'poisson']) {
+      assert.equal(s({ method, pathway: 'voxel2' })[key].hidden, true, `${method} ${key}`);
+    }
+    assert.equal(s({ method: 'cylinder', pathway: 'voxel2' })[key].hidden, false, key);
+    assert.equal(s({ method: 'cylinder', pathway: 'voxel2' })[key].inert, false, key);
+    assert.equal(s({ method: 'hybrid', pathway: 'voxel2' })[key].hidden, false, key);
   }
   assert.equal(s({ method: 'closedcurve', pathway: 'voxel2' }).pixel_size_um.inert, false);
   assert.equal(s({ method: 'closedcurve', pathway: 'voxel2' }).meshlab.inert, false);
@@ -276,13 +287,12 @@ test('effectiveSignature: an option the technique ignores is not a difference', 
   // A tube is smoothed under Taubin pathways but not under Original.
   const tube = { method: 'curvemesh', pathway: 'original' };
   assert.equal(eff({ ...tube, smooth_iterations: 0 }), eff({ ...tube, smooth_iterations: 3 }));
-  const taubin = { method: 'curvemesh', pathway: 'adaptive_taubin' };
-  assert.notEqual(eff({ ...taubin, smooth_iterations: 0 }), eff({ ...taubin, smooth_iterations: 3 }));
-  // Ultraliser smooths itself; a hidden pathway knob is not read.
-  const ultra = { method: 'cylinder', pathway: 'ultraliser' };
-  assert.equal(eff({ ...ultra, smooth_iterations: 0 }), eff({ ...ultra, smooth_iterations: 3 }));
-  assert.equal(eff({ pathway: 'original', conv_support: 3 }), eff({ pathway: 'original', conv_support: 2 }));
-  assert.notEqual(eff({ pathway: 'convolution', conv_support: 3 }), eff({ pathway: 'convolution', conv_support: 2 }));
+  const v2 = { method: 'cylinder', pathway: 'voxel2' };
+  assert.notEqual(eff({ ...v2, smooth_iterations: 0 }), eff({ ...v2, smooth_iterations: 3 }));
+  // A hidden pathway knob is not read; a retired technique is the Voxel remesh it builds (2.57.0).
+  assert.equal(eff({ pathway: 'original', voxel2_um: 0.1 }), eff({ pathway: 'original', voxel2_um: 0.2 }));
+  assert.notEqual(eff({ ...v2, voxel2_um: 0.1 }), eff({ ...v2, voxel2_um: 0.2 }));
+  assert.equal(eff({ pathway: 'wrap' }), eff(v2));
   // The view options are never ignored.
   assert.notEqual(eff({ ...a, clip_ipl: 0.5 }), eff(a));
   assert.notEqual(eff({ ...a, color_by_strata: true }), eff(a));
@@ -290,38 +300,35 @@ test('effectiveSignature: an option the technique ignores is not a difference', 
 
 test('knobSummary names the parameters of the technique in use, and only those', () => {
   const { knobSummary } = ro;
-  assert.deepEqual(knobSummary({ pathway: 'voxel' }), ['Envelope σ 0.5', 'Tie gaps ≤ 20']);
-  assert.deepEqual(knobSummary({ pathway: 'voxel2' }), [
-    'Envelope σ 0.5', 'Tie gaps ≤ 20', 'Fine voxel auto', 'Face cap 400000', 'Junction fillet 0']);
+  const v2 = ['Envelope σ 0.5', 'Join gaps µm 20', 'Detail µm auto', 'Face cap 400000', 'Junction fillet 0'];
+  // A retired technique is summarized as the Voxel remesh it is built as (2.57.0).
+  assert.deepEqual(knobSummary({ pathway: 'voxel' }), v2);
+  assert.deepEqual(knobSummary({ pathway: 'voxel2' }), v2);
   assert.deepEqual(knobSummary({ pathway: 'voxel2', exact_tube_deg: 35 }).at(-1), 'Exact tubes ° 35');
   // Tube depth only when it is on, under any method that reads it.
   assert.deepEqual(knobSummary({ pathway: 'voxel2', tube_depth_um: 0.6 }).at(-1), 'Tube depth µm 0.6');
   assert.ok(!knobSummary({ pathway: 'voxel2' }).some((p) => p.startsWith('Tube depth')));
   assert.ok(knobSummary({ method: 'closedcurve', tube_depth_um: 0.6 }).includes('Tube depth µm 0.6'));
-  assert.deepEqual(knobSummary({ pathway: 'voxel', tube_depth_um: 0.6 }), ['Envelope σ 0.5', 'Tie gaps ≤ 20']);
-  assert.deepEqual(knobSummary({ pathway: 'wrap', wrap_spacing_um: 0.6 }), [
-    'Envelope σ 0.5', 'Tie gaps ≤ 20', 'Ring detail 0.35', 'Cube size 0.6', 'Blend 2', 'Reject σ 2', 'Refits 2']);
-  assert.deepEqual(knobSummary({ pathway: 'ultraliser', voxel2_um: 0.2 }).slice(-4),
-    ['Soma proxy discs', 'Smoothing 15', 'Smooth λ 0.5', 'Inflate 0.52']);
+  assert.deepEqual(knobSummary({ pathway: 'original', tube_depth_um: 0.6 }), []);
+  assert.deepEqual(knobSummary({ pathway: 'wrap', wrap_spacing_um: 0.6 }), v2);
   assert.deepEqual(knobSummary({ pathway: 'original' }), []);
   // Disc avg reaches the tubes (2.7.0), named there only once it is on.
-  assert.deepEqual(knobSummary({ pathway: 'voxel', curve_avg_discs: 0.5 }),
-    ['Envelope σ 0.5', 'Tie gaps ≤ 20', 'Smooth discs ×r 0.5']);
+  assert.deepEqual(knobSummary({ pathway: 'voxel2', curve_avg_discs: 0.5 }), [...v2, 'Smooth discs ×r 0.5']);
   // The closed-curve methods report their voxel size, their averaging, the curved links,
   // the joined bodies and the bridges (Hybrid's outlines only: its discs are the pathway's);
   // the closed-curve method reads no pathway.
-  const reaches = ['Curve links µm 0', 'Join bodies µm 5', 'Bridge skips µm 1', 'Follow links µm 5'];
+  const reaches = ['Curve links µm 0', 'Join gaps µm 5', 'Bridge skips µm 1', 'Follow links µm 5'];
   assert.deepEqual(knobSummary({ method: 'closedcurve', pathway: 'voxel2', pixel_size_um: 0.25 }),
-    ['Voxel 0.25', 'Smooth discs ×r 0', 'Smooth outlines µm 0', ...reaches]);
+    ['Outline detail 0.25', 'Smooth discs ×r 0', 'Smooth outlines µm 0', ...reaches]);
   assert.deepEqual(knobSummary({ method: 'closedcurve', pixel_size_um: 0.1, curve_avg_discs: 0.5, curve_avg_paths: 0.25 }),
-    ['Voxel 0.1', 'Smooth discs ×r 0.5', 'Smooth outlines µm 0.25', ...reaches]);
+    ['Outline detail 0.1', 'Smooth discs ×r 0.5', 'Smooth outlines µm 0.25', ...reaches]);
   assert.deepEqual(knobSummary({ method: 'closedcurve', pixel_size_um: 0.1, curve_links_um: 1, curve_tie_um: 2 }),
-    ['Voxel 0.1', 'Smooth discs ×r 0', 'Smooth outlines µm 0', 'Curve links µm 1', 'Join bodies µm 2',
+    ['Outline detail 0.1', 'Smooth discs ×r 0', 'Smooth outlines µm 0', 'Curve links µm 1', 'Join gaps µm 2',
       'Bridge skips µm 1', 'Follow links µm 5']);
+  // Hybrid is the one field under any pathway it was saved with (2.57.0).
   assert.deepEqual(knobSummary({ method: 'hybrid', pathway: 'voxel', pixel_size_um: 0.1 }),
-    ['Envelope σ 0.5', 'Tie gaps ≤ 20', 'Voxel 0.1', 'Smooth outlines µm 0', 'Bridge skips µm 1',
-      'Follow links µm 5']);
-  assert.ok(knobSummary({ pathway: 'original', meshlab: 'qem' }).includes('MeshLab qem'));
+    [...v2, 'Outline detail 0.1', 'Smooth outlines µm 0', 'Bridge skips µm 1', 'Follow links µm 5']);
+  assert.ok(knobSummary({ pathway: 'original', meshlab: 'qem' }).includes('Finish qem'));
 });
 
 test('CURVE_METHODS is the schema rule that shows the voxel size', () => {
@@ -341,24 +348,29 @@ test('visibleKeys lists the controls a state shows, in schema order', () => {
   assert.deepEqual(keys.slice(0, 5),
     ['method', 'pathway', 'smooth_iterations', 'post_order', 'voxel_smooth_um']);
   assert.ok(!keys.includes('pixel_size_um') && !keys.includes('clip_z') && !keys.includes('keep_above'));
+  // The retired techniques' knobs have no control (2.57.0), whatever the options say.
   const wrap = ro.visibleKeys({ pathway: 'wrap' });
-  for (const k of ['ring_arc_um', 'wrap_spacing_um', 'wrap_blend', 'wrap_reject_sigma', 'wrap_passes']) {
-    assert.ok(wrap.includes(k), k);
+  for (const k of ['ring_arc_um', 'wrap_spacing_um', 'wrap_blend', 'wrap_reject_sigma', 'wrap_passes',
+    'conv_support', 'ultra_soma', 'meshlab_depth']) {
+    assert.ok(!wrap.includes(k), k);
   }
+  assert.deepEqual(ro.visibleKeys(normalizeRender({ pathway: 'wrap' })), ro.visibleKeys({ pathway: 'voxel2' }));
 });
 
 // -- the form builder's pure decisions (renderform.js) ----------------------------
 const form = await load('renderform.js');
 
-test('describeControls: what each of the 38 fields is made of', () => {
+test('describeControls: what each of the 27 fields is made of', () => {
+  // 38 until 2.57.0, which retired eleven with their techniques; Method and Pathway are
+  // built and never shown (the technique picker sets them).
   const ui = RENDER_FIELDS.filter((f) => f.ui);
-  assert.equal(ui.length, 38);
+  assert.equal(ui.length, 27);
   const spec = (key) => form.describeControls(ui.find((f) => f.key === key));
   const tags = ui.map((f) => form.describeControls(f).map((s) => s.tag).join('+'));
-  assert.equal(tags.filter((t) => t === 'select').length, 5);          // the enums
+  assert.equal(tags.filter((t) => t === 'select').length, 4);          // the enums
   assert.equal(tags.filter((t) => t === 'input+output').length, 1);    // Decimate
-  assert.equal(tags.filter((t) => t === 'input+select').length, 2);    // Clip IPL, the Voxel size
-  assert.equal(tags.filter((t) => t === 'input').length, 30);
+  assert.equal(tags.filter((t) => t === 'input+select').length, 2);    // Clip IPL, Outline detail
+  assert.equal(tags.filter((t) => t === 'input').length, 20);
   for (const f of ui) {
     assert.equal(form.describeControls(f)[0].role, 'control', f.key);
   }
@@ -376,21 +388,24 @@ test('describeControls: what each of the 38 fields is made of', () => {
   assert.deepEqual(clip[0], { role: 'control', tag: 'input', type: 'number', step: 0.05, placeholder: 'off' });
   assert.deepEqual(clip[1].options.map((o) => [o.value, o.selected]), [['above', true], ['below', false]]);
   // The selects: the app's default is the one chosen, in the panel's order.
-  assert.deepEqual(spec('pathway')[0].options.map((o) => o.value),
-    ['original', 'adaptive_taubin', 'voxel2', 'voxel', 'convolution', 'ultraliser', 'wrap']);
+  // The pathways a technique of the app's builds (2.57.0): Adaptive ring + Taubin is a blood
+  // vessel's Hybrid.
+  assert.deepEqual(spec('pathway')[0].options.map((o) => o.value), ['original', 'adaptive_taubin', 'voxel2']);
   assert.deepEqual(spec('pathway')[0].options.filter((o) => o.selected).map((o) => o.value), ['voxel2']);
   // The Voxel size: a box a size is typed into (text, so "0.025 µm" reads), and its list of
   // named sizes, the first row of which stands for a typed size and is never shown.
   const [box, menu] = spec('pixel_size_um');
   assert.deepEqual(box, { role: 'control', tag: 'input', type: 'text', inputmode: 'decimal',
-    value: '0.05', label: 'Voxel size, µm' });
+    value: '0.05', label: 'Outline detail, µm' });
   assert.equal(menu.role, 'menu');
-  assert.equal(menu.label, 'Voxel sizes');
+  assert.equal(menu.label, 'Outline detail sizes');
   assert.deepEqual(menu.options.map((o) => [o.value, o.selected, !!o.hidden]),
     [['', false, true], ['1', false, false], ['0.25', false, false], ['0.1', false, false],
       ['0.05', true, false], ['0.025', false, false]]);
-  assert.deepEqual(spec('ultra_soma')[0].options.map((o) => [o.value, o.label, o.selected]),
-    [['discs', 'discs (ours)', true], ['sphere', 'sphere (Ultraliser)', false]]);
+  // Finish: MeshLab's two remeshes; its Poisson finish is retired (2.57.0).
+  assert.deepEqual(spec('meshlab')[0].options.map((o) => [o.value, o.label, o.selected]),
+    [['none', 'none', true], ['isotropic', 'MeshLab isotropic remesh', false],
+      ['qem', 'MeshLab quadric decimation', false]]);
 });
 
 test('fieldPlan: hidden, grayed with the reason first, disabled with the title', () => {
@@ -467,43 +482,33 @@ test('a Voxel size typed into its box: what reads, what reverts, what shows', ()
 });
 
 // -- the named techniques ----------------------------------------------------------
-test('there are fourteen presets: the old ten, Screened Poisson, then the three MeshLab ones', () => {
-  assert.deepEqual(ro.RENDER_PRESETS.map((p) => p.id), [
-    'voxel2', 'voxel', 'convolution', 'ultraliser', 'original', 'adaptive', 'wrap', 'tube',
-    'closedcurve', 'hybrid', 'poisson', 'voxel2_iso', 'voxel2_qem', 'voxel2_poisson']);
-  // What the bottom-bar picker listed before it read this list.
-  const before = [
-    ['voxel2', 'Voxel remesh', 'cylinder', 'voxel2'],
-    ['voxel', 'Voxel remesh orig', 'cylinder', 'voxel'],
-    ['convolution', 'Convolution surface', 'cylinder', 'convolution'],
-    ['ultraliser', 'Ultraliser (voxelized proxies)', 'cylinder', 'ultraliser'],
-    ['original', 'Original (MATLAB)', 'cylinder', 'original'],
-    ['adaptive', 'Adaptive + Taubin', 'cylinder', 'adaptive_taubin'],
-    ['wrap', 'Wrap (cube fit)', 'cylinder', 'wrap'],
-    ['tube', 'Tube (curveToMesh)', 'curvemesh', 'original'],
-    ['closedcurve', 'Closed curve volume', 'closedcurve', 'original'],
-    ['hybrid', 'Hybrid (discs + curves)', 'hybrid', 'voxel'],
-  ];
-  assert.deepEqual(
-    ro.RENDER_PRESETS.slice(0, 10).map((p) => [p.id, p.label, p.method, p.pathway]), before);
-  for (const p of ro.RENDER_PRESETS.slice(0, 10)) assert.deepEqual(p.set, {}, p.id);
+test('there are six techniques: Voxel remesh, the three held to the annotations, MATLAB\'s two', () => {
+  // Fourteen until 2.57.0 (the render audit's section 7): the rest are retired from the app,
+  // kept by the library, the API and sbfsem-measure.
+  assert.deepEqual(ro.RENDER_PRESETS.map((p) => [p.id, p.label, p.method, p.pathway, p.family]), [
+    ['voxel2', 'Voxel remesh', 'cylinder', 'voxel2', 'smooth'],
+    ['poisson', 'Screened Poisson (annotations)', 'poisson', 'original', 'faithful'],
+    ['closedcurve', 'Closed curve volume', 'closedcurve', 'original', 'faithful'],
+    ['hybrid', 'Hybrid (discs + curves)', 'hybrid', 'voxel2', 'faithful'],
+    ['original', 'Original (MATLAB)', 'cylinder', 'original', 'matlab'],
+    ['tube', 'Tube (curveToMesh)', 'curvemesh', 'original', 'matlab'],
+  ]);
+  for (const p of ro.RENDER_PRESETS) assert.deepEqual(p.set, {}, p.id);
   // Screened Poisson needs MeshLab's solver and sets no MeshLab mode of its own.
-  assert.deepEqual(ro.RENDER_PRESETS.filter((p) => p.requires).map((p) => [p.id, p.set.meshlab]),
-    [['poisson', undefined], ['voxel2_iso', 'isotropic'], ['voxel2_qem', 'qem'],
-      ['voxel2_poisson', 'poisson']]);
+  assert.deepEqual(ro.RENDER_PRESETS.filter((p) => p.requires).map((p) => p.id), ['poisson']);
+  assert.deepEqual(ro.RENDER_PRESETS.find((p) => p.id === 'hybrid').also, ['adaptive_taubin']);
+  assert.deepEqual(ro.RENDER_RETIRED.map((p) => p.id), [
+    'voxel', 'convolution', 'ultraliser', 'adaptive', 'wrap', 'voxel2_iso', 'voxel2_qem', 'voxel2_poisson']);
 });
 
-test('matchPreset: method, pathway and MeshLab mode, then method and pathway, then Custom', () => {
+test('matchPreset: method and pathway, the MeshLab mode a Finish of any technique', () => {
   const id = (o) => ro.matchPreset({ ...DEFAULT_RENDER, ...o })?.id ?? 'custom';
   assert.equal(id({}), 'voxel2');
   assert.equal(id({ pathway: 'original' }), 'original');
-  // The panel's MeshLab mode alone used to leave the picker saying "Voxel remesh".
-  assert.equal(id({ meshlab: 'isotropic' }), 'voxel2_iso');
-  assert.equal(id({ meshlab: 'qem' }), 'voxel2_qem');
-  assert.equal(id({ meshlab: 'poisson' }), 'voxel2_poisson');
-  // A pair with no MeshLab preset keeps reading as its plain technique, as it always did.
+  // MeshLab's remeshes are a Finish of any technique (2.57.0), not techniques of their own.
+  assert.equal(id({ meshlab: 'isotropic' }), 'voxel2');
+  assert.equal(id({ meshlab: 'qem' }), 'voxel2');
   assert.equal(id({ pathway: 'original', meshlab: 'isotropic' }), 'original');
-  assert.equal(id({ pathway: 'wrap', meshlab: 'qem' }), 'wrap');
   assert.equal(id({ method: 'curvemesh', pathway: 'original' }), 'tube');
   assert.equal(id({ method: 'closedcurve', pathway: 'original' }), 'closedcurve');
   // A method that reads no pathway is its technique whatever the pathway says: Closed
@@ -511,11 +516,63 @@ test('matchPreset: method, pathway and MeshLab mode, then method and pathway, th
   assert.equal(id({ method: 'closedcurve', pathway: 'voxel2' }), 'closedcurve');
   assert.equal(id({ method: 'poisson', pathway: 'voxel2' }), 'poisson');
   assert.equal(id({ method: 'poisson', pathway: 'original' }), 'poisson');
-  assert.equal(id({ method: 'hybrid', pathway: 'voxel' }), 'hybrid');
-  assert.equal(id({ method: 'hybrid', pathway: 'voxel2' }), 'custom');
+  // Hybrid is the one field, and a blood vessel's Hybrid (its discs swept as tubes) is Hybrid
+  // too: the seeded Hybrid read "Custom…" until 2.57.0.
+  assert.equal(id({ method: 'hybrid', pathway: 'voxel2' }), 'hybrid');
+  assert.equal(id({ method: 'hybrid', pathway: 'adaptive_taubin' }), 'hybrid');
+  // What no technique of the app's names is Custom to matchPreset; normalizeRender never gives it.
+  assert.equal(id({ method: 'hybrid', pathway: 'voxel' }), 'custom');
+  assert.equal(id({ pathway: 'wrap' }), 'custom');
   assert.equal(id({ pathway: 'bogus' }), 'custom');
+  assert.equal(ro.matchPreset(normalizeRender({ pathway: 'wrap' })).id, 'voxel2');
   // Options without a MeshLab key are plain.
   assert.equal(ro.matchPreset({ method: 'cylinder', pathway: 'voxel2' }).id, 'voxel2');
+});
+
+test('a retired technique loads as the one the app builds instead, and says which', () => {
+  const kept = (o) => {
+    const n = normalizeRender(o);
+    return [n.method, n.pathway, n.meshlab, ro.matchPreset(n).id];
+  };
+  for (const pathway of ['voxel', 'wrap', 'convolution', 'ultraliser', 'adaptive_taubin']) {
+    assert.deepEqual(kept({ method: 'cylinder', pathway }), ['cylinder', 'voxel2', 'none', 'voxel2'], pathway);
+  }
+  assert.deepEqual(kept({ method: 'curvemesh', pathway: 'voxel2' }), ['cylinder', 'voxel2', 'none', 'voxel2']);
+  assert.deepEqual(kept({ method: 'hybrid', pathway: 'voxel' }), ['hybrid', 'voxel2', 'none', 'hybrid']);
+  assert.deepEqual(kept({ method: 'hybrid', pathway: 'original' }), ['hybrid', 'voxel2', 'none', 'hybrid']);
+  assert.deepEqual(kept({ method: 'hybrid', pathway: 'adaptive_taubin' }),
+    ['hybrid', 'adaptive_taubin', 'none', 'hybrid']);
+  // MeshLab's Poisson finish is none; its remeshes stay, under any technique.
+  assert.deepEqual(kept({ meshlab: 'poisson' }), ['cylinder', 'voxel2', 'none', 'voxel2']);
+  assert.deepEqual(kept({ pathway: 'original', meshlab: 'poisson' }), ['cylinder', 'original', 'none', 'original']);
+  assert.deepEqual(kept({ pathway: 'original', meshlab: 'qem' }), ['cylinder', 'original', 'qem', 'original']);
+  // A method that reads no pathway keeps its surface; a retired pathway under it has no option
+  // left in the select to read back, so it is Voxel remesh's.
+  assert.deepEqual(kept({ method: 'closedcurve', pathway: 'wrap' }), ['closedcurve', 'voxel2', 'none', 'closedcurve']);
+  assert.deepEqual(kept({ method: 'closedcurve', pathway: 'original' }),
+    ['closedcurve', 'original', 'none', 'closedcurve']);
+  // What a load says.
+  const note = ro.retiredNote;
+  assert.equal(note({ method: 'cylinder', pathway: 'wrap' }), 'Wrap (cube fit) is no longer offered: loaded as Voxel remesh');
+  assert.equal(note({ method: 'cylinder', pathway: 'voxel', meshlab: 'isotropic' }),
+    'Voxel remesh orig is no longer offered: loaded as Voxel remesh');
+  assert.equal(note({ method: 'cylinder', pathway: 'voxel2', meshlab: 'poisson' }),
+    'Voxel remesh + MeshLab Poisson is no longer offered: loaded as Voxel remesh');
+  assert.equal(note({ method: 'cylinder', pathway: 'original', meshlab: 'poisson' }),
+    'MeshLab\'s Poisson finish is no longer offered: loaded as Original (MATLAB)');
+  assert.equal(note({ method: 'hybrid', pathway: 'voxel' }),
+    'Hybrid with its discs and outlines side by side is no longer offered: loaded as Hybrid (discs + curves)');
+  assert.equal(note({ method: 'curvemesh', pathway: 'voxel2' }),
+    'Tube (curveToMesh) under Voxel remesh is no longer offered: loaded as Voxel remesh');
+  for (const o of [{}, { pathway: 'original' }, { meshlab: 'isotropic' }, { method: 'closedcurve', pathway: 'wrap' },
+    { method: 'hybrid', pathway: 'adaptive_taubin' }, { method: 'poisson' }, { method: 'curvemesh', pathway: 'original' }]) {
+    assert.equal(note(o), '', JSON.stringify(o));
+  }
+  assert.equal(note(null), '');
+  // Hybrid's pathway for a cell: the one field, a vessel's discs as tubes.
+  assert.equal(ro.hybridPathwayFor({ type_id: 1 }), 'voxel2');
+  assert.equal(ro.hybridPathwayFor({ type_id: 3 }), 'adaptive_taubin');
+  assert.equal(ro.hybridPathwayFor(undefined), 'voxel2');
 });
 
 test('presetOptions adds only the preset\'s own settings to the technique\'s defaults', () => {
@@ -530,15 +587,11 @@ test('presetOptions adds only the preset\'s own settings to the technique\'s def
   assert.deepEqual(ro.presetOptions(ro.RENDER_PRESETS[0]),
     { ...DEFAULT_RENDER, method: 'cylinder', pathway: 'voxel2' });
   withStorage(() => {
-    // MeshLab saved as the default of Voxel remesh: the plain preset keeps it,
-    // a MeshLab preset overrides it, and both share the one saved record.
+    // A Finish saved as the default of Voxel remesh: the preset keeps it.
     ro.storeTechDefaults({ 'cylinder|voxel2': { meshlab: 'qem', meshlab_fraction: 0.5 } });
     const plain = ro.presetOptions(ro.RENDER_PRESETS.find((p) => p.id === 'voxel2'));
     assert.equal(plain.meshlab, 'qem');
     assert.equal(plain.meshlab_fraction, 0.5);
-    const iso = ro.presetOptions(ro.RENDER_PRESETS.find((p) => p.id === 'voxel2_iso'));
-    assert.equal(iso.meshlab, 'isotropic');
-    assert.equal(iso.meshlab_fraction, 0.5);
   });
 });
 
@@ -594,7 +647,7 @@ test('estimateBuildSeconds is the old estimate', () => {
   const est = (o) => ro.estimateBuildSeconds(record, { ...DEFAULT_RENDER, ...o });
   assert.ok(Math.abs(est({ pathway: 'original' }) - 0.00155 * 2400 * 5) < 1e-9);
   assert.ok(Math.abs(est({ pathway: 'voxel2' }) - 0.00155 * 2400 * 5 * 4) < 1e-9);
-  assert.ok(Math.abs(est({ method: 'curvemesh' }) - 0.00006 * 2400 * 5 * 4) < 1e-9);
+  assert.ok(Math.abs(est({ method: 'curvemesh', pathway: 'original' }) - 0.00006 * 2400 * 5) < 1e-9);
   // (Join bodies off: the rates themselves; the viewer's default 5 um adds a third.)
   const curve = (pixel) => est({ method: 'closedcurve', pixel_size_um: pixel, curve_tie_um: 0 });
   assert.ok(Math.abs(curve(0.1) - 0.0175 * 120 * 5) < 1e-9);

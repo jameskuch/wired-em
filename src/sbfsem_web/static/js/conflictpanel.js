@@ -14,10 +14,13 @@ export class ConflictPanel {
    * the panel the row goes at the top of, `onPick(set)` what a suggestion's
    * button does with the options it changes.  `id` is the row's (the 3D render
    * panel's; null for another panel's row, so the page has one of it).
+   * `technique` is the field of the technique picker, marked in place of Method and
+   * Pathway, which the picker sets and the panel never shows (2.57.0).
    */
-  constructor({ form, mount, onPick, id = 'render-conflict' }) {
+  constructor({ form, mount, onPick, id = 'render-conflict', technique = null }) {
     this.form = form;
     this.onPick = onPick;
+    this.technique = technique;
     this.marked = new Set();
     this.drawn = '';
     this.box = document.createElement('div');
@@ -37,6 +40,13 @@ export class ConflictPanel {
       this.form.control(key)?.removeAttribute('aria-invalid');
     }
     this.marked = new Set();
+    if (this.technique) {
+      const on = keys.has('method') || keys.has('pathway');
+      this.technique.classList.toggle(CONFLICT_CLASS, on);
+      const picker = this.technique.querySelector('select');
+      if (on) picker?.setAttribute('aria-invalid', 'true');
+      else picker?.removeAttribute('aria-invalid');
+    }
     for (const key of keys) {
       const field = this.form.el(key);
       if (!field) continue;

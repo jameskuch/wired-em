@@ -54,7 +54,7 @@ from check_dropdowns import Chrome, find_chrome  # noqa: E402
 
 from sbfsem.geometry.meshdiff import annotation_deviation  # noqa: E402
 from sbfsem.service.facade import SbfsemService, annotation_ground_truth  # noqa: E402
-from sbfsem.service.render_schema import app_defaults, field_by_key  # noqa: E402
+from sbfsem.service.render_schema import app_defaults, field_by_key, match_preset  # noqa: E402
 
 OUT = ROOT / "src" / "sbfsem_web" / "static" / "help"
 #: What a frame is drawn at (CSS pixels) and the device-pixel ratio it is stored at.
@@ -197,17 +197,6 @@ CC = {"method": "closedcurve"}
 HY = {"method": "hybrid", "pathway": "voxel2", "pixel_size_um": 0.1}
 PO = {"method": "poisson"}
 MOVIES: tuple[Movie, ...] = (
-    Movie("method", "c1178-top", ("cylinder", "curvemesh", "closedcurve", "hybrid", "poisson"),
-          {"pathway": "voxel2", "pixel_size_um": 0.1},
-          labels=("Cylinder", "Tube", "Closed curve", "Hybrid", "Screened Poisson"),
-          less="the discs alone (outlines read as discs of their stored radius)",
-          more="the traced outlines and the discs, one surface held to them"),
-    Movie("pathway", "c118-soma",
-          ("original", "adaptive_taubin", "voxel", "voxel2", "convolution", "ultraliser", "wrap"),
-          {"method": "cylinder"},
-          labels=("Original", "Adaptive", "Voxel orig", "Voxel remesh", "Convolution",
-                  "Ultraliser", "Wrap"),
-          less="MATLAB's fixed rings: a faceted soma", more="its cube fit over the tubes"),
     Movie("smooth_iterations", "c118-thin", (0, 1, 2, 5, 10), V2,
           less="the contour as marched", more="smoother facets; Taubin keeps the volume"),
     Movie("reduce_fraction", "c118-fork", (1.0, 0.3, 0.1, 0.03), V2,
@@ -237,26 +226,6 @@ MOVIES: tuple[Movie, ...] = (
     Movie("tube_depth_um", "c1178-level", (0.0, 0.2, 0.4, 0.8), {**CC, "pixel_size_um": 0.1},
           variant="closedcurve", labels=("0 (off)", "0.2", "0.4", "0.8"),
           less="each link on its own two sections: a ribbon", more="round tubes as deep as they are wide"),
-    Movie("conv_support", "c118-soma", (1.2, 1.6, 2.0, 2.5), {"method": "cylinder", "pathway": "convolution"},
-          less="crisp, close to the annotations", more="blended junctions; the soma shrinks"),
-    Movie("ultra_soma", "c118-soma", ("discs", "sphere"), {"method": "cylinder", "pathway": "ultraliser"},
-          labels=("discs", "sphere"), less="our disc-loft soma", more="a ball of the soma's mean radius"),
-    Movie("ultra_smooth", "c118-thin", (0, 5, 15, 40), {"method": "cylinder", "pathway": "ultraliser"},
-          less="the binary grid's staircase", more="smooth; thin parts shrink unless Inflate keeps up"),
-    Movie("ultra_lambda", "c118-thin", (0.3, 0.5, 0.9), {"method": "cylinder", "pathway": "ultraliser"},
-          less="under Inflate the re-inflation wins: rough", more="large steps: smooth, thin parts shrink"),
-    Movie("ultra_inflate", "c118-thin", (0.0, 0.52, 1.0), {"method": "cylinder", "pathway": "ultraliser"},
-          less="plain Laplacian: thin parts shrink", more="past Smooth λ the re-inflation roughens it"),
-    Movie("ring_arc_um", "c118-thin", (0.1, 0.35, 0.8, 1.5), {"method": "cylinder", "pathway": "adaptive_taubin"},
-          less="many points per ring: fine facets", more="few points per ring: coarse facets"),
-    Movie("wrap_spacing_um", "c118-soma", (0.15, 0.4, 1.0, 2.0), {"method": "cylinder", "pathway": "wrap"},
-          less="small cubes follow fine shape", more="large cubes: a coarse wrap"),
-    Movie("wrap_blend", "c118-soma", (1.2, 2.0, 4.0, 6.0), {"method": "cylinder", "pathway": "wrap"},
-          less="each cube looks close by", more="each cube looks far: smoother"),
-    Movie("wrap_reject_sigma", "c118-soma", (0.5, 2.0, 6.0), {"method": "cylinder", "pathway": "wrap"},
-          less="outliers cut hard", more="outliers kept"),
-    Movie("wrap_passes", "c118-soma", (0, 2, 6), {"method": "cylinder", "pathway": "wrap"},
-          less="no outlier rejection", more="many reject-and-refit rounds"),
     Movie("pixel_size_um", "c1178-soma", (1.0, 0.5, 0.25, 0.1, 0.05), CC,
           less="a coarse raster: blocky, fast", more="a fine raster: section-by-section detail"),
     Movie("curve_avg_discs", "c1178-left", (0.0, 0.5, 1.0, 2.0), HY,
@@ -268,7 +237,7 @@ MOVIES: tuple[Movie, ...] = (
           less="the traced outlines' staircase", more="the outlines moved along their chain: smoothed"),
     Movie("surface_smooth_um", "c1178-wall", (0.0, 0.1, 0.25, 0.5, 1.0), {**CC, "pixel_size_um": 0.1},
           less="the surface as the method drew it: a pixel-wide grain",
-          more="the grain smoothed, the traced steps kept; from ~0.65 µm at this Voxel, no further"),
+          more="the grain smoothed, the traced steps kept; from ~0.65 µm at this Outline detail, no further"),
     Movie("curve_links_um", "c1178-links", (0.0, 1.0, 3.0), {**CC, "pixel_size_um": 0.1},
           labels=("0 (straight)", "1", "3"),
           less="a straight band from disc to disc", more="long links curve through the chain"),
@@ -288,9 +257,11 @@ MOVIES: tuple[Movie, ...] = (
     Movie("poisson_faces", "c1178-wall", (50_000, 200_000, 1_000_000, 0), PO,
           labels=("50,000", "200,000", "1,000,000", "0 (no cap)"),
           less="few triangles: facets", more="every triangle the solver drew"),
-    Movie("meshlab", "c118-fork", ("none", "isotropic", "qem", "poisson"), V2,
-          labels=("none", "isotropic", "quadric", "Poisson"),
-          less="the technique's own triangles", more="a new surface fitted to the vertices"),
+    # Finish (2.57.0): MeshLab's two remeshes of any technique's surface; its Poisson
+    # finish is retired with the Voxel remesh + MeshLab Poisson technique.
+    Movie("meshlab", "c118-fork", ("none", "isotropic", "qem"), V2,
+          labels=("none", "isotropic", "quadric"),
+          less="the technique's own triangles", more="the same surface, its triangles remade by MeshLab"),
     Movie("meshlab_edge_um", "c118-fork", (0.1, 0.25, 0.5), {**V2, "meshlab": "isotropic"},
           less="short edges: many triangles", more="long edges: few triangles"),
     Movie("meshlab_fraction", "c118-fork", (0.05, 0.25, 0.6), {**V2, "meshlab": "qem"},
@@ -528,18 +499,12 @@ def _label(value) -> str:
 
 
 def _technique(movie: Movie) -> str:
-    """What the frames were built under, in the viewer's words."""
-    base = {**movie.base}
-    method = base.get("method", "cylinder")
-    names = {"cylinder": "Cylinder", "curvemesh": "Tube", "closedcurve": "Closed curve",
-             "hybrid": "Hybrid", "poisson": "Screened Poisson"}
-    pathways = {"original": "Original", "adaptive_taubin": "Adaptive ring + Taubin",
-                "voxel": "Voxel remesh orig", "voxel2": "Voxel remesh",
-                "convolution": "Convolution surface", "ultraliser": "Ultraliser", "wrap": "Wrap"}
-    words = names.get(method, method)
-    if method not in ("closedcurve", "poisson") and movie.key not in ("pathway",):
-        words += f", {pathways.get(base.get('pathway', 'voxel2'), base.get('pathway'))}"
-    return words
+    """What the frames were built under: the app's technique, as its picker names it
+    (2.57.0; method and pathway before, which the panel no longer shows)."""
+    preset = match_preset({**app_defaults(), **movie.base})
+    if preset is None:
+        raise ValueError(f"{_movie_id(movie)} is built under a technique the app does not offer")
+    return preset.short or preset.label
 
 
 def main(argv: list[str] | None = None) -> int:

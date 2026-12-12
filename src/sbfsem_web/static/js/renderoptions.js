@@ -7,10 +7,12 @@
 // the names every importer already uses.
 
 import {
-  RENDER_FIELDS, RENDER_SLOTS, RENDER_REQUIRES, RENDER_PRESETS, RENDER_PATHWAYLESS,
+  RENDER_FIELDS, RENDER_SLOTS, RENDER_REQUIRES, RENDER_PRESETS, RENDER_PATHWAYLESS, RENDER_RETIRED,
 } from './render-schema.js';
 
-export { RENDER_FIELDS, RENDER_SLOTS, RENDER_REQUIRES, RENDER_PRESETS, RENDER_PATHWAYLESS };
+export {
+  RENDER_FIELDS, RENDER_SLOTS, RENDER_REQUIRES, RENDER_PRESETS, RENDER_PATHWAYLESS, RENDER_RETIRED,
+};
 
 /** Every field by key. */
 export const FIELD_BY_KEY = Object.freeze(
@@ -49,10 +51,13 @@ export const RENDER_BOUNDS = Object.freeze(Object.fromEntries(
       : { min: f.min, max: f.max }),
   ])));
 
-/** Fill in any option the caller left out, so records are always complete,
- *  and clamp every numeric knob into the range the server accepts. */
+/**
+ * Fill in any option the caller left out, so records are always complete,
+ * clamp every numeric knob into the range the server accepts, and read a
+ * technique the app no longer offers as one it does (keptTechnique).
+ */
 export function normalizeRender(options) {
-  const merged = { ...DEFAULT_RENDER, ...(options || {}) };
+  const merged = keptTechnique({ ...DEFAULT_RENDER, ...(options || {}) });
   for (const [key, b] of Object.entries(RENDER_BOUNDS)) {
     const value = Number(merged[key]);
     if (!Number.isFinite(value)) {
@@ -94,6 +99,68 @@ export function drawsIplDepth(options) {
   const clipped = options.clip_ipl !== undefined && options.clip_ipl !== null;
   return !!options.color_by_strata || clipped;
 }
+
+// -- the six techniques (2.57.0) ----------------------------------------------------
+/**
+ * What the app builds for the (complete) options `o`: one of its six techniques
+ * (RENDER_PRESETS).  A retired one (RENDER_RETIRED: Voxel remesh orig, Wrap,
+ * Adaptive + Taubin, Convolution, Ultraliser, MeshLab's Poisson finish) is read
+ * as Voxel remesh; a Hybrid under a pathway of no technique of the app's as the
+ * one field; a Finish the app no longer offers as none.  Anything the app offers
+ * is left as it is.  Runs inside normalizeRender, which every render passes
+ * through (controls, a restored session or workspace, a Look, a technique
+ * default, an attached or remembered render), so no retired build is asked for.
+ */
+function keptTechnique(o) {
+  const finish = FIELD_BY_KEY.meshlab.retiredChoices.includes(o.meshlab) ? { meshlab: 'none' } : {};
+  // A method that reads no pathway keeps whatever the panel held when it was picked, and
+  // a retired one has no option left in the (hidden) Pathway select to read back.
+  const unread = FIELD_BY_KEY.pathway.retiredChoices.includes(o.pathway) ? { pathway: 'voxel2' } : {};
+  const next = { ...o, ...finish, ...unread };
+  if (matchPreset(next)) return next;
+  return { ...next, method: next.method === 'hybrid' ? 'hybrid' : 'cylinder', pathway: 'voxel2' };
+}
+
+/**
+ * What `options` named that the app no longer offers, in words ('' when
+ * nothing): the retired technique's name, Hybrid with its halves side by side,
+ * or MeshLab's Poisson finish.
+ */
+export function retiredTechnique(options) {
+  if (!options) return '';
+  const full = { ...DEFAULT_RENDER, ...options };
+  const kept = keptTechnique(full);
+  const moved = kept.method !== full.method
+    || (!RENDER_PATHWAYLESS.includes(full.method) && kept.pathway !== full.pathway);
+  if (!moved && kept.meshlab === full.meshlab) return '';
+  const meshlab = full.meshlab ?? 'none';
+  const same = RENDER_RETIRED.filter((p) => p.method === full.method && p.pathway === full.pathway);
+  const named = same.find((p) => (p.set.meshlab ?? 'none') === meshlab) ?? (moved ? same[0] : undefined);
+  if (named) return named.label;
+  if (!moved) return 'MeshLab\'s Poisson finish';
+  if (full.method === 'hybrid') return 'Hybrid with its discs and outlines side by side';
+  const label = (key, value) => FIELD_BY_KEY[key].choices.find(([v]) => v === value)?.[1] ?? value;
+  return `${label('method', full.method)} under ${label('pathway', full.pathway)}`;
+}
+
+/**
+ * The line a load says for a render that named a retired technique: what it
+ * named and what it loads as ('' when it named none).
+ */
+export function retiredNote(options) {
+  const what = retiredTechnique(options);
+  if (!what) return '';
+  const now = matchPreset(normalizeRender(options));
+  return `${what} is no longer offered: loaded as ${now ? now.label : 'Voxel remesh'}`;
+}
+
+/**
+ * Hybrid's pathway for a cell: the one field (Voxel remesh), but a blood
+ * vessel's discs swept as Adaptive ring + Taubin tubes, the field's work over a
+ * vessel's extent measuring 11+ minutes where the tubes take seconds (RC2 c1).
+ */
+export const hybridPathwayFor = (summary) => (
+  (summary || {}).type_id === 3 ? 'adaptive_taubin' : 'voxel2');
 
 /** Stable key for the mesh cache: same options -> same string. */
 export function renderSignature(options) {
@@ -248,9 +315,11 @@ export function matchPreset(options) {
   const meshlab = options.meshlab ?? 'none';
   // A method that reads no pathway (Closed curve, Screened Poisson) is its
   // preset whatever the pathway says: picked from the Method list it keeps the
-  // app's Voxel remesh pathway, and read "Custom…" until 2.55.0.
+  // app's Voxel remesh pathway, and read "Custom…" until 2.55.0.  A preset is
+  // also the pathways it names `also` (a blood vessel's Hybrid).
   const any = RENDER_PATHWAYLESS.includes(method);
-  const same = RENDER_PRESETS.filter((p) => p.method === method && (any || p.pathway === pathway));
+  const same = RENDER_PRESETS.filter((p) => p.method === method
+    && (any || p.pathway === pathway || p.also.includes(pathway)));
   return same.find((p) => (p.set.meshlab ?? 'none') === meshlab) ?? same[0] ?? null;
 }
 

@@ -161,7 +161,7 @@ def _peak_rss_mb() -> float:
 
 def measure_render(
     neuron: Neuron,
-    technique: str = "voxel",
+    technique: str = "voxel2",
     overrides: dict[str, Any] | None = None,
     *,
     samples: int = 60_000,
@@ -340,8 +340,10 @@ def _build_parser() -> argparse.ArgumentParser:
                         help="structure IDs to measure")
     parser.add_argument("--source", default="i",
                         help="volume name or abbreviation (default: i, Inferior Monkey)")
-    parser.add_argument("--technique", nargs="+", default=["voxel"],
-                        help=f"one or more of {', '.join(TECHNIQUES)} (default: voxel)")
+    # Voxel remesh, the app's default (2.57.0; Voxel remesh orig until then).  The
+    # techniques retired from the app are still measured by name.
+    parser.add_argument("--technique", nargs="+", default=["voxel2"],
+                        help=f"one or more of {', '.join(TECHNIQUES)} (default: voxel2)")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                         help="override a render option, e.g. --set voxel_smooth_um=0.3")
     parser.add_argument("--samples", type=int, default=60_000,

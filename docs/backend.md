@@ -594,16 +594,17 @@ falls into, its size, the build time, the peak memory, and how far the
 surface strays from the annotations in both directions:
 
 ```bash
-sbfsem-measure 1178 --technique voxel wrap
+sbfsem-measure 1178 --technique voxel2 poisson   # voxel2 is the default
 sbfsem-measure 1178 --json before.json      # then change code, then
 sbfsem-measure 1178 --compare before.json   # a delta line under every row
 sbfsem-measure 1178 --offline --cache-dir tests/cassettes   # the pinned cell
 ```
 
-The technique names (`voxel2`, `voxel`, `original`, `adaptive`, `wrap`,
-`convolution`, `ultraliser`, `tube`, `closedcurve`, `hybrid`, and the MeshLab
-ones `voxel2_iso`, `voxel2_qem`, `voxel2_poisson`) are the web app's technique
-picker, one list declared in `sbfsem.service.render_schema` along with every
+The technique names are the web app's six (`voxel2`, `poisson`, `closedcurve`,
+`hybrid`, `original`, `tube`) and the eight it retired in 2.57.0, which this tool
+and the API still build (`voxel`, `adaptive`, `wrap`, `convolution`, `ultraliser`,
+and the MeshLab ones `voxel2_iso`, `voxel2_qem`, `voxel2_poisson`): one list
+(`PRESETS`, the app's `APP_PRESETS`), declared in `sbfsem.service.render_schema` along with every
 other render option. `sbfsem-measure --list` prints each as render options; a
 tube is measured unsmoothed and the closed-curve methods at 0.25 µm.
 

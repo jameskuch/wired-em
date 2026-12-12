@@ -100,7 +100,7 @@ export function failureHeadline(failure, options, name) {
   const label = techniqueName(options);
   switch (failure?.kind) {
     case 'empty': return `${label} built nothing for ${name}`;
-    case 'too-fine': return `${label}: Voxel ${um(normalizeRender(options).pixel_size_um)} is too fine for ${name}`;
+    case 'too-fine': return `${label}: Outline detail ${um(normalizeRender(options).pixel_size_um)} is too fine for ${name}`;
     case 'memory': return `${label} ran out of memory on the server for ${name}`;
     default: return `${label} failed for ${name}`;
   }
@@ -178,22 +178,22 @@ export function fallbacks(options, summary, failure) {
   // 1. This failure, in this technique.
   const curve = CURVE_METHODS.has(asked.method);
   if (failure?.kind === 'too-fine' && curve && failure.fits > asked.pixel_size_um && failure.fits <= 1) {
-    add({ ...asked, pixel_size_um: failure.fits }, `Voxel ${um(failure.fits)}`,
+    add({ ...asked, pixel_size_um: failure.fits }, `Outline detail ${um(failure.fits)}`,
       `the finest that fits this cell under the server's limit on ${failure.measure}`);
   }
   if (failure?.kind === 'memory') {
     if (curve && asked.pixel_size_um < 1) {
       const coarser = Math.min(1, Math.round(asked.pixel_size_um * 2 * 1000) / 1000);
-      add({ ...asked, pixel_size_um: coarser }, `Voxel ${um(coarser)}`,
+      add({ ...asked, pixel_size_um: coarser }, `Outline detail ${um(coarser)}`,
         'twice as coarse: the build ran out of memory on the server');
     } else if (DISC_METHODS.has(asked.method) && FIELD_PATHWAYS.has(asked.pathway)) {
       add({ ...asked, voxel2_um: DEFAULT_RENDER.voxel2_um, voxel2_faces: DEFAULT_RENDER.voxel2_faces },
-        `Fine voxel auto, Face cap ${DEFAULT_RENDER.voxel2_faces.toLocaleString('en-US')}`,
+        `Detail auto, Face cap ${DEFAULT_RENDER.voxel2_faces.toLocaleString('en-US')}`,
         'the grid the defaults build: the build ran out of memory on the server');
     }
   }
   if (failure?.kind === 'empty' && curve && asked.pixel_size_um > FINE_PIXEL) {
-    add({ ...asked, pixel_size_um: FINE_PIXEL }, `Voxel ${um(FINE_PIXEL)}`,
+    add({ ...asked, pixel_size_um: FINE_PIXEL }, `Outline detail ${um(FINE_PIXEL)}`,
       'finer: what is there may be narrower than about two voxels');
   }
 
@@ -215,9 +215,9 @@ export function fallbacks(options, summary, failure) {
   // 5. Every annotation as it is, linked or not.
   const closed = presetOptions(PRESET.closedcurve);
   const coarse = curvePixelFor(s);
-  add({ ...closed, pixel_size_um: coarse }, `${PRESET.closedcurve.label}, Voxel ${um(coarse)}`,
+  add({ ...closed, pixel_size_um: coarse }, `${PRESET.closedcurve.label}, Outline detail ${um(coarse)}`,
     'draws every annotation, linked or not, as its own disc or outline in its section');
-  add({ ...closed, pixel_size_um: FINE_PIXEL }, `${PRESET.closedcurve.label}, Voxel ${um(FINE_PIXEL)}`,
+  add({ ...closed, pixel_size_um: FINE_PIXEL }, `${PRESET.closedcurve.label}, Outline detail ${um(FINE_PIXEL)}`,
     'the same, finer: for annotations narrower than about two voxels');
 
   const seen = new Set([effectiveSignature(asked)]);

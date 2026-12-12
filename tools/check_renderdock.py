@@ -223,7 +223,7 @@ def popped(c: Chrome, r: Report, ctx) -> None:
         win.click('[data-level-pick="2"]')
         r.check('a level picked in the window is the panel\'s',
                 js(c, "localStorage.getItem('sbfsem:render-level')") == '2'
-                and win.ev("!document.querySelector('#rp-body [data-key=\"method\"]').hidden"))
+                and win.ev("!document.querySelector('#rp-body [data-key=\"voxel2_blend_um\"]').hidden"))
         # The page's technique picker writes the window's controls, and the window's the page's.
         js(c, """(() => { const q = document.getElementById('quick-technique'); q.value = 'voxel2';
             q.dispatchEvent(new Event('change', { bubbles: true })); })()""")

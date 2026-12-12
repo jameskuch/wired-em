@@ -55,7 +55,7 @@ const vr = { method: 'cylinder', pathway: 'voxel2', voxel2_um: 0.03, voxel2_face
 test('a size past a limit marks Voxel and offers the finest that fits first', () => {
   const got = rc.renderConflicts([{ name: 'c16137', estimate: curve() }], cc);
   assert.deepEqual(got.keys, ['pixel_size_um']);
-  assert.equal(got.headline, 'Voxel 0.008 µm is too fine for c16137');
+  assert.equal(got.headline, 'Outline detail 0.008 µm is too fine for c16137');
   assert.match(got.reasons[0], /^c16137: ≈ 14 M voxel faces against the limit of 10 M/);
   assert.deepEqual(got.suggestions.map((s) => s.set), [{ pixel_size_um: 0.027 }]);
   assert.equal(got.suggestions[0].best, true);
@@ -66,7 +66,7 @@ test('with Join bodies on, its alternative is offered and Join bodies is marked 
   const alternatives = [{ off: 'joins', set: { curve_tie_um: 0 }, finest_um: 0.022, fits: false }];
   const got = rc.renderConflicts([{ name: 'c16137', estimate: curve({ alternatives }) }], cc);
   assert.deepEqual(got.keys.sort(), ['curve_tie_um', 'pixel_size_um']);
-  assert.equal(got.suggestions[1].text, 'Join bodies off, Voxel 0.022 µm');
+  assert.equal(got.suggestions[1].text, 'Join gaps off, Outline detail 0.022 µm');
   assert.deepEqual(got.suggestions[1].set, { curve_tie_um: 0, pixel_size_um: 0.022 });
   assert.equal(got.suggestions[1].best, undefined);
 });
@@ -86,7 +86,7 @@ test('several cells: one size every one fits at, each one named', () => {
     { name: 'c16137', estimate: curve({ finest_um: 0.027 }) },
     { name: 'c943', estimate: curve({ over: [] }) },
   ], cc);
-  assert.equal(got.headline, 'Voxel 0.008 µm is too fine for 2 of 3 cells');
+  assert.equal(got.headline, 'Outline detail 0.008 µm is too fine for 2 of 3 cells');
   assert.deepEqual(got.suggestions[0].set, { pixel_size_um: 0.027 });
   assert.match(got.suggestions[0].detail, /c1178 0\.022, c16137 0\.027 µm/);
   // An alternative only some of them have is not offered.
@@ -108,10 +108,10 @@ test('nothing past a limit, an interim answer or none yet: no conflict', () => {
 test('a typed Fine voxel the Face cap holds coarser marks both, the least cap first', () => {
   const got = rc.renderConflicts([{ name: 'c430', estimate: field() }], vr);
   assert.deepEqual(got.keys.sort(), ['voxel2_faces', 'voxel2_um']);
-  assert.equal(got.headline, 'Fine voxel 0.03 µm will be built coarser for c430');
+  assert.equal(got.headline, 'Detail 0.03 µm will be built coarser for c430');
   assert.match(got.reasons[0], /^c430: builds at 0\.0763 µm, not 0\.03 µm: Face cap 400,000 lets/);
   assert.deepEqual(got.suggestions.map((s) => s.text), [
-    'Face cap 2,960,000', 'Face cap 0 (keep every triangle)', 'Fine voxel 0.0763 µm']);
+    'Face cap 2,960,000', 'Face cap 0 (keep every triangle)', 'Detail 0.0763 µm']);
   assert.deepEqual(got.suggestions.map((s) => s.set), [
     { voxel2_faces: 2960000 }, { voxel2_faces: 0 }, { voxel2_um: 0.0763 }]);
   assert.deepEqual(got.suggestions.map((s) => !!s.best), [true, false, false]);
@@ -138,7 +138,7 @@ test('under the finest typed voxel: only the Fine voxel, and 0.02 µm offered', 
     cap_for_asked: null, uncapped: null, finest_um: 0.02,
   }) }], { ...vr, voxel2_um: 0.01, voxel2_faces: 0 });
   assert.deepEqual(got.keys, ['voxel2_um']);
-  assert.match(got.reasons[0], /0\.02 µm is the finest Fine voxel a build takes/);
+  assert.match(got.reasons[0], /0\.02 µm is the finest Detail a build takes/);
   assert.deepEqual(got.suggestions.map((s) => s.set), [{ voxel2_um: 0.02 }]);
 });
 
@@ -149,7 +149,7 @@ test('an automatic Fine voxel the cap holds is a note for the chip, not a confli
   const options = { ...vr, voxel2_um: 0 };
   assert.equal(rc.renderConflicts([{ name: 'c430', estimate: auto }], options), null);
   assert.deepEqual(rc.fieldNotes([{ name: 'c430', estimate: auto }], options), [
-    'c430: Fine voxel auto is 0.0763 µm; its annotations ask for 0.04 µm; Face cap 1,460,000 (≈ 3.4 GB)'
+    'c430: Detail auto is 0.0763 µm; its annotations ask for 0.04 µm; Face cap 1,460,000 (≈ 3.4 GB)'
       + ' or 0 (≈ 4.4 M triangles, ≈ 2.3 GB) builds it there.']);
 });
 
@@ -167,8 +167,10 @@ test('a suggestion that changes nothing, or repeats another, is left out', () =>
 
 test('other methods and pathways are never marked', () => {
   const e = [{ name: 'c430', estimate: field() }];
-  assert.equal(rc.renderConflicts(e, { ...vr, pathway: 'voxel' }), null);
   assert.equal(rc.renderConflicts(e, { ...vr, pathway: 'original' }), null);
+  assert.equal(rc.renderConflicts(e, { ...vr, method: 'closedcurve' }), null);
+  // A retired technique is built as Voxel remesh (2.57.0), and marked as one.
+  assert.deepEqual(rc.renderConflicts(e, { ...vr, pathway: 'voxel' }).keys, ['voxel2_um', 'voxel2_faces']);
   assert.equal(rc.renderConflicts(e, { ...vr, method: 'hybrid' }), null);
   assert.equal(rc.buildsField({ method: 'curvemesh', pathway: 'ultraliser' }), true);
   assert.equal(rc.buildsField({ method: 'closedcurve', pathway: 'voxel2' }), false);
@@ -179,13 +181,13 @@ test('other methods and pathways are never marked', () => {
 
 /** Temporal c162392 as the server held it on 2026-10-21: one disc, nothing linked. */
 const oneDisc = { n_nodes: 1, n_edges: 0, n_disc_annotations: 1, n_curve_annotations: 0, type_id: 1 };
-const orig = { method: 'cylinder', pathway: 'voxel' };
+const orig = { method: 'cylinder', pathway: 'original' };
 
 test('a build that came back empty marks the technique and offers what draws the cell', () => {
   const got = rc.renderConflicts([{ name: 'c162392', failure: { kind: 'empty' }, summary: oneDisc }], orig,
     { expert: true });
   assert.deepEqual(got.keys, ['method', 'pathway']);
-  assert.equal(got.headline, 'Voxel remesh orig built nothing for c162392');
+  assert.equal(got.headline, 'Original (MATLAB) built nothing for c162392');
   assert.deepEqual(got.reasons, ['c162392 has 1 annotation, no links']);
   assert.deepEqual(got.suggestions.map((s) => s.set.method), ['closedcurve', 'closedcurve']);
   assert.deepEqual(got.suggestions.map((s) => s.set.pixel_size_um), [0.25, undefined]);
@@ -226,11 +228,11 @@ test('several cells: the count, and each one\'s reason', () => {
     { name: 'c2', estimate: undefined },
     { name: 'c3', failure: { kind: 'empty' }, summary: { ...oneDisc, n_nodes: 3 } },
   ], orig);
-  assert.equal(got.headline, 'Voxel remesh orig failed for 2 of 3 cells');
+  assert.equal(got.headline, 'Original (MATLAB) failed for 2 of 3 cells');
   assert.deepEqual(got.reasons, ['c1 has 1 annotation, no links', 'c3 has 3 annotations, no links']);
 });
 
-test('in expert mode a Voxel size past a limit is said to be refused, not fitted', () => {
+test('in expert mode an Outline detail past a limit is said to be refused, not fitted', () => {
   const got = rc.renderConflicts([{ name: 'c16137', estimate: curve() }], cc, { expert: true });
   assert.match(got.note, /^Expert render mode builds them as set/);
 });

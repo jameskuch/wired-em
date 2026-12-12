@@ -73,7 +73,7 @@ test('what sets a rendering apart is what differs from its technique’s others'
   assert.deepEqual(cr.settingsApart(R[1], built), ['Face cap 100,000']);
   assert.deepEqual(cr.settingsApart(R[2], built), ['the technique’s defaults']);
   const fine = rendering('L9', 4, 1, { ...V2, voxel2_um: 0.05 });
-  assert.deepEqual(cr.settingsApart(fine, [fine]), ['Fine voxel 0.05']);
+  assert.deepEqual(cr.settingsApart(fine, [fine]), ['Detail µm 0.05']);
   const many = rendering('L8', 4, 2, { ...V2, voxel2_um: 0.05, voxel2_faces: 0, voxel_smooth_um: 1, tie_um: 5 });
   const apart = cr.settingsApart(many, [many]);
   assert.equal(apart.length, 4);
