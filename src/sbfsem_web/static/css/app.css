@@ -2803,3 +2803,7 @@ select[aria-expanded="true"] { border-color: var(--accent); }
 /* The render options in a window of their own: the whole window. */
 body.rp-window { display: flex; height: 100vh; overflow: hidden; background: var(--panel); }
 body.rp-window .render-panel { flex: 1 1 auto; max-height: none; min-height: 0; }
+/* The page that opened the window is reloading (render-window.html): the options in it
+   answer nothing until the page that loads takes them back. */
+body.rp-window.rp-waiting { cursor: progress; }
+body.rp-window.rp-waiting .render-panel { opacity: 0.5; pointer-events: none; transition: opacity 0.2s 0.3s; }

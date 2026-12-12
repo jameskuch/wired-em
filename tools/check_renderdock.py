@@ -1,6 +1,7 @@
 """Scripted browser check of the render options panel (2.56.0): open beside the cell list
 as Display & context opens, one of the two at a time (2.61.0; docked under the list from
-2.56.0 to 2.60.0), put away, and popped out into a window of its own.
+2.56.0 to 2.60.0), put away, and popped out into a window of its own, which a reload
+leaves where it is and takes back (2.69.0).
 
     .venv/bin/python tools/check_renderdock.py                        # the dev server on :8765
     .venv/bin/python tools/check_renderdock.py --cell 943 --source NeitzInferiorMonkey
@@ -359,6 +360,149 @@ def popped(c: Chrome, r: Report, ctx) -> None:
     r.check('no exception in the page', not errors, errors)
 
 
+def _targets(c: Chrome) -> list[dict]:
+    port = next(a.split('=')[1] for a in c.proc.args if a.startswith('--remote-debugging-port='))
+    return [t for t in json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/json')) if t['type'] == 'page']
+
+
+def _windows(c: Chrome) -> list[str]:
+    """The ids of the render options' windows open in `c`."""
+    return [t['id'] for t in _targets(c) if t['url'].endswith(PAGE)]
+
+
+def _quiet(c: Chrome, expression: str):
+    """Evaluate in `c`'s page as no click would: `Chrome.ev` lends the page a click's
+    activation, which lets a window open that a person's reload could not."""
+    done = c.send('Runtime.evaluate', expression=expression, returnByValue=True, userGesture=False)
+    return done.get('result', {}).get('value')
+
+
+def _quiet_wait(c: Chrome, expression: str, seconds: float) -> bool:
+    end = time.time() + seconds
+    while time.time() < end:
+        if _quiet(c, expression):
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def _boot(c: Chrome) -> bool:
+    """Wait, clicking nothing, for a page loaded or reloaded in `c` to have started."""
+    return (_quiet_wait(c, "document.readyState === 'complete'", 30)
+            and _quiet_wait(c, "!!document.querySelector('#volume') && "
+                               "document.querySelector('#volume').options.length > 0", 30))
+
+
+def _open_quietly(c: Chrome, url: str, script: str) -> bool:
+    """Load `url` in `c` with `script` run first in each of its documents, clicking nothing."""
+    c.emulate('mac')
+    c.send('Page.addScriptToEvaluateOnNewDocument', source=script)
+    c.send('Page.navigate', url=url)
+    return _boot(c)
+
+
+def reloaded(c: Chrome, r: Report, ctx) -> None:
+    """Options left in their window come back in it (2.69.0): a reload keeps the same
+    window, where it is, and the page takes it back; a browser started again opens one
+    only where the site may open pop-ups, else the options open beside the list; a tab
+    closing takes its window with it.  Each in a Chrome of its own, pop-ups blocked as
+    a person's Chrome blocks them unless said, and no cell loaded: the shared Chrome's
+    page clears the storage at every load, which is what a reload must keep."""
+    r.start('the window kept across a reload')
+    k = Chrome(find_chrome(ctx.chrome))
+    try:
+        k.emulate('mac')
+        k.goto(ctx.url.rstrip('/') + '/')
+        x, y, *_ = k.center('#pop-render')
+        k.click(x, y)
+        if not k.wait_for("document.getElementById('panel-render') === null", 10):
+            r.check('the options move into their window', False)
+            return
+        first = _windows(k)
+        win = Popup(k)
+        try:
+            win.ev("window.__kept = 'the same page'")
+        finally:
+            win.detach()
+        time.sleep(1.0)
+        kept = js(k, """[localStorage.getItem('sbfsem:render-panel'),
+            JSON.parse(localStorage.getItem('sbfsem:render-window') || 'null')]""")
+        r.check('kept as in their window, with where the window is', kept[0] == 'popped'
+                and bool(kept[1]) and kept[1]['width'] > 0 and kept[1]['innerHeight'] > 0, kept)
+        # The browser's reload: no click.  The window is told to wait as the page goes.
+        win = Popup(k)
+        try:
+            # Whether the window dims, seen however briefly the reload takes.
+            win.ev("""window.__waited = false; new MutationObserver(() => {
+                if (document.body.classList.contains('rp-waiting')) window.__waited = true;
+            }).observe(document.body, { attributes: true })""")
+            k.send('Page.reload')
+            booted = _boot(k)
+            back = booted and _quiet_wait(k, "document.getElementById('panel-render') === null", 15)
+            dimmed = win.ev('window.__waited')
+            r.check('while the page reloads, the window waits, dimmed', dimmed)
+            r.check('the reloaded page takes the options back into their window', back)
+            r.check('…the same window, its page not reloaded',
+                    _windows(k) == first and win.ev('window.__kept') == 'the same page',
+                    [first, _windows(k), win.ev('window.__kept')])
+            r.check('…no longer dimmed, and the controls answer',
+                    not win.ev("document.body.classList.contains('rp-waiting')")
+                    and win.ev("!!document.getElementById('panel-render')"))
+            win.click('[data-level-pick="2"]')
+            r.check('a level picked in the window after the reload is the page\'s',
+                    js(k, "localStorage.getItem('sbfsem:render-level')") == '2')
+            state = js(k, TOGGLES)
+            r.check('⧉ is lit and Render options shows ▸', state['window'] and state['renderButton'] == SHUT, state)
+            r.check('no pop-up note in the status line',
+                    'pop-up' not in js(k, "document.querySelector('.status').textContent"),
+                    js(k, "document.querySelector('.status').textContent"))
+            r.check('the window\'s page says it holds the options',
+                    time.time() * 1000 - float(js(k, "localStorage.getItem('sbfsem:render-window-alive')") or 0) < 3000)
+        finally:
+            win.detach()
+        # The tab closes: its window goes with it.  Another tab keeps the browser running.
+        main = next(t['id'] for t in _targets(k) if not t['url'].endswith(PAGE))
+        port = next(a.split('=')[1] for a in k.proc.args if a.startswith('--remote-debugging-port='))
+        urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/json/new?about:blank', method='PUT'))
+        urllib.request.urlopen(f'http://127.0.0.1:{port}/json/close/{main}')
+        end = time.time() + 5
+        while time.time() < end and _windows(k):
+            time.sleep(0.2)
+        r.check('closing the tab closes its window', not _windows(k), _windows(k))
+    finally:
+        k.close()
+
+    r.start('the browser started again, the options kept in their window')
+    seed = ("try { if (location.pathname === '/') { localStorage.setItem('sbfsem:render-panel', 'popped'); "
+            "localStorage.setItem('sbfsem:render-window', JSON.stringify({ left: 200, top: 100, "
+            "width: 430, height: 1100, innerWidth: 420, innerHeight: 1000 })); } } catch (e) {}")
+    b = Chrome(find_chrome(ctx.chrome))
+    try:
+        if not _open_quietly(b, ctx.url.rstrip('/') + '/', seed):
+            r.check('the app starts', False)
+            return
+        time.sleep(1.5)
+        state = js(b, TOGGLES)
+        r.check('pop-ups blocked: no window, and the options open beside the cell list',
+                not _windows(b) and state['render'] and state['renderButton'] == OPEN
+                and js(b, "document.getElementById('panel-render').ownerDocument === document"), state)
+        note = js(b, "document.querySelector('.status').textContent")
+        r.check('…the status line says why, and how to have the window back', 'pop-ups' in note and '⧉' in note, note)
+        r.check('…and the next page still tries the window',
+                js(b, "localStorage.getItem('sbfsem:render-panel')") == 'popped')
+    finally:
+        b.close()
+    a = Chrome(find_chrome(ctx.chrome),
+               preferences={'profile': {'default_content_setting_values': {'popups': 1}}})
+    try:
+        _open_quietly(a, ctx.url.rstrip('/') + '/', seed)
+        r.check('pop-ups allowed for the site: the options open in their window, nobody clicking',
+                _quiet_wait(a, "document.getElementById('panel-render') === null", 15)
+                and len(_windows(a)) == 1, _windows(a))
+    finally:
+        a.close()
+
+
 def zoomed(c: Chrome, r: Report, ctx) -> None:
     """The window takes the site's zoom, as the page does: about:blank kept 100 % whatever
     the site was zoomed to (2.56.3).  Its own Chrome, with the zoom in its profile."""
@@ -403,7 +547,7 @@ def main() -> int:
     parser.add_argument('--chrome', help="Chrome for Testing, if not in Playwright's cache")
     parser.add_argument('--cell', type=int, default=943)
     parser.add_argument('--source', default='NeitzInferiorMonkey')
-    parser.add_argument('--only', help='beside,popped,zoom')
+    parser.add_argument('--only', help='beside,popped,reload,zoom')
     parser.add_argument('--shots', type=Path, help='save screenshots here')
     parser.add_argument('-v', '--verbose', action='store_true')
     ctx = parser.parse_args()
@@ -415,7 +559,7 @@ def main() -> int:
         c.emulate('mac')
         c.goto(ctx.url.rstrip('/') + '/', extra_script=CLEAR)
         load(c, ctx.cell, ctx.source)
-        sections = {'beside': beside, 'popped': popped, 'zoom': zoomed}
+        sections = {'beside': beside, 'popped': popped, 'reload': reloaded, 'zoom': zoomed}
         wanted = ctx.only.split(',') if ctx.only else list(sections)
         for name in wanted:
             sections[name](c, r, ctx)

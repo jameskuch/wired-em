@@ -115,6 +115,8 @@ import {
 // elements moved there: an id not in the page is looked for in that window.
 // Declared here, before anything can look an id up.
 let renderDock = null;
+/** What the render options' window coming back has to say once the page has started. */
+let dockNote = '';
 const $ = (id) => document.getElementById(id) ?? renderDock?.doc().getElementById(id) ?? null;
 const statusEl = $('status');
 // What a Closed curve or Hybrid build would cost, as the server estimates it
@@ -928,6 +930,10 @@ async function boot() {
   updateMethodControls();
   // The opening state is the floor of the undo history.
   pushHistoryNow();
+  // The render options were left in a window the browser would not reopen: flared, as
+  // an answer of no with nothing else to show for it.
+  if (dockNote) flareStatus(dockNote);
+  dockNote = '';
   await watchForRedeploy();
 }
 
@@ -2637,7 +2643,15 @@ function buildRenderPanel() {
     // One panel over the view at a time: the render options put Display & context away.
     onShow: () => setPanelOpen('toggle-display', 'panel-display', false),
     onChange: () => { if (renderForm) updatePanelHeader(); },
-    onBlocked: () => {
+    onBlocked: (why) => {
+      if (why === 'restore') {
+        // Nobody clicked: the window the options were left in is not opened by script
+        // unless the site may open pop-ups.  They are beside the list meanwhile, and
+        // the start-up says so once it is done (boot), or its own lines would take it.
+        dockNote = 'The browser would not reopen the render options\' window by itself: ⧉ in the '
+          + 'toolbar opens it, and allowing pop-ups for this site brings it back on its own';
+        return;
+      }
       statusEl.textContent = 'The browser would not open a window: allow pop-ups for this site, '
         + 'or open the render options beside the cell list';
       statusEl.className = 'status error';

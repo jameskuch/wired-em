@@ -309,10 +309,24 @@ on another screen; **⇤** in that window, or Render options in the toolbar, bri
 them back beside the cell list. Closing the window puts them away. The page and the
 window share one set of controls: a setting typed in the window is the page's, Apply
 in the window rebuilds in the page, and the hover help with its movies shows in the
-window too. A page reloaded while the window is open closes it, and the options come
-back open beside the cell list. **✕** puts them away; Render options brings them
-back. Whether they are open or put away, and the level, are kept in this browser;
-a first visit starts with them put away.
+window too. **✕** puts them away; Render options brings them back. Whether they are
+open, put away or in their window, the window's place and size, and the level are
+kept in this browser; a first visit starts with them put away.
+
+Options left in their window stay in it (2.69.0). Reloading the page, by the
+browser's reload or the button the banner shows after the server restarts, leaves
+the window where it is: it dims while the page reloads, and the page takes it back
+as soon as it has started. Closing the tab closes the window too. When the window
+is opened again (⧉, or after the browser was started again) it opens where the
+last one was and at its size. A browser opens a window by itself, with nobody
+clicking, only for a site allowed pop-ups: if it does not, the options open beside
+the cell list, the status line says so, and ⧉ opens the window. Allowing pop-ups
+for the site (in Chrome, the icon at the end of the address bar) lets it come back
+on its own. Chrome places a window it opens on another screen only for a site
+allowed to manage windows on all screens, so a window last on a second screen may
+come back after a restart on the page's own screen; a reload leaves it where it
+is. A second tab of the site leaves the
+options put away while the first tab's window holds them.
 
 - **The header** names whose settings these are: *Render · c262 · rpc1* for one
   ticked cell (with its volume, as everywhere an ID is shown), *Render · 3 cells*

@@ -12,5 +12,38 @@
   <meta charset="utf-8">
   <title>Render options</title>
 </head>
-<body class="rp-window"></body>
+<body class="rp-window">
+<script>
+  // The window's own watch (2.69.0).  A reload of the page that opened it leaves the
+  // window open for the page that loads to take back (renderdock.js): until it does,
+  // the options here answer nothing, so they are dimmed, and the window closes itself
+  // if no page has taken it back within 30 s (the tab went to another site).  It closes
+  // at once when that tab has closed.  While it holds the options it says so every
+  // second, so a second tab of the site leaves them here (renderdock.js ALIVE_KEY).
+  (() => {
+    const WAIT_MS = 30000;
+    const ALIVE_KEY = 'sbfsem:render-window-alive';
+    let orphaned = 0;
+    window.rpOrphaned = () => {
+      orphaned = Date.now();
+      document.body.classList.add('rp-waiting');
+    };
+    window.rpAdopted = () => {
+      orphaned = 0;
+      document.body.classList.remove('rp-waiting');
+    };
+    setInterval(() => {
+      let gone = true;
+      try { gone = !window.opener || window.opener.closed; } catch { /* gone */ }
+      if (gone || (orphaned && Date.now() - orphaned > WAIT_MS)) {
+        window.close();
+        return;
+      }
+      if (!orphaned && document.getElementById('panel-render')) {
+        try { localStorage.setItem(ALIVE_KEY, String(Date.now())); } catch { /* refused */ }
+      }
+    }, 500);
+  })();
+</script>
+</body>
 </html>
