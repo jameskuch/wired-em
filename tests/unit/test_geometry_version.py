@@ -146,7 +146,7 @@ def test_the_disk_key_carries_the_version_and_every_option(tmp_path, monkeypatch
     assert set(SbfsemService.UNKEYED_AT_OFF) == {
         "curve_avg_discs", "curve_avg_paths", "curve_links_um", "curve_tie_um",
         "curve_bridge_um", "curve_link_bridge_um", "surface_smooth_um", "exact_tube_deg",
-        "tube_depth_um"}
+        "tube_depth_um", "curve_blur"}
     assert all(SbfsemService.MESH_OPTION_DEFAULTS[k] == v
                for k, v in SbfsemService.UNKEYED_AT_OFF.items())
     assert SbfsemService.UNKEYED_AT_OFF["curve_bridge_um"] == closed_curve.BRIDGE_UM == 1.0
@@ -170,7 +170,7 @@ def test_the_disk_key_carries_the_version_and_every_option(tmp_path, monkeypatch
     # 2.6.2, and every Cylinder and Voxel remesh surface stored before is still the one served.
     keys.clear()
     render(curve_avg_paths=0.25, curve_links_um=1.0, curve_tie_um=5.0,
-           curve_bridge_um=2.0, curve_link_bridge_um=1.0)
+           curve_bridge_um=2.0, curve_link_bridge_um=1.0, curve_blur="none")
     assert keys == [], "options a Cylinder build does not read are not in its key"
     # Disc avg reaches the tubes (2.7.0): on, it is another file; off, the stored one.
     keys.clear()

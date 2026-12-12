@@ -916,6 +916,23 @@ polygons, `TypeCode eq 4`, only when the cell's list has one or says nothing.
 remesh, Tube, Original) are unchanged: they read every annotation, a polygon
 included, as a disc of its stored radius. `GEOMETRY_VERSION` is 8.
 
+
+### 5.20 Closed curve can draw its raster without MATLAB's blur
+
+MATLAB's `renderClosedCurveOutlines` rasterizes the outlines and runs `smooth3`
+(a 3x3x3 box) before `isosurface` at 0.5, and the port has always done the same
+(`volume.smooth_volume`). The box averages each voxel with the sections above and
+below, so every outline is drawn as the mean of three sections, an outline that
+overlaps neither neighbor's is averaged away, and a process under about a pixel and
+a half in radius breaks up. `curve_blur` (Outline blur, Closed curve, 2.74.0)
+chooses the blur: `box` (the default in the library, the API and the app), `plane`
+(3x3x1: the pixel steps within each section averaged, no section mixed with
+another) or `none` (the raster as drawn: each outline through its own section, to
+half a pixel, with a step at every section). No annotation moves under any of
+them. Hybrid's outline raster joins its one field with the box. The default is
+MATLAB's, so every surface is as it was and the option is left out of the cache
+key at `box`: `GEOMETRY_VERSION` stays 8. Measured numbers are in the user guide
+(*Outline blur*).
 ---
 
 ## 6. Changes that need a decision

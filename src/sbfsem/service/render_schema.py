@@ -274,6 +274,11 @@ _HELP: dict[str, str] = {
         "\n"
         "Expert lists 0.0125 µm: under Closed curve with Join gaps off, for a whole traced cell, minutes of the server and most of its memory (RC1 c9025, measured on the server: 18.9 million triangles in 96 s, the server at 4.3 GB at its peak, 340 MB to download). Apply asks first for a build that needs more than half the server's memory, and says what the server is building; such a build waits until the server and its machine have the memory free, and other renders wait while it runs. Build them when the server is quiet."
     ),
+    "curve_blur": (
+        "How the raster of outlines and discs is averaged before the surface is drawn through it. Across 3 sections is MATLAB's (smooth3, a 3×3×3 box): each voxel is the mean of its own section and the sections above and below, so each outline is drawn as the mean of three, an outline that overlaps neither neighbor's is averaged away, and a process under about a pixel and a half in radius breaks into beads (Join gaps mends them). Within each section averages only the pixel steps in the section's plane: each section's outline stands through its own section, with a step where the next differs. None draws the raster as traced: each outline to within half a pixel, with a step at every section and every pixel.\n"
+        "\n"
+        "No annotation moves under any of them. Measured at Outline detail 0.05 µm, as the mean distance from the traced outlines to the surface and the outlines with a point more than 0.25 µm off, across 3 sections, within each section and none: RC1 c9025 0.051 µm and 378, 0.028 and 67, 0.018 and 0; RPC1 c2628 0.055 and 654, 0.032 and 149, 0.018 and 1; Inferior c16137, mostly discs, 0.057 and 10, 0.018 and 1, 0.017 and 1. Without the box the surface has 10 to 31 % more triangles (the cost chip counts them) and builds in about the same time; within each section has 3 to 5 times the box's creases, none 9 to 19 times. Most accurate's Screened Poisson is the closest smooth surface (c9025 0.018 µm); None is as close, steps and all."
+    ),
     "voxel_smooth_um": (
         "Strength of the smoothing that turns the literal stack of annotated discs into a smooth outer envelope, in microns at a 5 µm body; larger bodies scale it up proportionally (a 10.9 µm soma gets about 1.1 µm at the default 0.5), because annotators' radius steps grow with the body. 0 shows the literal annotations, terraces and all; past about 1 genuine small features start to soften; 2 is deliberately too far."
     ),
@@ -890,6 +895,16 @@ FIELDS: tuple[Field, ...] = (
         show={"method": ("closedcurve", "hybrid")},
         ids=_ids("pixel-field", "pixel-size", menu="pixel-size-menu"),
     ),
+    # 2.74.0, the user's request of 2026-12-12 ("without leaving averaging or
+    # rounding"): the 3x3x3 box is MATLAB's and stays the default everywhere.
+    Field(
+        "curve_blur", "enum", "Outline blur", "box", help=_HELP["curve_blur"],
+        choices=(("box", "across 3 sections"), ("plane", "within each section"),
+                 ("none", "none (as traced)")),
+        server_enum=True, slot="strip", tune=True, wire=_GEOMETRY,
+        show={"method": ("closedcurve",)},
+        ids=_ids("curve-blur-field", "curve-blur"),
+    ),
     Field(
         "curve_avg_discs", "float", "Smooth discs ×r", 0.0, help=_HELP["curve_avg_discs"], help_by=_HELP_BY["curve_avg_discs"],
         min=0, max=3, step=0.1, slot="strip", tune=True, wire=_GEOMETRY,
@@ -995,7 +1010,7 @@ FIELDS: tuple[Field, ...] = (
 #: Where the controls sit, in DOM order: the render panel's row, then its More menu.
 PANEL_SLOTS: dict[str, tuple[str, ...]] = {
     "strip": (
-        "method", "pathway", "smooth_iterations", "reduce_fraction", "pixel_size_um",
+        "method", "pathway", "smooth_iterations", "reduce_fraction", "pixel_size_um", "curve_blur",
         "poisson_um", "poisson_weight", "poisson_faces", "curve_avg_discs", "curve_avg_paths",
         "surface_smooth_um", "curve_links_um", "curve_tie_um",
         "voxel_smooth_um", "tie_um", "voxel2_um", "voxel2_faces", "voxel2_blend_um", "exact_tube_deg",
@@ -1032,7 +1047,7 @@ STEPS: tuple[tuple[str, str], ...] = (
 PANEL_LAYOUT: dict[str, tuple[tuple[str, int], ...]] = {
     "technique": (("method", 2), ("pathway", 2)),
     "detail": (
-        ("pixel_size_um", 0), ("poisson_um", 0), ("voxel2_um", 0),
+        ("pixel_size_um", 0), ("curve_blur", 3), ("poisson_um", 0), ("voxel2_um", 0),
         ("smooth_iterations", 0), ("voxel_smooth_um", 0), ("poisson_weight", 0),
         ("surface_smooth_um", 1), ("voxel2_blend_um", 2),
     ),

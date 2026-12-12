@@ -37,7 +37,7 @@ DEFAULT_RENDER_ORDER = [
     "wrap_reject_sigma", "wrap_passes", "voxel2_um", "voxel2_faces", "voxel2_blend_um",
     "exact_tube_deg", "tube_depth_um", "conv_support", "ultra_soma", "ultra_smooth", "ultra_lambda",
     "ultra_inflate", "meshlab", "meshlab_edge_um", "meshlab_fraction", "meshlab_depth",
-    "reduce_fraction", "pixel_size_um", "curve_avg_discs", "curve_avg_paths",
+    "reduce_fraction", "pixel_size_um", "curve_blur", "curve_avg_discs", "curve_avg_paths",
     "surface_smooth_um", "curve_links_um", "curve_tie_um", "curve_bridge_um",
     "curve_link_bridge_um", "poisson_um", "poisson_weight", "poisson_faces", "color_by_strata",
     "clip_ipl", "keep_above",
@@ -50,7 +50,7 @@ TECH_KNOBS = [
     "voxel2_um", "voxel2_faces", "voxel2_blend_um", "exact_tube_deg", "tube_depth_um",
     "conv_support", "ultra_soma", "ultra_smooth", "ultra_lambda", "ultra_inflate",
     "meshlab", "meshlab_edge_um", "meshlab_fraction", "meshlab_depth",
-    "reduce_fraction", "pixel_size_um", "curve_avg_discs", "curve_avg_paths",
+    "reduce_fraction", "pixel_size_um", "curve_blur", "curve_avg_discs", "curve_avg_paths",
     "surface_smooth_um", "curve_links_um", "curve_tie_um", "curve_bridge_um",
     "curve_link_bridge_um", "poisson_um", "poisson_weight", "poisson_faces",
 ]
@@ -156,7 +156,7 @@ def test_the_route_dependencies_return_what_they_declare():
 
 def test_field_keys_are_unique_and_in_default_render_order():
     keys = [f.key for f in schema.FIELDS]
-    assert len(keys) == len(set(keys)) == 44
+    assert len(keys) == len(set(keys)) == 45
     assert [f.key for f in schema.FIELDS if f.in_render] == DEFAULT_RENDER_ORDER
     # The page's one IPL depth method and its one flattened view are not a
     # cell's render options either.
@@ -177,7 +177,7 @@ def test_wire_and_scope_agree():
     explicit = {"method", "smooth_iterations", "reduce_fraction", "pixel_size_um"}
     assert {f.key for f in schema.FIELDS if "facade" in f.wire} == {
         f.key for f in schema.FIELDS if f.scope == "geometry"} - explicit
-    assert sum(1 for f in schema.FIELDS if f.scope == "geometry") == 38
+    assert sum(1 for f in schema.FIELDS if f.scope == "geometry") == 39
 
 
 # -- 2. the same defaults everywhere ------------------------------------------
@@ -345,7 +345,7 @@ def test_every_control_has_what_it_needs():
 def test_panel_slots_list_every_control_once_in_slot_order():
     # 38 until 2.57.0 retired eleven with their techniques (the library and API keep them).
     listed = [k for keys in schema.PANEL_SLOTS.values() for k in keys]
-    assert len(listed) == len(set(listed)) == 27
+    assert len(listed) == len(set(listed)) == 28
     assert set(listed) == {f.key for f in schema.FIELDS if f.ui}
     for slot, keys in schema.PANEL_SLOTS.items():
         for key in keys:
@@ -353,7 +353,7 @@ def test_panel_slots_list_every_control_once_in_slot_order():
     ids = [i for f in schema.FIELDS for i in f.ids.values()]
     assert len(ids) == len(set(ids)), "an element id is claimed twice"
     # A wrapper and a control each, Decimate's readout, Clip IPL's side, Outline detail's list.
-    assert len(ids) == 2 * 27 + 3
+    assert len(ids) == 2 * 28 + 3
     # Method and Pathway are built and read, never shown: the technique picker sets them.
     assert [f.key for f in schema.FIELDS if f.carried] == ["method", "pathway"]
     retired = [f.key for f in schema.FIELDS if not f.ui and "retired" in f.ui_reason]
@@ -370,7 +370,7 @@ def test_the_panel_layout_places_every_control_once_with_a_level():
     """The 3D render's panel shows its controls by step and level (2.56.0): every
     control with a slot has a place there, once, and nothing else has one."""
     placed = [key for rows in schema.PANEL_LAYOUT.values() for key, _ in rows]
-    assert len(placed) == len(set(placed)) == 27
+    assert len(placed) == len(set(placed)) == 28
     assert set(placed) == {f.key for f in schema.FIELDS if f.slot}
     assert list(schema.PANEL_LAYOUT) == [step for step, _ in schema.STEPS]
     assert schema.LEVELS == ("Simple", "Standard", "Advanced", "Expert")
@@ -381,8 +381,10 @@ def test_the_panel_layout_places_every_control_once_with_a_level():
     simple = sorted(k for k, v in levels.items() if v == 0)
     assert simple == sorted(["pixel_size_um", "poisson_um", "voxel2_um",
                              "smooth_iterations", "voxel_smooth_um", "poisson_weight"])
-    # Finish, MeshLab's remeshing of any technique's surface, is Expert's (2.57.0).
-    assert {k for k, v in levels.items() if v == 3} == {"meshlab", "meshlab_edge_um", "meshlab_fraction"}
+    # Finish, MeshLab's remeshing of any technique's surface, is Expert's (2.57.0), and
+    # so is Closed curve's Outline blur (2.74.0).
+    assert {k for k, v in levels.items() if v == 3} == {
+        "meshlab", "meshlab_edge_um", "meshlab_fraction", "curve_blur"}
     assert [key for key, _ in schema.PANEL_LAYOUT["triangles"]][-3:] == [
         "meshlab", "meshlab_edge_um", "meshlab_fraction"]
     for key in ("curve_avg_discs", "curve_avg_paths", "curve_tie_um", "tie_um",
@@ -529,8 +531,9 @@ def test_the_inert_and_hidden_rules_are_the_measured_ones():
     ]
     assert [f.key for f in schema.FIELDS if "method" in f.show] == [
         "voxel_smooth_um", "tie_um", "voxel2_um", "voxel2_faces", "voxel2_blend_um", "exact_tube_deg",
-        "pixel_size_um", "curve_avg_discs", "curve_avg_paths", "curve_links_um", "curve_tie_um",
-        "curve_bridge_um", "curve_link_bridge_um", "poisson_um", "poisson_weight", "poisson_faces"]
+        "pixel_size_um", "curve_blur", "curve_avg_discs", "curve_avg_paths", "curve_links_um",
+        "curve_tie_um", "curve_bridge_um", "curve_link_bridge_um", "poisson_um", "poisson_weight",
+        "poisson_faces"]
 
     def passes(**options):
         return schema.field_state(options)["smooth_iterations"]

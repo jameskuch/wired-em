@@ -214,6 +214,7 @@ from .estimate import (
     CostEstimator,
     FieldPlanner,
     OneField,
+    blur_triangles,
     outline_surface_limit,
     raster_record,
 )
@@ -1935,14 +1936,18 @@ class SbfsemService:
                 # limit is refused before it is contoured.  Averaging the
                 # surface keeps a byte of label for each voxel and the mesh's
                 # adjacency a second time (``CURVE_AVERAGING_FACTOR``).
-                base = 150.0 + min(voxels * CURVE_BYTES_PER_VOXEL / 1e6, CURVE_MAX_BUILD_MB)
+                # Without the box a voxel face makes more triangles (Outline blur,
+                # 2.74.0): the surface's share grows with them, to the same ceiling,
+                # since the face limit comes down with them.
+                blur = blur_triangles((curve_options or {}).get("curve_blur", "box")) if curves else 1.0
+                base = 150.0 + min(voxels * CURVE_BYTES_PER_VOXEL * blur / 1e6, CURVE_MAX_BUILD_MB)
                 estimate += base
                 if curve_averaging:
                     estimate += min(base * (CURVE_AVERAGING_FACTOR - 1.0), CURVE_AVERAGING_MAX_MB)
                 # Joining bodies keeps every block's contour for the second pass
                 # (``CURVE_TIE_BYTES_PER_VOXEL``); only Closed curve joins them.
                 if curves and float((curve_options or {}).get("curve_tie_um") or 0.0) > 0:
-                    estimate += min(voxels * CURVE_TIE_BYTES_PER_VOXEL / 1e6, CURVE_TIE_MAX_MB)
+                    estimate += min(voxels * CURVE_TIE_BYTES_PER_VOXEL * blur / 1e6, CURVE_TIE_MAX_MB)
             if "TypeCode" in cells.columns:
                 n = int((cells["TypeCode"] == 1).sum())
         # What the outline half holds, the raster and the surface made of it: a
@@ -2773,6 +2778,7 @@ class SbfsemService:
         curve_bridge_um: float = BRIDGE_UM,
         curve_link_bridge_um: float = LINK_BRIDGE_UM,
         curve_tie_um: float = 0.0,
+        curve_blur: str = "box",
         surface_smooth_um: float = 0.0,
         poisson_um: float = 0.0,
         poisson_weight: float = 4.0,
@@ -2802,7 +2808,8 @@ class SbfsemService:
             meshlab_depth=meshlab_depth, curve_avg_discs=curve_avg_discs,
             curve_avg_paths=curve_avg_paths, curve_links_um=curve_links_um,
             curve_bridge_um=curve_bridge_um, curve_link_bridge_um=curve_link_bridge_um,
-            curve_tie_um=curve_tie_um, surface_smooth_um=surface_smooth_um,
+            curve_tie_um=curve_tie_um, curve_blur=curve_blur,
+            surface_smooth_um=surface_smooth_um,
             poisson_um=poisson_um, poisson_weight=poisson_weight, poisson_faces=poisson_faces,
         ).dto()
 
@@ -2943,6 +2950,10 @@ class SbfsemService:
         # Closed curve: join separate bodies of the raster up to this far apart
         # with a tie along the shortest crossing (um); 0 is off.
         "curve_tie_um": 0.0,
+        # Closed curve: how the raster is blurred before marching cubes
+        # (sbfsem.geometry.volume.CURVE_BLURS): MATLAB's 3x3x3 box, within each
+        # section only, or none (each outline through its own section, 2.74.0).
+        "curve_blur": "box",
         # Every method: smooth the finished surface over this length (um), moving
         # no annotation (sbfsem.geometry.curve_average.smooth_surface); 0 is off.
         "surface_smooth_um": 0.0,
@@ -2959,10 +2970,11 @@ class SbfsemService:
     #: Options a surface stored before they existed was built without, and the
     #: value it was built with: left out of its key at that value, so a deploy
     #: that adds one keeps every stored surface.  Named in the key otherwise.
-    UNKEYED_AT_OFF: dict[str, float] = {
+    UNKEYED_AT_OFF: dict[str, Any] = {
         "curve_avg_discs": 0.0, "curve_avg_paths": 0.0, "curve_links_um": 0.0,
         "curve_bridge_um": BRIDGE_UM, "curve_link_bridge_um": LINK_BRIDGE_UM, "curve_tie_um": 0.0,
         "surface_smooth_um": 0.0, "exact_tube_deg": 0.0, "tube_depth_um": 0.0,
+        "curve_blur": "box",
     }
 
     @classmethod
@@ -2981,6 +2993,9 @@ class SbfsemService:
         "curve_avg_discs": ("closedcurve", "cylinder", "curvemesh", "hybrid", "poisson"),
         "curve_links_um": ("closedcurve", "poisson"),
         "curve_tie_um": ("closedcurve",), "curve_avg_paths": ("closedcurve", "hybrid", "poisson"),
+        # How Closed curve blurs its raster (2.74.0): Hybrid's outline half is
+        # drawn into its one field, which keeps the box.
+        "curve_blur": ("closedcurve",),
         "curve_bridge_um": ("closedcurve", "hybrid", "poisson"),
         "curve_link_bridge_um": ("closedcurve", "hybrid", "poisson"),
         # Exact tubes: the tubes of the disc methods (2.9.0).
@@ -3219,7 +3234,8 @@ class SbfsemService:
                                     avg_paths=avg_paths, curve_um=float(opts["curve_links_um"]),
                                     tie_um=float(opts["curve_tie_um"]), bridge_um=bridge_um,
                                     link_bridge_um=link_bridge_um,
-                                    depth_um=float(opts["tube_depth_um"]))
+                                    depth_um=float(opts["tube_depth_um"]),
+                                    blur=str(opts["curve_blur"]))
             if mesh.is_empty:
                 log.warning("c%s left nothing in its closed-curve volume", neuron.id)
             return mesh
@@ -3304,7 +3320,8 @@ class SbfsemService:
                       link_bridge_um: float = LINK_BRIDGE_UM,
                       depth_um: float = 0.0,
                       limits: Mapping[str, int] | None = None,
-                      budgeted: bool = False, joins: bool = False) -> CurveVolume | None:
+                      budgeted: bool = False, joins: bool = False,
+                      blur: str = "box") -> CurveVolume | None:
         """The rasterized closed-curve outlines, or ``None`` without any.
 
         ``discs``: a cell with no traced outlines is rasterized from its discs
@@ -3317,7 +3334,8 @@ class SbfsemService:
         them with a ``ValueError``.  ``budgeted`` (Closed curve's own build) lets
         the raster's voxel faces pass ``MAX_SURFACE`` as far as the memory builds
         are given holds the surface (``BUILD_BUDGET_MB``; ``joins``: its bodies
-        will be joined, which costs more), as its estimate says
+        will be joined, which costs more; ``blur``: how it will be contoured,
+        which sets the triangles a face makes), as its estimate says
         (:func:`~sbfsem.service.estimate.outline_surface_limit`)."""
         annotations, how = _curve_outlines(
             neuron, discs=discs, avg_discs=avg_discs, avg_paths=avg_paths,
@@ -3328,7 +3346,7 @@ class SbfsemService:
         averaging = bool(avg_discs > 0 or avg_paths > 0)
         if budgeted and limits is None:
             limits = {"max_surface": outline_surface_limit(
-                annotations, BUILD_BUDGET_MB, averaging=averaging, joins=joins)}
+                annotations, BUILD_BUDGET_MB, averaging=averaging, joins=joins, blur=blur)}
         progress.check_stop()
         progress.report("rasterizing outlines")
         return build_curve_volume(
@@ -3368,44 +3386,47 @@ class SbfsemService:
 
     @staticmethod
     def _contour_curve(volume: CurveVolume, avg_discs: float, avg_paths: float,
-                       tie_um: float = 0.0) -> Mesh:
-        """The surface of ``volume``, its separate bodies up to ``tie_um``
-        apart joined (:func:`~sbfsem.geometry.curve_ties.tie_bodies`), then
-        averaged over the lengths asked for."""
+                       tie_um: float = 0.0, blur: str = "box") -> Mesh:
+        """The surface of ``volume``, blurred first as ``blur`` says
+        (:data:`~sbfsem.geometry.volume.CURVE_BLURS`), its separate bodies up to
+        ``tie_um`` apart joined (:func:`~sbfsem.geometry.curve_ties.tie_bodies`),
+        then averaged over the lengths asked for."""
         # Joining bodies contours again where the ties reach, from the blocks kept.
         blocks: dict | None = {} if tie_um > 0 else None
-        mesh = curve_volume_to_mesh(volume, cache=blocks)
+        mesh = curve_volume_to_mesh(volume, cache=blocks, blur=blur)
         if tie_um > 0 and not mesh.is_empty:
             progress.check_stop()
             progress.report("joining bodies")
-            mesh, ties = tie_bodies(volume, mesh, tie_um, cache=blocks)
+            mesh, ties = tie_bodies(volume, mesh, tie_um, cache=blocks, blur=blur)
             if ties:
                 mesh.meta["curve_ties"] = ties
         if volume.labels is not None and not mesh.is_empty:
             progress.check_stop()
             progress.report("averaging the surface")
             mesh = polish_curve_mesh(mesh, volume, discs=avg_discs, paths_um=avg_paths)
-        if not mesh.is_empty and volume.exposed is not None:
+        if not mesh.is_empty and volume.exposed is not None and blur == "box":
             # What this raster cost, for the next estimate of the cell at another
-            # pixel (sbfsem.service.estimate): the build counted it anyway.
+            # pixel (sbfsem.service.estimate): the build counted it anyway.  Its
+            # triangles a face are the box's; another blur's are priced from them
+            # (estimate.BLUR_TRIANGLES), so its build leaves no record.
             mesh.meta[CURVE_RASTER_META] = raster_record(volume, len(mesh.faces))
         return mesh
 
     def _curve_mesh(self, neuron: Neuron, pixel_size_um: float, *,
                     avg_discs: float = 0.0, avg_paths: float = 0.0, curve_um: float = 0.0,
                     bridge_um: float = BRIDGE_UM, link_bridge_um: float = LINK_BRIDGE_UM,
-                    tie_um: float = 0.0, depth_um: float = 0.0) -> Mesh:
+                    tie_um: float = 0.0, depth_um: float = 0.0, blur: str = "box") -> Mesh:
         # Hybrid's disc half is the disc build, so only Closed curve itself
         # stands a disc-traced cell's circles in for outlines.
         volume = self._curve_volume(neuron, pixel_size_um, discs=True, avg_discs=avg_discs,
                                     avg_paths=avg_paths, curve_um=curve_um, bridge_um=bridge_um,
                                     link_bridge_um=link_bridge_um, depth_um=depth_um,
-                                    budgeted=True, joins=tie_um > 0)
+                                    budgeted=True, joins=tie_um > 0, blur=blur)
         if volume is None:
             return EMPTY_MESH
         progress.check_stop()
         progress.report("contouring outlines")
-        mesh = self._contour_curve(volume, avg_discs, avg_paths, tie_um)
+        mesh = self._contour_curve(volume, avg_discs, avg_paths, tie_um, blur)
         if depth_um > 0:
             # The render estimate counts a cell's raster without Tube depth (its
             # outlines are made once per cell, not per setting): a raster with the

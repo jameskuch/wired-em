@@ -252,6 +252,8 @@ export function knobSummary(options) {
     // So with Exact tubes (2.9.0), off unless asked for.
     if (f.key === 'curve_avg_discs' && full.method !== 'closedcurve' && !full[f.key]) continue;
     if (f.key === 'exact_tube_deg' && !full[f.key]) continue;
+    // Outline blur (2.74.0) is named only away from the box every surface had before it.
+    if (f.key === 'curve_blur' && full[f.key] === 'box') continue;
     const value = f.key === 'voxel2_um' && !full[f.key] ? 'auto' : full[f.key];
     parts.push(`${f.label} ${value}`);
   }

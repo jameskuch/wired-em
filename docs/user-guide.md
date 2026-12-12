@@ -385,7 +385,11 @@ it the button reads **Most accurate ✓**. On RC1 c9025, a cell traced in 2,634
 outlines, it lies 0.018 µm from the outlines on average, in one piece, with no
 outline more than 0.25 µm off; Closed curve at Outline detail 0.035 µm lies
 0.041 µm off and leaves 285 outlines more than 0.25 µm off, because it smooths
-its raster across three sections before it draws the surface. To compare a
+its raster across three sections before it draws the surface. Closed curve with
+**Outline blur** none (Expert, 2.74.0) draws the raster as traced and lies closer
+still, 0.012 µm with no outline more than 0.25 µm off, at the price of a step at
+every section and every pixel (*Outline blur*, under *Averaging out the
+staircase*); Most accurate is the closest smooth surface. To compare a
 surface with the outlines as they were traced, set the cell's Annotation
 wireframe **Averaging** to 0 (it then reads "as annotated"): at its default
 0.5 × r the wireframe's rings are themselves averaged along Z.
@@ -676,6 +680,7 @@ there, with numbers, and its movie is built under that technique (2.67.0).
 | Smooth surface µm | yes | yes | yes | yes | yes | yes: its only smoothing |
 | Curve links µm | — | yes | yes | — | — | — |
 | Join gaps µm (Closed curve's) | — | — | yes | — | — | — |
+| Outline blur (Expert) | — | — | yes | — (its outlines join the one field as the box draws them) | — | — |
 | Bridge skips µm, Follow links µm | — | yes: where its lids go, and a disc link's circles | yes | yes: its traced outlines and their links | — | — |
 | Detail µm, Fit α, Face cap (Screened Poisson's) | — | yes | — | — | — | — |
 | Finish (MeshLab) | yes | yes | yes | yes | yes | yes |
@@ -1661,6 +1666,55 @@ What to read in it:
 The controls are in the 3D render and in each Render compare pane, with the same
 help. A setting is part of a surface's cache key only while it is above 0, so a
 surface built before averaging existed is found again with both at 0.
+
+#### Outline blur: the raster's own averaging
+
+Before any of these, the method averages its raster: MATLAB's `smooth3`, a 3×3×3
+box, takes each voxel as the mean of the 27 around it, in its own section and the
+sections above and below, and the surface is drawn where that mean is one half. So
+each outline is drawn as the mean of three sections, its edge pulled toward its
+neighbors'; an outline that overlaps neither neighbor's is averaged away; and a
+process under about a pixel and a half in radius breaks into beads (what Join gaps
+mends). **Outline blur** (Expert, Closed curve, 2.74.0, asked for on 2026-12-12 to
+render every section "without averaging or rounding") chooses it:
+
+- **across 3 sections**, the default and MATLAB's;
+- **within each section**: a 3×3 box in the section's plane, so the pixel steps
+  of each outline are averaged and no section is mixed with another: each
+  section's outline stands through its own section, with a step where the next
+  differs;
+- **none (as traced)**: the raster as drawn. Each outline stands through its own
+  section to within half a pixel, with a step at every section and the pixel steps
+  of its edge, the most creases of the three.
+
+No annotation moves under any of them. Measured at Outline detail 0.05 µm with
+Join gaps 5 µm (the mean distance from the traced outlines to the surface; how
+many outlines have a point more than 0.25 µm from it; the triangles; creases per
+µm², `meshdiff.crease_density`):
+
+| Cell | across 3 sections | within each section | none |
+|---|---|---|---|
+| RC1 c9025 (2,634 outlines) | 0.051 µm, 378, 1.96 M, 1.4 | 0.028, 67, 2.46 M, 3.9 | 0.018, 0, 2.55 M, 13.2 |
+| RC1 c9025 at 0.035 µm | 0.041, 284, 3.42 M, 1.4 | 0.018, 5, 4.39 M, 3.7 | 0.012, 0, 4.48 M, 14.1 |
+| RC1 c410 (1,958) | 0.034, 51, 1.76 M, 0.6 | 0.019, 1, 2.04 M, 2.7 | 0.017, 1, 2.05 M, 10.7 |
+| RPC1 c2628 (4,003) | 0.055, 654, 3.77 M, 1.5 | 0.032, 149, 4.62 M, 4.2 | 0.018, 1, 4.73 M, 14.3 |
+| RPC1 c262 (1,279 outlines, 1,927 discs) | 0.034, 30, 1.35 M, 0.6 | 0.020, 1, 1.49 M, 2.7 | 0.017, 0, 1.50 M, 10.8 |
+| Inferior c1178 (178 outlines, 2,254 discs) | 0.051, 37, 3.38 M, 0.5 | 0.028, 0, 3.95 M, 1.5 | 0.026, 0, 3.95 M, 6.9 |
+| Inferior c16137 (194 outlines, 1,833 discs) | 0.057, 10, 1.31 M, 0.4 | 0.018, 1, 1.59 M, 1.9 | 0.017, 1, 1.60 M, 8.4 |
+
+Discs gain as outlines do: each circle stands through its own section. Every cell
+is one body under each blur but RPC1 c2628, five under the box, seven within each
+section and two with none: the box breaks a thin process into beads, the section
+box thins it further, and none keeps it whole (with Join gaps 5 µm).
+
+Without the box the surface has 10 to 31 % more triangles (the cost chip counts
+them, and the most voxel faces the server's memory holds comes down by as much)
+and builds in about the same time. Screened Poisson at its closest (**Most
+accurate**) is 0.018 µm on c9025, a smooth surface between the sections: none is
+the closer of the two and the more literal, steps and all. Compare a surface with
+the outlines as traced with the cell's Annotation wireframe **Averaging** at 0.
+The surface's cache key names the blur only away from the box, so every surface
+built before is found again.
 
 ### Long links, separate bodies and skipped sections (Closed curve)
 

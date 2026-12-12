@@ -332,6 +332,12 @@ MOVIES: tuple[Movie, ...] = (
     Movie("curve_links_um", "c1178-links", (0.0, 1.0, 3.0), PO, variant="poisson",
           labels=("0 (straight)", "1", "3"),
           less="fitted to straight bands", more="fitted to links curved through the chain"),
+    # Outline blur (2.74.0): the soma's traced wall close up, where the box's mean of
+    # three sections rounds every step and none leaves each section's outline standing.
+    Movie("curve_blur", "c1178-wall", ("box", "plane", "none"), {**CC, "pixel_size_um": 0.05},
+          labels=("across 3 sections", "within each section", "none"),
+          less="each outline averaged with the sections either side: smooth, off the tracing",
+          more="each outline through its own section, as traced: a step at every section"),
     Movie("curve_tie_um", "c1178-ties", (0.0, 1.0, 5.0), {**CC, "pixel_size_um": 0.25},
           less="separate bodies stay apart", more="bodies this close are joined"),
     Movie("curve_bridge_um", "c774-skip", (0.0, 1.0), {**CC, "pixel_size_um": 0.1},

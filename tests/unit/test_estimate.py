@@ -188,6 +188,37 @@ def test_joining_bodies_costs_memory_and_time_under_closed_curve_alone(service):
     assert hybrid["peak_mb"] == _estimate(service, 0.02, method="hybrid", curve_tie_um=0.0)["peak_mb"]
 
 
+def test_outline_blur_prices_the_triangles_its_faces_make_under_closed_curve_alone(service):
+    """Without the box, a voxel face makes more triangles (2.74.0,
+    ``estimate.BLUR_TRIANGLES``): the chip prices them, and the face limit the budget
+    holds comes down with them; Hybrid keeps the box, so its answer is the box's."""
+    box = _estimate(service, 0.02)
+    for blur in ("plane", "none"):
+        other = _estimate(service, 0.02, curve_blur=blur)
+        factor = estimate.BLUR_TRIANGLES[blur]
+        assert factor > 1.0
+        assert other["faces"] == box["faces"]
+        assert other["triangles"] == pytest.approx(box["triangles"] * factor, abs=1)  # whole triangles
+        assert other["peak_mb"] > box["peak_mb"]
+        tight, roomy = (_estimate(service, 0.02, memory=7000, curve_blur=b)["limits"]["faces"]
+                        for b in (blur, "box"))
+        assert tight < roomy, blur
+        hybrid = _estimate(service, 0.02, method="hybrid", curve_blur=blur)
+        assert hybrid["triangles"] == _estimate(service, 0.02, method="hybrid")["triangles"]
+    assert estimate.outline_surface_limit([], 7000, blur="none") < estimate.outline_surface_limit([], 7000)
+
+
+def test_the_build_gate_prices_outline_blur_under_closed_curve_alone(service):
+    def gate(method, **options):
+        return service.estimate_peak_mb(CELL, SOURCE, method=method, pixel_size_um=0.02,
+                                        curve_options={"curve_tie_um": 5.0, **options})
+
+    box = gate("closedcurve")
+    assert gate("closedcurve", curve_blur="box") == box
+    assert box < gate("closedcurve", curve_blur="plane") <= gate("closedcurve", curve_blur="none")
+    assert gate("hybrid", curve_blur="none") == gate("hybrid")
+
+
 def test_other_methods_get_only_the_build_gates_memory(service):
     answer = _estimate(service, 0.05, method="cylinder")
     assert answer["applies"] is False

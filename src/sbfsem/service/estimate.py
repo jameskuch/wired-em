@@ -112,6 +112,7 @@ __all__ = [
     "OneField",
     "RasterCount",
     "default_triangles_per_face",
+    "blur_triangles",
     "outline_surface_limit",
     "raster_record",
     "surface_limit",
@@ -137,6 +138,15 @@ TRIANGLES_PER_FACE_HIGH = 2.0
 #: how many of its outlines are which.
 TRIANGLES_PER_FACE_TRACED = 1.6
 TRIANGLES_PER_FACE_DISCS = 1.95
+#: The triangles a voxel face makes under each of Closed curve's blurs
+#: (``curve_blur``, 2.74.0), as a multiple of the box's, which every count above
+#: and every build's record is (a build under another blur leaves none).
+#: Measured (2026-12-12, Join gaps 5 um, at 0.05 um unless said) as the
+#: triangles against the box's, within each section / none: RC1 c9025 1.255 /
+#: 1.301, at 0.035 um 1.286 / 1.311; RC1 c410 1.156 / 1.165; RPC1 c2628 1.226 /
+#: 1.256; RPC1 c262 1.102 / 1.112; Inferior c1178 1.171 / 1.171, c16137 1.218 /
+#: 1.222. The most measured, rounded up: a cell may come in under its price.
+BLUR_TRIANGLES: dict[str, float] = {"box": 1.0, "plane": 1.29, "none": 1.32}
 
 #: A closed-curve build's peak resident memory, MB: the process, then the mesh.
 BUILD_BASE_MB = 450.0
@@ -331,13 +341,18 @@ def surface_limit(budget_mb: float | None, per_face: float, *, averaging: bool =
     return lo
 
 
+def blur_triangles(blur: str) -> float:
+    """:data:`BLUR_TRIANGLES` of ``blur``; the box's for anything else."""
+    return BLUR_TRIANGLES.get(str(blur), 1.0)
+
+
 def outline_surface_limit(outlines, budget_mb: float | None, *, averaging: bool = False,
-                          joins: bool = False) -> int:
+                          joins: bool = False, blur: str = "box") -> int:
     """:func:`surface_limit` for the outlines a Closed curve build rasterizes, at
-    their kind's triangles a face: what the build refuses past and what its
-    estimate holds it to."""
-    return surface_limit(budget_mb, default_triangles_per_face(_traced_share(outlines)),
-                         averaging=averaging, joins=joins)
+    their kind's triangles a face under ``blur``: what the build refuses past and
+    what its estimate holds it to."""
+    return surface_limit(budget_mb, default_triangles_per_face(_traced_share(outlines))
+                         * blur_triangles(blur), averaging=averaging, joins=joins)
 
 
 def _thousandths(pixel_um: float) -> int:
@@ -591,6 +606,7 @@ class CostEstimator:
         joins = method == "closedcurve" and float(options.get("curve_tie_um", 0.0) or 0.0) > 0
         answer_key = (str(neuron.source), int(neuron.id), getattr(neuron, "load_serial", None),
                       method, round(pixel, 6), avg_discs > 0, avg_paths > 0, joins,
+                      str(options.get("curve_blur", "box")) if method == "closedcurve" else "box",
                       str(options.get("pathway", "original")), str(options.get("meshlab", "none")),
                       int(options.get("meshlab_depth", 9)), float(memory_limit_mb),
                       # A Hybrid's disc half is priced by its Face cap and Fine voxel, and in
@@ -715,7 +731,9 @@ class CostEstimator:
                     "binding": None, "outlines": cell.n_outlines}
         built = [c for c in cell.snapshot()
                  if c.triangles and c.faces and c.pixel_um <= REFERENCE_PIXEL_UM + 1e-9]
-        per_face = cell.triangles_per_face(pixel)
+        # Closed curve's blur sets the triangles a face makes (Hybrid keeps the box).
+        blur = blur_triangles(options.get("curve_blur", "box")) if method == "closedcurve" else 1.0
+        per_face = cell.triangles_per_face(pixel) * blur
         hybrid_discs = 0
         disc_mb = 0.0
         one: OneField | None = None
@@ -737,7 +755,7 @@ class CostEstimator:
             # triangles a face; a Hybrid's outline half keeps ``MAX_SURFACE``.
             if method != "closedcurve":
                 return MAX_SURFACE
-            return surface_limit(memory_limit_mb, default_triangles_per_face(cell.traced),
+            return surface_limit(memory_limit_mb, default_triangles_per_face(cell.traced) * blur,
                                  averaging=averaging, joins=joins)
 
         limits["faces"] = face_limit()

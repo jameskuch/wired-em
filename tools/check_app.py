@@ -168,6 +168,9 @@ own, and a slow build is held back by a gate on ``api.mesh`` rather than waited 
   default at Expert; from Closed curve with the MeshLab finish a click sets Screened Poisson, Fit α 32, automatic
   Detail, no Face cap and no finish, reads Most accurate ✓ and builds nothing; Apply builds the cell with it; a
   change to an option it sets takes the ✓ off.
+* ``blur`` -- Closed curve's Outline blur (2.74.0), on c943: hidden at Advanced and under Screened Poisson, shown
+  at Expert after Outline detail at the box with its three choices; Apply with none builds another surface, with
+  more triangles than the box's.
 * ``narrow`` -- an annotation selected on a narrow window (Inferior Monkey c1178, Location 1557441): at 480 and
   768 px, light and dark, the page does not scroll sideways (106 and 124 px did in 2.23.0, 2026-10-20), the readout
   keeps to its column, wrapping the cell and its µm and the Location ID and its volume onto lines of their own, the
@@ -5956,6 +5959,55 @@ def accurate(c: Chrome, r: Report, ctx):
             js(c, f'{button}.textContent') == 'Most accurate', js(c, f'{button}.textContent'))
 
 
+def blur(c: Chrome, r: Report, ctx):
+    r.start("blur: Closed curve's Outline blur is at Expert, and none builds the raster as drawn")
+    boot(c, ctx.url)
+    _dismiss_offer(c)
+    key = load(c, ctx.cell)
+    k = json.dumps(key)
+    select_only(c, [key])
+    field = "document.getElementById('curve-blur-field')"
+    js(c, "(document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click(), "
+          "document.querySelectorAll('[data-level-pick]')[2].click())")
+    set_control(c, 'render-method', 'closedcurve')
+    set_control(c, 'pixel-size', '0.25')
+    c.settle(1)
+    r.check('at Advanced, Closed curve shows no Outline blur', js(c, f'{field}.hidden') is True)
+    js(c, "document.querySelector('[data-level-pick]:last-child').click()")
+    c.settle(1)
+    shown = js(c, f"""(() => {{ const f = {field}; const sel = document.getElementById('curve-blur');
+        const pixel = document.getElementById('pixel-field');
+        return {{ hidden: f.hidden, value: sel.value, options: [...sel.options].map((o) => o.value),
+                  label: f.textContent, after: !!(pixel.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING),
+                  help: f.dataset.help || f.querySelector('[data-help]')?.dataset.help || '' }}; }})()""")
+    r.check('at Expert it shows beside Outline detail, at the box, with three choices',
+            not shown['hidden'] and shown['value'] == 'box' and shown['options'] == ['box', 'plane', 'none']
+            and 'Outline blur' in shown['label'] and shown['after'], shown)
+    set_control(c, 'render-method', 'poisson')
+    c.settle(1)
+    r.check('Screened Poisson shows no Outline blur', js(c, f'{field}.hidden') is True)
+    set_control(c, 'render-method', 'closedcurve')
+    set_control(c, 'pixel-size', '0.25')
+    mesh = f'window.sbfsem.renderer.meshes.get({k})'
+    # The cell's surface is a group: its triangles are its meshes' own.
+    faces = (f'(() => {{ let n = 0; {mesh}.traverse((o) => {{ if (o.isMesh && o.geometry.index) '
+             f'n += o.geometry.index.count / 3; }}); return n; }})()')
+    before = js(c, f'{mesh}?.uuid ?? null')
+    js(c, "document.getElementById('apply-selected').click()")
+    c.wait_for(f"{STATE}.neurons.get({k}).render.method === 'closedcurve' && !!{mesh} "
+               f"&& {mesh}.uuid !== {json.dumps(before)}", 240)
+    c.settle(3)
+    box = js(c, f'({{ uuid: {mesh}.uuid, faces: {faces} }})')
+    set_control(c, 'curve-blur', 'none')
+    js(c, "document.getElementById('apply-selected').click()")
+    built = c.wait_for(f"{STATE}.neurons.get({k}).render.curve_blur === 'none' && !!{mesh} "
+                       f"&& {mesh}.uuid !== {json.dumps(box['uuid'])}", 240)
+    c.settle(3)
+    none = js(c, f'({{ faces: {faces}, blur: {STATE}.neurons.get({k}).render.curve_blur }})')
+    r.check('Apply with none builds another surface, with more triangles', built and none['faces'] > box['faces'],
+            {'box': box['faces'], 'none': none})
+
+
 SECTIONS = {
     'notice': notice, 'waiting': waiting, 'draws': draws, 'undo': undo, 'idle': idle,
     'picker': picker, 'save': save, 'analysis': analysis, 'strata': strata, 'strataexport': strataexport, 'twod': twod, 'sheets': sheets, 'volume': volume,
@@ -5997,6 +6049,7 @@ SECTIONS = {
     'comparereport': comparereport,
     'damaged': damaged,
     'accurate': accurate,
+    'blur': blur,
 }
 
 

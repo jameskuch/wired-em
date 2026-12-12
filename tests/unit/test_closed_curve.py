@@ -919,3 +919,99 @@ def test_outline_replies_stay_within_their_budget_and_clear_with_the_renders(out
     assert 0 < svc.memory_report()["outline_reply_bytes"] <= 1.5 * one
     svc.clear_renders()
     assert svc.memory_report()["outline_reply_bytes"] == 0
+
+
+# -- Outline blur (curve_blur, 2.74.0) ------------------------------------------
+@pytest.mark.parametrize("blur", ["box", "plane", "none"])
+@pytest.mark.parametrize(("tile", "block"), [(32, 64), (5, 3)])
+def test_every_blur_contours_block_by_block_as_the_whole_run(monkeypatch, blur, tile, block):
+    """Each blur's surface, made block by block, is the whole run's marching cubes
+    of the same blurred raster, bit for bit (the dense path, ``level=``)."""
+    monkeypatch.setattr(closed_curve, "TILE", tile)
+    monkeypatch.setattr(volume_module, "CONTOUR_BLOCK", block)
+    annotations, links = _sprawl()
+    cv = build_curve_volume(annotations, volume_scale=(2.176, 2.176, 70.0), pixel_size_um=0.1,
+                            links=links)
+    mesh = curve_volume_to_mesh(cv, blur=blur)
+    expected = curve_volume_to_mesh(cv, blur=blur, level=0.5)
+    assert len(mesh.faces) > 1000
+    np.testing.assert_array_equal(mesh.vertices, expected.vertices)
+    np.testing.assert_array_equal(mesh.faces, expected.faces)
+    if blur == "box":
+        np.testing.assert_array_equal(mesh.vertices, curve_volume_to_mesh(cv).vertices)
+
+
+def test_an_outline_its_neighbors_miss_is_voted_away_only_by_the_box():
+    """MATLAB's 3x3x3 box averages every voxel with the sections either side, so
+    an outline that overlaps neither neighbor's is a third full and draws nothing
+    (the run's first and last sections are clamped, so they stand); blurred
+    within its section, or not at all, it stands one section deep."""
+    trunk = [ClosedCurveAnnotation(ring(1.0), [], z, z * 0.07) for z in (99, 100, 101)]
+    speck = ClosedCurveAnnotation(ring(0.4, cx=13.0), [], 100, 100 * 0.07)
+    cv = build_curve_volume([*trunk, speck], volume_scale=(2.176, 2.176, 70.0), pixel_size_um=0.05)
+
+    def at_speck(mesh):
+        return mesh.vertices[np.hypot(mesh.vertices[:, 0] - 13.0, mesh.vertices[:, 1] - 12.0) < 0.6]
+
+    assert len(split_components(curve_volume_to_mesh(cv))) == 1
+    assert not len(at_speck(curve_volume_to_mesh(cv)))
+    for blur in ("plane", "none"):
+        mesh = curve_volume_to_mesh(cv, blur=blur)
+        assert len(split_components(mesh)) == 2, blur
+        z = at_speck(mesh)[:, 2]
+        assert np.isclose(z.max() - z.min(), 0.07, rtol=1e-6), blur
+
+
+def test_without_blur_each_outline_stands_through_its_own_section():
+    """Under ``none`` the surface's cross-section at a section's middle is that
+    section's outline, to half a pixel; the box draws the mean of three there."""
+    radii = [0.6, 1.4, 0.6, 1.4, 0.6, 1.4, 0.6]
+    stack = [ClosedCurveAnnotation(ring(r), [], 100 + i, (100 + i) * 0.07)
+             for i, r in enumerate(radii)]
+    pixel = 0.025
+    cv = build_curve_volume(stack, volume_scale=(2.176, 2.176, 70.0), pixel_size_um=pixel)
+    for blur, worst in (("none", 0.5 * pixel * np.sqrt(2) + 1e-9), ("box", 0.2)):
+        mesh = curve_volume_to_mesh(cv, blur=blur)
+        v = mesh.vertices
+        off = []
+        for i, r in enumerate(radii[1:-1], start=1):
+            at = np.isclose(v[:, 2], (100 + i) * 0.07, rtol=0, atol=1e-6)
+            rim = np.hypot(v[at, 0] - 10.0, v[at, 1] - 12.0)
+            off.append(np.abs(rim - r).max())
+        if blur == "none":
+            assert max(off) <= worst, off
+        else:
+            assert min(off) > worst, off
+
+
+def test_an_unknown_blur_is_refused():
+    cv = build_curve_volume([ClosedCurveAnnotation(ring(1.0), [], z, z * 0.07) for z in (1, 2, 3)],
+                            volume_scale=(2.176, 2.176, 70.0), pixel_size_um=0.1)
+    with pytest.raises(ValueError, match="unknown blur"):
+        curve_volume_to_mesh(cv, blur="gauss")
+
+
+def test_outline_blur_reaches_a_closed_curve_build_and_its_key(c943):
+    """The render option ``curve_blur`` is how Closed curve contours its raster: the
+    box, MATLAB's, unless asked; another blur is another surface, under a key of its
+    own, and the box's key is the one every stored surface has (ground rule 12)."""
+    from sbfsem.service.facade import SbfsemService
+
+    service = SbfsemService(offline=True)
+    try:
+        def build(**options):
+            return service.build_mesh(c943, method="closedcurve", pixel_size_um=0.25, **options)
+
+        box, explicit = build(), build(curve_blur="box")
+        assert np.array_equal(box.vertices, explicit.vertices)
+        assert np.array_equal(box.faces, explicit.faces)
+        none = build(curve_blur="none")
+        assert len(none.faces) > len(box.faces)
+        assert "curve_raster" in box.meta and "curve_raster" not in none.meta
+        key = SbfsemService._options_key
+        assert "curve_blur" not in dict(key(SbfsemService._mesh_options(), "closedcurve"))
+        assert dict(key(SbfsemService._mesh_options(curve_blur="plane"), "closedcurve"))[
+            "curve_blur"] == "plane"
+        assert "curve_blur" not in dict(key(SbfsemService._mesh_options(curve_blur="none"), "hybrid"))
+    finally:
+        service.close()

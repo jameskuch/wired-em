@@ -451,6 +451,15 @@ and `curve_link_bridge_um`: `svc.build_mesh(c, method="closedcurve",
 pixel_size_um=0.25, curve_links_um=1.0, curve_tie_um=5.0)`. Hybrid reads the
 two bridges alone (its discs are the Cylinder build's, which ties its own pieces).
 
+**Outline blur** (`curve_blur`, 2.74.0). The raster is blurred before marching
+cubes at 0.5 as `volume.CURVE_BLURS` names: `box`, MATLAB's `smooth3` (3x3x3, the
+default everywhere), `plane` (3x3x1: within each section) or `none`. Pass it to
+`curve_volume_to_mesh(volume, blur="none")` and, when joining bodies, to
+`tie_bodies(..., blur="none")` with the same block cache; the service takes it as
+`curve_blur` (Closed curve alone: Hybrid's outline raster joins its one field
+with the box). Each blur's block-by-block contour is the whole run's marching
+cubes of the same blurred raster, bit for bit.
+
 **Curved links** (`curve_links.link_curves`). For every drawn link at least
 `min_step_um` long (3D distance between the disc centers): a cubic Hermite
 segment from the lower disc to the upper, its tangents Catmull-Rom's with chordal

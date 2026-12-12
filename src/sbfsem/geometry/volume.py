@@ -22,7 +22,8 @@ from .mesh import EMPTY_MESH, Mesh, concatenate
 
 log = logging.getLogger(__name__)
 
-__all__ = ["smooth_volume", "resize_volume", "volume_to_mesh", "curve_volume_to_mesh"]
+__all__ = ["CURVE_BLURS", "blur_volume", "smooth_volume", "resize_volume", "volume_to_mesh",
+           "curve_volume_to_mesh"]
 
 
 def smooth_volume(volume: np.ndarray, size: int = 3) -> np.ndarray:
@@ -35,6 +36,30 @@ def smooth_volume(volume: np.ndarray, size: int = 3) -> np.ndarray:
     the deployed box's 2 GiB cgroup ceiling meant kernel reclaim-stall (94 %
     memory pressure, a 24 s build crawling for half an hour), not speed.
     """
+    return uniform_filter(volume, size=size, mode="nearest", output=np.float32)
+
+
+#: How a closed-curve raster is blurred before marching cubes (the render option
+#: ``curve_blur``, 2.74.0), as the box filter's size along (row, column, section):
+#: ``box`` is MATLAB's ``smooth3``, three sections averaged at every voxel, so an
+#: outline that overlaps neither neighbor's is voted away and every outline is
+#: drawn as the mean of three; ``plane`` averages within each section only (the
+#: pixel steps), never across one; ``none`` contours the raster as drawn: each
+#: outline stands through its own section exactly, a step at every section.
+CURVE_BLURS: dict[str, tuple[int, int, int] | None] = {
+    "box": (3, 3, 3), "plane": (3, 3, 1), "none": None,
+}
+
+
+def blur_volume(volume: np.ndarray, blur: str = "box") -> np.ndarray:
+    """``volume`` (0/1 occupancy, axes row, column, section) as float32, blurred
+    as :data:`CURVE_BLURS` names: ``box`` is :func:`smooth_volume`."""
+    try:
+        size = CURVE_BLURS[blur]
+    except KeyError:
+        raise ValueError(f"unknown blur {blur!r}: one of {', '.join(CURVE_BLURS)}") from None
+    if size is None:
+        return np.asarray(volume).astype(np.float32)
     return uniform_filter(volume, size=size, mode="nearest", output=np.float32)
 
 
@@ -56,9 +81,11 @@ def volume_to_mesh(
     do_smooth: bool = True,
     resize: float = 1.0,
     cap: bool = True,
+    blur: str = "box",
 ) -> Mesh:
     """Marching-cubes surface of a binary or smoothed volume.
 
+    ``do_smooth`` blurs it first as ``blur`` says (:data:`CURVE_BLURS`).
     ``cap`` pads the volume with one empty voxel on every side so the surface is
     closed where the object touches the array boundary; MATLAB needed a separate
     ``isocaps`` call for this.
@@ -79,7 +106,7 @@ def volume_to_mesh(
     # float32 throughout: half the footprint of the old float64 promotion,
     # and each rebind drops the previous copy immediately.  Values are 0/1
     # occupancy (smoothed), so no precision is at stake.
-    data = smooth_volume(data) if do_smooth else data.astype(np.float32, copy=False)
+    data = blur_volume(data, blur) if do_smooth else data.astype(np.float32, copy=False)
     pad = 1 if cap else 0
     if pad:
         data = np.pad(data, pad, mode="constant", constant_values=0.0)
@@ -96,7 +123,7 @@ def volume_to_mesh(
 
 
 def curve_volume_to_mesh(curve_volume, *, cache: dict | None = None,
-                         dirty: set | None = None, **kwargs) -> Mesh:
+                         dirty: set | None = None, blur: str = "box", **kwargs) -> Mesh:
     """Marching cubes over a :class:`~sbfsem.geometry.closed_curve.CurveVolume`.
 
     The result is in microns, with the 100x rasterization factor that MATLAB
@@ -112,7 +139,9 @@ def curve_volume_to_mesh(curve_volume, *, cache: dict | None = None,
     the one :func:`volume_to_mesh` makes of the whole run, vertex for vertex
     and face for face, without the run's box ever being one array.
     ``kwargs`` (:func:`volume_to_mesh`'s ``level``, ``do_smooth``,
-    ``resize``, ``cap``) contour each run whole instead.
+    ``resize``, ``cap``) contour each run whole instead.  ``blur`` is how the
+    raster is blurred first (:data:`CURVE_BLURS`): MATLAB's 3x3x3 box unless
+    asked otherwise.
 
     ``cache`` (a dict) keeps every block's contour as it is made, keyed by its
     run's first slice and its block index; a later call with the same dict
@@ -121,6 +150,8 @@ def curve_volume_to_mesh(curve_volume, *, cache: dict | None = None,
     :func:`~sbfsem.geometry.curve_ties.tie_bodies`) costs only the blocks the
     drawing reached.  The mesh is the one a fresh call makes, vertex for vertex.
     """
+    if blur not in CURVE_BLURS:
+        raise ValueError(f"unknown blur {blur!r}: one of {', '.join(CURVE_BLURS)}")
     dz = float(curve_volume.spacing_um[2])
     dense = curve_volume.dense() if kwargs else None
     runs = curve_volume.runs()
@@ -136,13 +167,14 @@ def curve_volume_to_mesh(curve_volume, *, cache: dict | None = None,
                 dense[:, :, start:stop],
                 spacing=curve_volume.spacing_um,
                 origin=origin,
+                blur=blur,
                 **kwargs,
             ))
         else:
             parts.append(_contour_run(curve_volume, start, stop, blocks[i],
                                       spacing=curve_volume.spacing_um, origin=origin,
                                       block=CONTOUR_BLOCK, progress=progress,
-                                      cache=cache, dirty=dirty))
+                                      cache=cache, dirty=dirty, blur=blur))
     if not kwargs:
         report("contouring outlines", progress[1], progress[1])
     parts = [part for part in parts if not part.is_empty]
@@ -168,10 +200,11 @@ _CUBE_CORNERS = np.array([(0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0),
 def _contour_run(curve_volume, start: int, stop: int, blocks: np.ndarray, *, spacing,
                  origin, level: float = 0.5, block: int = CONTOUR_BLOCK,
                  progress: list[int] | None = None, cache: dict | None = None,
-                 dirty: set | None = None) -> Mesh:
+                 dirty: set | None = None, blur: str = "box") -> Mesh:
     """``volume_to_mesh`` of slices ``start:stop``, computed block by block.
 
-    The whole run would be: smooth (3x3x3 box, edges clamped), pad one empty
+    The whole run would be: smooth (3x3x3 box, edges clamped; or as ``blur``
+    says, :data:`CURVE_BLURS`), pad one empty
     voxel all round, marching cubes, shift back by the pad.  Here each block
     of ``block`` cubes reads the occupancy it needs plus one voxel of halo
     (clamped at the run's edges as the box filter clamps them), smooths
@@ -202,7 +235,7 @@ def _contour_run(curve_volume, start: int, stop: int, blocks: np.ndarray, *, spa
         if cache is not None and key in cache and not (dirty and key in dirty):
             piece = cache[key]
         else:
-            piece = _contour_block(curve_volume, start, n, b * block, block, level)
+            piece = _contour_block(curve_volume, start, n, b * block, block, level, blur)
             if cache is not None:
                 cache[key] = piece
         if piece is not None:
@@ -287,7 +320,7 @@ def _blocks_to_contour(curve_volume, start: int, stop: int, block: int) -> np.nd
 
 
 def _contour_block(curve_volume, start: int, n: np.ndarray, s: np.ndarray, block: int,
-                   level: float):
+                   level: float, blur: str = "box"):
     """One block's vertices (placed in the run, :func:`_place`), their edge
     keys, its faces, and each face's cube; ``None`` without a surface.
 
@@ -298,7 +331,7 @@ def _contour_block(curve_volume, start: int, n: np.ndarray, s: np.ndarray, block
     occupied = curve_volume.gather(index[0], index[1], start + index[2])
     if not occupied.any():
         return None
-    field = smooth_volume(occupied)[1:-1, 1:-1, 1:-1]
+    field = blur_volume(occupied, blur)[1:-1, 1:-1, 1:-1]
     del occupied
     for d in range(3):
         # The pad: sample 0 and sample n + 1 are empty.

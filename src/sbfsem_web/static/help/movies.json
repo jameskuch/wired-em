@@ -445,6 +445,50 @@
    "1"
   ]
  },
+ "curve_blur": {
+  "key": "curve_blur",
+  "variant": null,
+  "image": "curve_blur.webp",
+  "frames": 3,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, 3 µm of the soma's traced wall, close up",
+  "values": [
+   "box",
+   "plane",
+   "none"
+  ],
+  "faces": [
+   3376064,
+   3951718,
+   3954036
+  ],
+  "seconds": [
+   10.8,
+   11.3,
+   11.3
+  ],
+  "deviation_um": [
+   0.059,
+   0.037,
+   0.036
+  ],
+  "less": "each outline averaged with the sections either side: smooth, off the tracing",
+  "more": "each outline through its own section, as traced: a step at every section",
+  "technique": "Closed curve",
+  "techniques": [
+   "closedcurve"
+  ],
+  "technique_names": [
+   "Closed curve"
+  ],
+  "label": "Outline blur",
+  "labels": [
+   "across 3 sections",
+   "within each section",
+   "none"
+  ]
+ },
  "curve_bridge_um": {
   "key": "curve_bridge_um",
   "variant": null,

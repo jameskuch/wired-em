@@ -34,7 +34,7 @@ const BASELINE_KEYS = [
   'voxel2_um', 'voxel2_faces', 'voxel2_blend_um', 'exact_tube_deg', 'tube_depth_um', 'conv_support', 'ultra_soma',
   'ultra_smooth',
   'ultra_lambda', 'ultra_inflate', 'meshlab', 'meshlab_edge_um', 'meshlab_fraction',
-  'meshlab_depth', 'reduce_fraction', 'pixel_size_um', 'curve_avg_discs', 'curve_avg_paths',
+  'meshlab_depth', 'reduce_fraction', 'pixel_size_um', 'curve_blur', 'curve_avg_discs', 'curve_avg_paths',
   'surface_smooth_um', 'curve_links_um', 'curve_tie_um', 'curve_bridge_um', 'curve_link_bridge_um',
   'poisson_um', 'poisson_weight', 'poisson_faces', 'color_by_strata', 'clip_ipl', 'keep_above',
 ];
@@ -52,8 +52,9 @@ const BASELINE_KEYS = [
 // joined the keys (2.9.0: d6b841e4..., then 902aab8c...), and Exact tubes after it
 // (cf4ebfd0...), and Tube depth after that (2.49.0: 855d7559...), and Screened Poisson's
 // Detail, Fit and Face cap (2.55.0), and when the app kept six techniques and read the rest
-// as Voxel remesh (2.57.0: only method and pathway changed, on 4,308 of the 5,000 inputs).
-const GOLDEN = '41c914349c76a1a838d62f47f8e5386a10cdc35da8418b4c00d5404fa12d231a';
+// as Voxel remesh (2.57.0: only method and pathway changed, on 4,308 of the 5,000 inputs),
+// and when Closed curve's Outline blur joined the keys (2.74.0: 84a37bb9...; 41c91434... before it).
+const GOLDEN = '84a37bb93c8890916dd0eef11add266081928fbb237e2f7ccac0022984b704ac';
 
 function mulberry32(a) {
   return () => {
@@ -103,7 +104,9 @@ test('DEFAULT_RENDER has the old 29 keys in the old order with the six closed-cu
   assert.ok(Object.isFrozen(DEFAULT_RENDER));
   // A blank Clip IPL is `undefined`, and the key is there (the signature lists it).
   assert.ok('clip_ipl' in DEFAULT_RENDER && DEFAULT_RENDER.clip_ipl === undefined);
-  assert.equal(Object.keys(normalizeRender({})).length, 41);
+  assert.equal(Object.keys(normalizeRender({})).length, 42);
+  // Outline blur (2.74.0) starts at MATLAB's box, as every surface before it was built.
+  assert.equal(DEFAULT_RENDER.curve_blur, 'box');
   // The averaging and the curved links are off until asked for, the viewer joins a Closed
   // curve surface's bodies up to 5 um apart (2.6.2; the API joins none), and the bridges
   // reach as far as they did when they were constants.
@@ -171,10 +174,10 @@ test('the bounds are the old twenty-one and the six closed-curve ones, with the 
 });
 
 test('the key lists the app uses are derived from the schema', () => {
-  assert.equal(ro.TECH_KNOBS.length, 35);
+  assert.equal(ro.TECH_KNOBS.length, 36);
   assert.equal(ro.TECH_KNOBS[0], 'smooth_iterations');
   assert.equal(ro.TECH_KNOBS.at(-1), 'poisson_faces');
-  assert.equal(ro.MESH_OPTION_KEYS.length, 38);
+  assert.equal(ro.MESH_OPTION_KEYS.length, 39);
   assert.ok(ro.MESH_OPTION_KEYS.includes('method') && !ro.MESH_OPTION_KEYS.includes('clip_ipl'));
   assert.deepEqual(ro.EXPORT_KEYS, ro.MESH_OPTION_KEYS);
   assert.ok(ro.EXPORT_KEYS.includes('pixel_size_um'));
@@ -331,6 +334,9 @@ test('knobSummary names the parameters of the technique in use, and only those',
     ['Outline detail 0.25', 'Smooth discs ×r 0', 'Smooth outlines µm 0', ...reaches]);
   assert.deepEqual(knobSummary({ method: 'closedcurve', pixel_size_um: 0.1, curve_avg_discs: 0.5, curve_avg_paths: 0.25 }),
     ['Outline detail 0.1', 'Smooth discs ×r 0.5', 'Smooth outlines µm 0.25', ...reaches]);
+  // Outline blur (2.74.0) only away from the box.
+  assert.deepEqual(knobSummary({ method: 'closedcurve', pixel_size_um: 0.1, curve_blur: 'none' }),
+    ['Outline detail 0.1', 'Outline blur none', 'Smooth discs ×r 0', 'Smooth outlines µm 0', ...reaches]);
   assert.deepEqual(knobSummary({ method: 'closedcurve', pixel_size_um: 0.1, curve_links_um: 1, curve_tie_um: 2 }),
     ['Outline detail 0.1', 'Smooth discs ×r 0', 'Smooth outlines µm 0', 'Curve links µm 1', 'Join gaps µm 2',
       'Bridge skips µm 1', 'Follow links µm 5']);
@@ -369,14 +375,14 @@ test('visibleKeys lists the controls a state shows, in schema order', () => {
 // -- the form builder's pure decisions (renderform.js) ----------------------------
 const form = await load('renderform.js');
 
-test('describeControls: what each of the 27 fields is made of', () => {
+test('describeControls: what each of the 28 fields is made of', () => {
   // 38 until 2.57.0, which retired eleven with their techniques; Method and Pathway are
-  // built and never shown (the technique picker sets them).
+  // built and never shown (the technique picker sets them); Outline blur joined in 2.74.0.
   const ui = RENDER_FIELDS.filter((f) => f.ui);
-  assert.equal(ui.length, 27);
+  assert.equal(ui.length, 28);
   const spec = (key) => form.describeControls(ui.find((f) => f.key === key));
   const tags = ui.map((f) => form.describeControls(f).map((s) => s.tag).join('+'));
-  assert.equal(tags.filter((t) => t === 'select').length, 4);          // the enums
+  assert.equal(tags.filter((t) => t === 'select').length, 5);          // the enums
   assert.equal(tags.filter((t) => t === 'input+output').length, 1);    // Decimate
   assert.equal(tags.filter((t) => t === 'input+select').length, 2);    // Clip IPL, Outline detail
   assert.equal(tags.filter((t) => t === 'input').length, 20);

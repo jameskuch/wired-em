@@ -70,7 +70,7 @@ def tie_radius_um(pixel_um: float) -> float:
 
 
 def tie_bodies(volume: CurveVolume, mesh: Mesh, max_um: float, *,
-               cache: dict | None = None) -> tuple[Mesh, int]:
+               cache: dict | None = None, blur: str = "box") -> tuple[Mesh, int]:
     """``mesh`` (the contour of ``volume``) with its separate bodies up to
     ``max_um`` apart joined, and how many ties that took.
 
@@ -83,7 +83,8 @@ def tie_bodies(volume: CurveVolume, mesh: Mesh, max_um: float, *,
     the mesh comes back as it was.  ``cache`` is the block cache ``mesh``
     was contoured with (:func:`~sbfsem.geometry.volume.curve_volume_to_mesh`):
     with it only the blocks the ties reach are contoured again, and the mesh
-    is the same.
+    is the same.  ``blur`` is the one ``mesh`` was contoured with
+    (:data:`~sbfsem.geometry.volume.CURVE_BLURS`).
     """
     if max_um <= 0 or mesh.is_empty:
         return mesh, 0
@@ -108,7 +109,7 @@ def tie_bodies(volume: CurveVolume, mesh: Mesh, max_um: float, *,
     for start, k, r0, c0, m in strokes:
         volume._paint(k, r0, c0, m, code)
         dirty |= blocks_touched(start, (k, k), (r0, r0 + m.shape[0] - 1), (c0, c0 + m.shape[1] - 1))
-    return curve_volume_to_mesh(volume, cache=cache, dirty=dirty), ties
+    return curve_volume_to_mesh(volume, cache=cache, dirty=dirty, blur=blur), ties
 
 
 def _gaps(volume: CurveVolume, pieces: list[Mesh], max_um: float) -> list[tuple[np.ndarray, np.ndarray]]:

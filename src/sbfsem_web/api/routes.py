@@ -911,6 +911,7 @@ def mesh_params(
     curve_bridge_um: float = Query(1.0, ge=0, le=10),
     curve_link_bridge_um: float = Query(5.0, ge=0, le=50),
     curve_tie_um: float = Query(0.0, ge=0, le=20),
+    curve_blur: str = Query("box", pattern="^(box|plane|none)$"),
     surface_smooth_um: float = Query(0.0, ge=0, le=2),
     poisson_um: float = Query(0.0, ge=0, le=1.0),
     poisson_weight: float = Query(4.0, ge=0, le=32.0),
@@ -934,6 +935,7 @@ def mesh_params(
         "curve_bridge_um": curve_bridge_um,
         "curve_link_bridge_um": curve_link_bridge_um,
         "curve_tie_um": curve_tie_um,
+        "curve_blur": curve_blur,
         "surface_smooth_um": surface_smooth_um,
         "poisson_um": poisson_um,
         "poisson_weight": poisson_weight,
@@ -1374,6 +1376,7 @@ class MeshOptionsBody(BaseModel):
     curve_bridge_um: float = Field(default=1.0, ge=0, le=10)
     curve_link_bridge_um: float = Field(default=5.0, ge=0, le=50)
     curve_tie_um: float = Field(default=0.0, ge=0, le=20)
+    curve_blur: str = Field(default="box", pattern="^(box|plane|none)$")
     surface_smooth_um: float = Field(default=0.0, ge=0, le=2)
     poisson_um: float = Field(default=0.0, ge=0, le=1.0)
     poisson_weight: float = Field(default=4.0, ge=0, le=32.0)
@@ -2429,6 +2432,7 @@ def _geometry_options(
     curve_bridge_um: float = Query(1.0, ge=0, le=10),
     curve_link_bridge_um: float = Query(5.0, ge=0, le=50),
     curve_tie_um: float = Query(0.0, ge=0, le=20),
+    curve_blur: str = Query("box", pattern="^(box|plane|none)$"),
     surface_smooth_um: float = Query(0.0, ge=0, le=2),
     poisson_um: float = Query(0.0, ge=0, le=1.0),
     poisson_weight: float = Query(4.0, ge=0, le=32.0),
@@ -2459,7 +2463,7 @@ def _geometry_options(
         "curve_avg_discs": curve_avg_discs, "curve_avg_paths": curve_avg_paths,
         "curve_links_um": curve_links_um, "curve_bridge_um": curve_bridge_um,
         "curve_link_bridge_um": curve_link_bridge_um, "curve_tie_um": curve_tie_um,
-        "surface_smooth_um": surface_smooth_um,
+        "curve_blur": curve_blur, "surface_smooth_um": surface_smooth_um,
         "poisson_um": poisson_um, "poisson_weight": poisson_weight,
         "poisson_faces": poisson_faces,
     }
