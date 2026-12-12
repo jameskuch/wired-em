@@ -247,6 +247,13 @@ MOVIES: tuple[Movie, ...] = (
           labels=("0 (none)", "1"),
           less="a skipped section is a gap: the outlines either side stay apart",
           more="a skip this short is filled between the outlines either side"),
+    # Follow links µm (2.62.0, asked for 2026-12-12): c1178's two disc links across the
+    # 22 untraced sections 916 to 935, 1.98 µm in Z, the longest of its skips; any setting
+    # under 1.98 drops them as 0 does here.
+    Movie("curve_link_bridge_um", "c1178-links", (0.0, 5.0), {**CC, "pixel_size_um": 0.1},
+          labels=("0 (none)", "5"),
+          less="a link across untraced sections is not drawn: the process stops either side",
+          more="each link drawn through the untraced sections, joining the pieces"),
     # Screened Poisson (2.55.0): its finest cell, its fit to the annotations, its triangles.
     Movie("poisson_um", "c1178-left", (0.4, 0.2, 0.1, 0.0), PO,
           labels=("0.4", "0.2", "0.1", "0 (automatic)"),

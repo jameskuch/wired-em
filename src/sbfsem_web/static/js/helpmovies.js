@@ -24,6 +24,24 @@ export const IMAGE_BASE = '/static/help/';
 /** How long a frame shows, and the cross-fade into the next, in ms. */
 export const FRAME_MS = 1500;
 export const FADE_MS = 380;
+/**
+ * The widths a movie's picture is tried at, as a share of the help's, when the help
+ * with it is taller than the window (the render options' own window, a narrow one
+ * column wide): a smaller picture before none.  It was dropped at once until 2.62.0,
+ * and a person read the help that had lost it as an option with no picture.  0.55 of
+ * 316 px is 174 × 98, which still shows the surface.
+ */
+export const MOVIE_SHRINK = [0.85, 0.7, 0.55];
+
+/** Draw the picture of the movie in `movieEl` at `share` of its width (1: as built). */
+export function setMovieWidth(movieEl, share) {
+  const pic = movieEl?.querySelector?.('.hm-stage, .hm-strip');
+  if (!pic) return false;
+  const whole = !(share > 0 && share < 1);
+  pic.style.width = whole ? '' : `${Math.round(share * 1000) / 10}%`;
+  pic.style.marginInline = whole ? '' : 'auto';
+  return true;
+}
 
 let manifest = null;
 let loading = null;

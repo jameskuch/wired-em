@@ -166,6 +166,39 @@
   "more": "a skip this short is filled between the outlines either side",
   "technique": "Closed curve volume"
  },
+ "curve_link_bridge_um": {
+  "key": "curve_link_bridge_um",
+  "variant": null,
+  "image": "curve_link_bridge_um.webp",
+  "frames": 2,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, two links across 22 untraced sections, from above",
+  "label": "Follow links µm",
+  "values": [
+   0.0,
+   5.0
+  ],
+  "labels": [
+   "0 (none)",
+   "5"
+  ],
+  "faces": [
+   1094596,
+   1108520
+  ],
+  "seconds": [
+   4.7,
+   4.5
+  ],
+  "deviation_um": [
+   0.069,
+   0.07
+  ],
+  "less": "a link across untraced sections is not drawn: the process stops either side",
+  "more": "each link drawn through the untraced sections, joining the pieces",
+  "technique": "Closed curve volume"
+ },
  "curve_links_um": {
   "key": "curve_links_um",
   "variant": null,

@@ -1456,9 +1456,11 @@ in words, what the smallest and the largest value do, and what the frame's build
 measured: its triangles, its build time and its mean distance from the annotations.
 The words below are the help as before, with the values that suit each volume and
 Outline detail. With *reduce motion* set in the system, the frames are shown side by side,
-still. Smooth discs has a movie of its own for Closed curve. The movies are made by
-`tools/help_movies.py` from Temporal c118 and Inferior c1178, and made again with it
-when a technique changes how it builds.
+still. In a window too short for the movie and the words (the render options' own
+window, made small), the movie is drawn smaller, down to a little over half its width,
+and left out only when even that will not fit. Smooth discs has a movie of its own
+for Closed curve. The movies are made by `tools/help_movies.py` from Temporal c118
+and Inferior c1178, and made again with it when a technique changes how it builds.
 
 ### Averaging out the staircase (Closed curve)
 

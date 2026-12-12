@@ -140,6 +140,23 @@ test('with reduced motion the frames are a still strip', () => {
   assert.ok(byClass(el, 'hm-thumb-label')[3].className.includes('now'));
 });
 
+test('a movie too tall for the window is drawn smaller, centered, before it is dropped', () => {
+  // 2.62.0: in the render options' own window a long help dropped its movie outright.
+  const { el, stop } = M.buildMovie(movie(), { doc: fakeDoc() });
+  stop();
+  const stage = byClass(el, 'hm-stage')[0];
+  el.querySelector = (sel) => (sel === '.hm-stage, .hm-strip' ? stage : null);
+  assert.deepEqual(M.MOVIE_SHRINK, [...M.MOVIE_SHRINK].sort((a, b) => b - a), 'tried largest first');
+  assert.ok(M.MOVIE_SHRINK.every((s) => s > 0 && s < 1));
+  assert.ok(M.setMovieWidth(el, 0.7));
+  assert.equal(stage.style.width, '70%');
+  assert.equal(stage.style.marginInline, 'auto');
+  M.setMovieWidth(el, 1);
+  assert.equal(stage.style.width, '', 'whole again');
+  assert.equal(M.setMovieWidth({ querySelector: () => null }, 0.7), false);
+  assert.equal(M.setMovieWidth(null, 0.7), false);
+});
+
 test('the manifest shipped with the page is whole', () => {
   if (!fs.existsSync(manifestPath)) return;
   const doc = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));

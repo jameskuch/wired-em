@@ -10,7 +10,9 @@
 
 import { helpLayouts, pickHelpLayout } from './appcore.js';
 import { buildFigure } from './helpfigures.js';
-import { buildMovie, loadMovies, movieFor, movieManifest } from './helpmovies.js';
+import {
+  MOVIE_SHRINK, buildMovie, loadMovies, movieFor, movieManifest, setMovieWidth,
+} from './helpmovies.js';
 
 const HELP_DELAY_MS = 900;
 
@@ -103,8 +105,15 @@ class Hover {
     });
     let layout = fit();
     // A window too small for the movie and the words (the render options' own
-    // window, made small): the words alone, before a panel that scrolls, which
-    // has to take the pointer and then covers the controls under it.
+    // window): the movie drawn smaller, then the words alone, before a panel that
+    // scrolls, which has to take the pointer and then covers the controls under it.
+    if (!layout.fits && movie) {
+      for (const share of MOVIE_SHRINK) {
+        setMovieWidth(movie.el, share);
+        layout = fit();
+        if (layout.fits) break;
+      }
+    }
     if (!layout.fits && movie) {
       movie.stop();
       movie.el.remove();
