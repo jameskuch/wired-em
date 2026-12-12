@@ -195,7 +195,8 @@ if [[ ! -x "$VENV_DIR/bin/python" ]]; then
 fi
 # setuptools and wheel in the venv itself let --quick build the package without
 # an isolated build environment, which pip would otherwise fetch them into.
-"$VENV_DIR/bin/pip" install --quiet --upgrade pip wheel "setuptools>=68"
+# 77 or later: pyproject.toml's license is an SPDX string (`license = "MIT"`).
+"$VENV_DIR/bin/pip" install --quiet --upgrade pip wheel "setuptools>=77"
 # Install from inside the directory. `pip install "/abs/path[web]"` exits 0 and
 # installs nothing -- pip parses the brackets as a requirement extra on a name
 # it cannot resolve and gives up silently. `cd` + ".[web]" is the form that
