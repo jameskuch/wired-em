@@ -47,9 +47,11 @@ import json
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any
 
 __all__ = [
+    "MOST_ACCURATE",
     "FIELDS",
     "FAMILIES",
     "LEVELS",
@@ -72,6 +74,7 @@ __all__ = [
     "field_state",
     "help_for",
     "match_preset",
+    "most_accurate",
     "option_text",
     "fixture_source",
     "js_source",
@@ -1164,6 +1167,64 @@ def technique_table() -> dict[str, dict[str, Any]]:
     }
 
 
+# -- the most accurate render -------------------------------------------------
+#: The render the app builds closest to the annotations, whatever it costs
+#: (2.68.0): the Expert level's Most accurate button writes it into the render
+#: panel over the app's defaults (:func:`most_accurate`), and ``sbfsem-measure``
+#: names it ``accurate``.  It sets every option Screened Poisson reads:
+#:
+#: * Fit α at its most (32), so the solve is held to the annotations' points as
+#:   hard as the panel allows: 0 is unscreened Poisson, which averages them;
+#: * the automatic Detail (half the radius of the thinnest 2 % of processes, at
+#:   most 0.1 µm, coarser only past the solver's 3 million triangles) and no Face
+#:   cap, so nothing is decimated away;
+#: * Bridge skips and Follow links at the app's 1 and 5 µm, which join a cell's
+#:   pieces across skipped sections without moving an outline;
+#: * nothing that moves an annotation or smooths the surface (Smooth discs, Smooth
+#:   outlines, Smooth surface, Curve links, Tube depth 0) and no Finish, which would
+#:   remesh the surface it fitted.
+#:
+#: Measured with ``sbfsem-measure`` (2.66.0), the mean distance from the
+#: annotations' rims to the surface, and how many pieces: RC1 c9025 (12 discs,
+#: 2,634 traced outlines) 0.018 µm, 1 piece, against 0.020 at Fit α 4 and the Face
+#: cap 1,000,000, 0.041 for Closed curve at 0.035 µm, and 0.041 in 20 pieces at
+#: Fit α 0; no outline more than 0.25 µm off, where Closed curve left 285 (its
+#: 3×3×3 smoothing of the raster votes across three sections).  Against Fit α 4
+#: with the Face cap 1,000,000, the same distance on RPC1 c262 went from 0.024 to
+#: 0.018 µm, Inferior c1178 0.055 to 0.043 and c943 (discs only) 0.069 to 0.067,
+#: in about the same time (20, 20 and 2.6 s here).  The options the
+#: technique does not read are left at the app's defaults; those of the view
+#: (Clip IPL) are the panel's own.
+MOST_ACCURATE: Mapping[str, Any] = MappingProxyType({
+    "method": "poisson",
+    "pathway": "original",
+    "poisson_weight": 32.0,
+    "poisson_um": 0.0,
+    "poisson_faces": 0,
+    "curve_bridge_um": 1.0,
+    "curve_link_bridge_um": 5.0,
+    "curve_avg_discs": 0.0,
+    "curve_avg_paths": 0.0,
+    "surface_smooth_um": 0.0,
+    "curve_links_um": 0.0,
+    "tube_depth_um": 0.0,
+    "meshlab": "none",
+})
+
+
+def most_accurate(current: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Every render option for the most accurate render: the app's defaults,
+    the view's options from ``current`` (the panel as it stands), and
+    :data:`MOST_ACCURATE` over them.  ``renderpanel.js``'s ``mostAccurateRender``
+    does the same in the browser."""
+    options = app_defaults()
+    for f in FIELDS:
+        if f.scope == "view" and current is not None and f.key in current:
+            options[f.key] = current[f.key]
+    options.update(MOST_ACCURATE)
+    return options
+
+
 # -- when a field applies ---------------------------------------------------
 @dataclass(frozen=True)
 class FieldState:
@@ -1425,6 +1486,11 @@ def js_source() -> str:
         lines.append("  " + json.dumps(p.to_js(), ensure_ascii=False) + ",")
     lines += [
         "];",
+        "",
+        "// The most accurate render the app builds (2.68.0): the Expert level's Most accurate",
+        "// button writes it over the app's defaults (renderpanel.js mostAccurateRender).",
+        "export const RENDER_MOST_ACCURATE = "
+        + json.dumps(_plain(dict(MOST_ACCURATE)), ensure_ascii=False) + ";",
         "",
         "// The techniques retired from the app (2.57.0): a render that names one loads",
         "// as Voxel remesh, and these name what it was.",

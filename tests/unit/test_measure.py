@@ -76,8 +76,10 @@ def test_techniques_are_the_apps_presets_and_keep_their_old_meanings():
             "method": "cylinder", "pathway": "voxel2", "meshlab": mode}
     # Screened Poisson from the annotations (2.55.0) reads no pathway.
     assert technique_options("poisson") == {"method": "poisson", "pathway": "original"}
+    # The Expert level's Most accurate button (2.68.0), every option it sets.
+    assert technique_options("accurate")["poisson_weight"] == 32
     assert set(measure.TECHNIQUES) == set(PINNED_TECHNIQUES) | {
-        "voxel2_iso", "voxel2_qem", "voxel2_poisson", "poisson"}
+        "voxel2_iso", "voxel2_qem", "voxel2_poisson", "poisson", "accurate"}
 
 
 def test_measure_render_reports_every_number(c943):

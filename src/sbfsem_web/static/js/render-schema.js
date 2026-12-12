@@ -79,6 +79,10 @@ export const RENDER_PRESETS = [
   {"id": "tube", "label": "Tube (curveToMesh)", "short": null, "method": "curvemesh", "pathway": "original", "family": "matlab", "set": {}, "requires": null, "also": []},
 ];
 
+// The most accurate render the app builds (2.68.0): the Expert level's Most accurate
+// button writes it over the app's defaults (renderpanel.js mostAccurateRender).
+export const RENDER_MOST_ACCURATE = {"method": "poisson", "pathway": "original", "poisson_weight": 32, "poisson_um": 0, "poisson_faces": 0, "curve_bridge_um": 1, "curve_link_bridge_um": 5, "curve_avg_discs": 0, "curve_avg_paths": 0, "surface_smooth_um": 0, "curve_links_um": 0, "tube_depth_um": 0, "meshlab": "none"};
+
 // The techniques retired from the app (2.57.0): a render that names one loads
 // as Voxel remesh, and these name what it was.
 export const RENDER_RETIRED = [

@@ -11,6 +11,7 @@
 
 import {
   RENDER_FIELDS, RENDER_LEVELS, RENDER_STEPS, RENDER_LAYOUT, RENDER_FAMILIES, RENDER_PRESETS,
+  RENDER_MOST_ACCURATE, RENDER_REQUIRES,
 } from './render-schema.js';
 import { FIELD_BY_KEY, DEFAULT_RENDER, fieldState, normalizeRender } from './renderoptions.js';
 
@@ -256,4 +257,59 @@ export function techniqueGroups() {
   return RENDER_FAMILIES
     .map(([id, label]) => [label, RENDER_PRESETS.filter((p) => p.family === id)])
     .filter(([, presets]) => presets.length);
+}
+
+// -- the most accurate render (2.68.0) -------------------------------------------
+/** The level whose foot holds the Most accurate button: Expert. */
+export const MOST_ACCURATE_LEVEL = RENDER_LEVELS.indexOf('Expert');
+
+/** The options of the view (Clip IPL ...): they change what is drawn, not the surface. */
+const VIEW_KEYS = RENDER_FIELDS.filter((f) => f.scope === 'view').map((f) => f.key);
+
+/**
+ * The panel's options set to the most accurate render the app builds: the app's
+ * defaults, the view's options as `current` has them, and RENDER_MOST_ACCURATE
+ * (render_schema.py MOST_ACCURATE) over them, so every option is set and none
+ * the user saved for Screened Poisson leaks in.  render_schema.most_accurate
+ * does the same on the server's side.
+ */
+export function mostAccurateRender(current = {}) {
+  const view = Object.fromEntries(VIEW_KEYS
+    .filter((k) => current && current[k] !== undefined).map((k) => [k, current[k]]));
+  return normalizeRender({ ...DEFAULT_RENDER, ...view, ...RENDER_MOST_ACCURATE });
+}
+
+/**
+ * Whether `options` already build the most accurate render: every option it
+ * sets is as it sets it (the ones Screened Poisson does not read may differ).
+ */
+export function isMostAccurate(options) {
+  const want = mostAccurateRender(options);
+  const o = normalizeRender(options);
+  return Object.keys(RENDER_MOST_ACCURATE).every((k) => sameValue(o[k], want[k]));
+}
+
+/**
+ * The button as it should be: shown at Expert only, disabled where the server
+ * has no MeshLab (Screened Poisson's solver is MeshLab's), and its help.
+ */
+export function mostAccurateButton(level, ctx = {}, options = null) {
+  const off = !!ctx.meshlabOff;
+  const done = !off && options !== null && isMostAccurate(options);
+  const help = off
+    ? `Most accurate builds with Screened Poisson: ${RENDER_REQUIRES.meshlab}`
+    : 'Sets every render option for the surface closest to the annotations, whatever it '
+      + 'costs: Screened Poisson, Fit α 32, the automatic Detail with no Face cap, Bridge '
+      + 'skips 1 µm and Follow links 5 µm, and nothing that moves an annotation or smooths '
+      + 'the surface (Smooth discs, Smooth outlines, Smooth surface, Curve links and Tube '
+      + 'depth 0, Finish none). Clip IPL is left as it is. Apply builds it. On RC1 c9025 '
+      + '(2,634 traced outlines) it lies 0.018 µm from the outlines on average, in one '
+      + 'piece, with no outline more than 0.25 µm off, where Closed curve at 0.035 µm lies '
+      + '0.041 µm off and leaves 285 outlines more than 0.25 µm off; it took 30 s here, and '
+      + 'draws up to about 4 million triangles.'
+      + (done ? ' The panel is set to it now.' : '');
+  return {
+    hidden: level !== MOST_ACCURATE_LEVEL, disabled: off, done, help,
+    label: done ? 'Most accurate ✓' : 'Most accurate',
+  };
 }

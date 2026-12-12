@@ -164,6 +164,10 @@ own, and a slow build is held back by a gate on ``api.mesh`` rather than waited 
   drawn with other settings and marked auto, and after a reload and Restore it still is, with the settings it asked
   for kept; Show synapses asks for each shown type once, and the skeleton shown and hidden draws the markers again
   without asking; Import of a workspace from a newer build is refused with a reason and the cell stays.
+* ``accurate`` -- the Expert level's Most accurate button (2.68.0), on c943: hidden at Simple, beside Reset to
+  default at Expert; from Closed curve with the MeshLab finish a click sets Screened Poisson, Fit α 32, automatic
+  Detail, no Face cap and no finish, reads Most accurate ✓ and builds nothing; Apply builds the cell with it; a
+  change to an option it sets takes the ✓ off.
 * ``narrow`` -- an annotation selected on a narrow window (Inferior Monkey c1178, Location 1557441): at 480 and
   768 px, light and dark, the page does not scroll sideways (106 and 124 px did in 2.23.0, 2026-10-20), the readout
   keeps to its column, wrapping the cell and its µm and the Location ID and its volume onto lines of their own, the
@@ -5654,6 +5658,65 @@ def download(c: Chrome, r: Report, ctx):
     c.send('Network.disable')
 
 
+def accurate(c: Chrome, r: Report, ctx):
+    r.start("accurate: Expert's Most accurate button sets every render option, and Apply builds it")
+    boot(c, ctx.url)
+    _dismiss_offer(c)
+    key = load(c, ctx.cell)
+    k = json.dumps(key)
+    select_only(c, [key])
+    button = "document.getElementById('rp-accurate')"
+    js(c, "(document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click(), "
+          "document.querySelector('[data-level-pick]').click())")
+    c.settle(1)
+    r.check('at Simple the button is not there', js(c, f'{button}.hidden') is True)
+    js(c, "document.querySelector('[data-level-pick]:last-child').click()")
+    c.settle(1)
+    shown = js(c, f"""(() => {{ const b = {button}; const box = b.getBoundingClientRect();
+        const reset = document.getElementById('rp-reset');
+        const panel = document.getElementById('panel-render').getBoundingClientRect();
+        const foot = [...document.querySelectorAll('#panel-render .rp-foot button')].filter((x) => x.offsetParent);
+        return {{ hidden: b.hidden, disabled: b.disabled, text: b.textContent, help: b.dataset.help || '',
+                  row: b.parentElement === reset.parentElement && foot.at(-1) === b
+                    && box.top >= reset.getBoundingClientRect().top - 2,
+                  inside: box.left >= panel.left - 1 && box.right <= panel.right + 1, w: box.width }}; }})()""")
+    r.check('at Expert it is the panel\'s last button, beside or under Reset to default, enabled, with help that says what it sets',
+            not shown['hidden'] and not shown['disabled'] and shown['row'] and shown['inside'] and shown['w'] > 20
+            and shown['text'] == 'Most accurate' and 'Fit α 32' in shown['help'], shown)
+    # A panel far from it: Closed curve with the MeshLab finish, the user's screenshot.
+    set_control(c, 'render-method', 'closedcurve')
+    set_control(c, 'meshlab-mode', 'isotropic')
+    method_before = js(c, f'{STATE}.neurons.get({k}).render.method')
+    x, y, *_ = c.center('#rp-accurate')
+    c.click(x, y)
+    c.settle(1)
+    got = js(c, """(() => { const v = (id) => { const e = document.getElementById(id); return e ? e.value : null; };
+        return { method: v('render-method'), weight: v('poisson-weight'), um: v('poisson-um'),
+                 faces: v('poisson-faces'), meshlab: v('meshlab-mode'),
+                 technique: v('rp-technique'), text: document.getElementById('rp-accurate').textContent,
+                 status: document.getElementById('status').textContent }; })()""")
+    r.check('a click sets Screened Poisson, Fit α 32, automatic Detail, no Face cap and no finish',
+            got['method'] == 'poisson' and float(got['weight']) == 32 and float(got['um'] or 0) == 0
+            and float(got['faces']) == 0 and got['meshlab'] == 'none' and got['technique'] == 'poisson', got)
+    r.check('the button then reads Most accurate ✓, and the status says Apply builds it',
+            got['text'] == 'Most accurate ✓' and 'Apply builds it' in got['status'], got)
+    r.check('it builds nothing by itself',
+            js(c, f'{STATE}.neurons.get({k}).render.method') == method_before, method_before)
+    mesh = f'window.sbfsem.renderer.meshes.get({k})?.uuid ?? null'
+    old_mesh = js(c, mesh)
+    js(c, "document.getElementById('apply-selected').click()")
+    built = c.wait_for(f"{STATE}.neurons.get({k}).render.method === 'poisson' "
+                       f"&& ({mesh}) !== null && ({mesh}) !== {json.dumps(old_mesh)}", 240)
+    c.settle(3)
+    render = js(c, f'{STATE}.neurons.get({k}).render')
+    r.check('Apply builds the cell with it', built and render['poisson_weight'] == 32
+            and render['poisson_faces'] == 0, {kk: render.get(kk) for kk in ('method', 'poisson_weight', 'poisson_faces')})
+    set_control(c, 'poisson-weight', '16')
+    c.settle(1)
+    r.check('a change to an option it sets takes the ✓ off',
+            js(c, f'{button}.textContent') == 'Most accurate', js(c, f'{button}.textContent'))
+
+
 SECTIONS = {
     'notice': notice, 'waiting': waiting, 'draws': draws, 'undo': undo, 'idle': idle,
     'picker': picker, 'save': save, 'analysis': analysis, 'strata': strata, 'strataexport': strataexport, 'twod': twod, 'sheets': sheets, 'volume': volume,
@@ -5691,6 +5754,7 @@ SECTIONS = {
     'annodepth': annodepth,
     'comparereport': comparereport,
     'damaged': damaged,
+    'accurate': accurate,
 }
 
 

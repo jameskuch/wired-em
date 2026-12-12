@@ -840,3 +840,40 @@ def test_an_option_no_movie_shows_has_a_drawing():
     for f in _shown_fields():
         if f.scope == "view":
             assert f.figure, f.key
+
+
+def test_most_accurate_sets_every_option_screened_poisson_reads():
+    """The Expert level's Most accurate button (2.68.0): every option the technique
+    reads is set, each in its field's range, with nothing that moves an annotation
+    or smooths the surface; the rest are the app's defaults and the view's own."""
+    MOST_ACCURATE, most_accurate = schema.MOST_ACCURATE, schema.most_accurate
+    keys = BY_KEY
+    assert set(MOST_ACCURATE) <= set(keys)
+    used = {k for k, s in schema.field_state(dict(most_accurate())).items()
+            if not s.hidden and not s.inert and keys[k].scope != "view"}
+    assert used == set(MOST_ACCURATE) - {"pathway"}, sorted(used ^ set(MOST_ACCURATE))
+    for key, value in MOST_ACCURATE.items():
+        f = keys[key]
+        if f.choices:
+            assert value in {c for c, _ in f.choices}, key
+        elif f.min is not None and not isinstance(value, str):
+            assert f.min <= value <= f.max, key
+    assert MOST_ACCURATE["method"] == "poisson"
+    assert MOST_ACCURATE["poisson_weight"] == max_of("poisson_weight")
+    assert MOST_ACCURATE["poisson_faces"] == 0 and MOST_ACCURATE["meshlab"] == "none"
+    for key in ("curve_avg_discs", "curve_avg_paths", "surface_smooth_um", "curve_links_um",
+                "tube_depth_um"):
+        assert MOST_ACCURATE[key] == 0, key
+    options = most_accurate({"clip_ipl": 0.4, "voxel_smooth_um": 2.0})
+    assert options["clip_ipl"] == 0.4
+    assert options["voxel_smooth_um"] == schema.app_defaults()["voxel_smooth_um"]
+    assert set(options) == set(schema.app_defaults())
+
+
+def max_of(key: str) -> float:
+    return BY_KEY[key].max
+
+
+def test_sbfsem_measure_names_the_most_accurate_render():
+    from sbfsem.service.measure import technique_options
+    assert technique_options("accurate") == dict(schema.MOST_ACCURATE)

@@ -217,6 +217,61 @@ test('the pickers list every technique once, under its family', () => {
     [['voxel2'], ['poisson', 'closedcurve', 'hybrid'], ['original', 'tube']]);
 });
 
+// -- the most accurate render (2.68.0) ---------------------------------------------
+test('Most accurate sets Screened Poisson held as hard as it goes, with nothing smoothed', () => {
+  const o = rp.mostAccurateRender({ ...DEFAULT_RENDER, poisson_weight: 0, poisson_faces: 1000000,
+    meshlab: 'isotropic', surface_smooth_um: 0.3, curve_avg_paths: 2, tube_depth_um: 0.6 });
+  assert.equal(o.method, 'poisson');
+  assert.equal(o.poisson_weight, 32);
+  assert.equal(o.poisson_um, 0);
+  assert.equal(o.poisson_faces, 0);
+  assert.equal(o.meshlab, 'none');
+  for (const k of ['curve_avg_discs', 'curve_avg_paths', 'surface_smooth_um', 'curve_links_um',
+    'tube_depth_um']) assert.equal(o[k], 0, k);
+  assert.equal(o.curve_bridge_um, 1);
+  assert.equal(o.curve_link_bridge_um, 5);
+});
+
+test('Most accurate sets every option, keeps the view\'s and ignores saved technique defaults', () => {
+  const current = { ...DEFAULT_RENDER, method: 'closedcurve', clip_ipl: 0.4, keep_above: false,
+    voxel_smooth_um: 1.5, pixel_size_um: 0.0215 };
+  const o = rp.mostAccurateRender(current);
+  // Every option of the app is there, so nothing of the panel before carries over.
+  assert.deepEqual(Object.keys(o).sort(), Object.keys(DEFAULT_RENDER).sort());
+  assert.equal(o.clip_ipl, 0.4);
+  assert.equal(o.keep_above, false);
+  assert.equal(o.voxel_smooth_um, DEFAULT_RENDER.voxel_smooth_um);
+  assert.equal(o.pixel_size_um, DEFAULT_RENDER.pixel_size_um);
+});
+
+test('Most accurate shows at Expert only and says when the panel is set to it', () => {
+  const expert = rp.LEVELS.indexOf('Expert');
+  assert.equal(rp.MOST_ACCURATE_LEVEL, expert);
+  for (let level = 0; level < rp.LEVELS.length; level += 1) {
+    assert.equal(rp.mostAccurateButton(level, {}, DEFAULT_RENDER).hidden, level !== expert, `level ${level}`);
+  }
+  const before = rp.mostAccurateButton(expert, {}, DEFAULT_RENDER);
+  assert.equal(before.done, false);
+  assert.equal(before.label, 'Most accurate');
+  const set = rp.mostAccurateRender(DEFAULT_RENDER);
+  const after = rp.mostAccurateButton(expert, {}, set);
+  assert.equal(after.done, true);
+  assert.equal(after.label, 'Most accurate ✓');
+  assert.match(after.help, /set to it now/);
+  // An option Screened Poisson does not read changes nothing; one it reads does.
+  assert.equal(rp.isMostAccurate({ ...set, voxel_smooth_um: 2 }), true);
+  assert.equal(rp.isMostAccurate({ ...set, poisson_weight: 16 }), false);
+  assert.equal(rp.isMostAccurate({ ...set, meshlab: 'isotropic' }), false);
+});
+
+test('Most accurate is disabled, and says why, where the server has no MeshLab', () => {
+  const expert = rp.MOST_ACCURATE_LEVEL;
+  const off = rp.mostAccurateButton(expert, { meshlabOff: true }, DEFAULT_RENDER);
+  assert.equal(off.disabled, true);
+  assert.match(off.help, /Screened Poisson/);
+  assert.equal(rp.mostAccurateButton(expert, { meshlabOff: false }, DEFAULT_RENDER).disabled, false);
+});
+
 let failed = 0;
 for (const [name, fn] of cases) {
   try {

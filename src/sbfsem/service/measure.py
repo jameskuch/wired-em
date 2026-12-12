@@ -43,7 +43,7 @@ from typing import Any
 from ..core.structure import Neuron
 from ..geometry.meshdiff import annotation_deviation, crease_density, visual_bodies
 from .facade import SbfsemService, annotation_ground_truth
-from .render_schema import technique_table
+from .render_schema import MOST_ACCURATE, technique_table
 
 __all__ = [
     "TECHNIQUES",
@@ -62,6 +62,9 @@ __all__ = [
 #: those as ``measure_set``.  ``voxel2_iso``, ``voxel2_qem`` and
 #: ``voxel2_poisson`` put the default technique through MeshLab.
 TECHNIQUES: dict[str, dict[str, Any]] = technique_table()
+#: The Expert level's Most accurate button (2.68.0): every option Screened Poisson
+#: reads, set for the closest fit (``render_schema.MOST_ACCURATE``).
+TECHNIQUES["accurate"] = dict(MOST_ACCURATE)
 
 _ALIASES = {
     "voxel_orig": "voxel",

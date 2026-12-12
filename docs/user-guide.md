@@ -360,6 +360,22 @@ with other settings because the asked ones failed shows *auto* instead of ◆
 (*When a render fails*, below). Remembered renders are kept per volume and ID,
 since an ID is numbered per volume.
 
+**Most accurate.** At the Expert level a **Most accurate** button sits at the
+panel's foot, under Remember and Reset to default. It sets every render option
+for the surface closest to the annotations, whatever it costs: Screened Poisson,
+Fit α 32, the automatic Detail with no Face cap, Bridge skips 1 µm and Follow
+links 5 µm, and nothing that moves an annotation or smooths the surface (Smooth
+discs, Smooth outlines, Smooth surface, Curve links and Tube depth 0, Finish
+none). Clip IPL is left as it is; **Apply** builds it. While the panel is set to
+it the button reads **Most accurate ✓**. On RC1 c9025, a cell traced in 2,634
+outlines, it lies 0.018 µm from the outlines on average, in one piece, with no
+outline more than 0.25 µm off; Closed curve at Outline detail 0.035 µm lies
+0.041 µm off and leaves 285 outlines more than 0.25 µm off, because it smooths
+its raster across three sections before it draws the surface. To compare a
+surface with the outlines as they were traced, set the cell's Annotation
+wireframe **Averaging** to 0 (it then reads "as annotated"): at its default
+0.5 × r the wireframe's rings are themselves averaged along Z.
+
 ### Named viewpoints
 
 **XY1**, **XY2**, **XZ1**, **XZ2**, **YZ1**, **YZ2** and **3D** sit next to

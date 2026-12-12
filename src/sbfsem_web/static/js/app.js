@@ -30,7 +30,7 @@ import { buildRenderForm } from './renderform.js';
 import {
   LEVELS, LEVEL_OF, STEPS, STEP_KEYS, clampLevel, loadLevel, storeLevel, levelPlan, moreText, panelTitle,
   annotationNote, customRender, customText, rememberedFor, remember as rememberRender,
-  forget as forgetRender, techniqueGroups,
+  forget as forgetRender, techniqueGroups, mostAccurateRender, mostAccurateButton,
 } from './renderpanel.js';
 import { RenderDock, markToggle } from './renderdock.js';
 import {
@@ -1501,6 +1501,7 @@ function bindEvents() {
   $('rp-technique').addEventListener('change', () => applyPanelTechnique());
   $('rp-remember').addEventListener('click', () => rememberRenders(selectedRecords()));
   $('rp-reset').addEventListener('click', () => resetRenders(selectedRecords()));
+  $('rp-accurate').addEventListener('click', () => setMostAccurate());
   $('apply-selected').addEventListener('click',
     () => applyRenderTo(selectedRecords()));
   $('apply-all').addEventListener('click',
@@ -2682,6 +2683,26 @@ function applyPanelLevel(options) {
   for (const button of $('rp-levels').querySelectorAll('[data-level-pick]')) {
     button.setAttribute('aria-checked', String(Number(button.dataset.levelPick) === panelLevel));
   }
+  // Expert's Most accurate button, which follows what the panel says (renderpanel.js).
+  const accurate = $('rp-accurate');
+  const state = mostAccurateButton(panelLevel, renderCtx(), options);
+  accurate.hidden = state.hidden;
+  accurate.disabled = state.disabled;
+  accurate.textContent = state.label;
+  accurate.dataset.help = state.help;
+}
+
+/**
+ * Set every render option to the most accurate render the app builds
+ * (render_schema.py MOST_ACCURATE): written into the controls as if typed, the
+ * view's options kept; Apply builds it, as with any other change to the panel.
+ */
+function setMostAccurate() {
+  writeControls(mostAccurateRender(readControls()));
+  updateScopeNote();
+  statusEl.textContent = 'The render options are set to the most accurate render '
+    + '(Screened Poisson, Fit α 32, no Face cap): Apply builds it';
+  statusEl.className = 'status';
 }
 
 /** The render a cell loads with when nothing is kept for it: attached, else the startup default seeded for its annotations. */
