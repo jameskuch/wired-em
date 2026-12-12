@@ -161,6 +161,7 @@ from .dto import (
     DeviationMapDTO,
     DeviationResultDTO,
     DeviationSignedDTO,
+    DeviationSignedSpotDTO,
     DeviationSpotDTO,
     DeviationSurfaceDTO,
     DeviationZProfileDTO,
@@ -4229,6 +4230,16 @@ class SbfsemService:
                 excess_um3=round(spot.excess_um3, 4), share=round(spot.share, 6),
                 mean=round(spot.mean_um, 4), max=round(spot.max_um, 4))
             for spot in found.spots
+        ]
+        # By side, past the tolerance (2.73.0): Render compare's list of the worst spots.
+        detail["signed_spots"] = [
+            DeviationSignedSpotDTO(
+                side=spot.side, xyz=um(spot.xyz_um),
+                section=int(targets.sections[spot.owner]) if named else None,
+                annotation_id=int(targets.ids[spot.owner]) if named else None,
+                excess_um3=round(spot.excess_um3, 4), share=round(spot.share, 6),
+                mean=round(spot.mean_um, 4), max=round(spot.max_um, 4))
+            for spot in found.signed_spots
         ]
         if found.bias is not None:
             bias = found.bias

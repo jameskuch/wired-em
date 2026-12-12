@@ -791,6 +791,15 @@ def test_a_deviation_result_says_how_the_error_arises(web):
     assert 0 <= side.too_big_share <= 1 and 0 <= side.too_small_share <= 1
     assert side.too_big_share + side.too_small_share <= 1 + 1e-9
     assert result.signed_scale_um > 0
+    # The worst spots by side, past the tolerance (2.73.0): named by their annotation, largest first,
+    # never more than the two sides together, every one past the tolerance on its side.
+    spots = result.signed_spots
+    assert spots and {s.side for s in spots} <= {1, -1}
+    assert [s.excess_um3 for s in spots] == sorted((s.excess_um3 for s in spots), reverse=True)
+    assert sum(s.share for s in spots) <= 1.0 + 1e-6
+    for s in spots:
+        assert s.annotation_id in table.ids and s.section == table.sections[table.ids.index(s.annotation_id)]
+        assert s.max >= s.mean > side.tolerance_um and len(s.xyz) == 3
 
 
 def test_a_result_without_the_detail_reads_as_before():
@@ -817,12 +826,15 @@ def test_the_job_result_and_the_old_routes_keep_their_shape(web):
            "scale_um", "deviation"}
     assert old <= set(result)
     assert set(result) - old == {"axial_um", "rim_enclosed", "surface", "annotations", "z_profile", "spots", "bias",
-                                 "vertex_signed_um", "rim_signed_um", "signed_scale_um", "signed"}
+                                 "vertex_signed_um", "rim_signed_um", "signed_scale_um", "signed",
+                                 "signed_spots"}
     assert {"tolerance_um", "too_big_share", "too_small_share", "too_big_mean_um", "too_small_mean_um",
             "mean_signed_um", "hidden_share"} == set(result["signed"])
     assert {"quantiles", "hist", "floor_um", "mean_um"} <= set(result["surface"])
     assert {"z0", "step", "area", "mean", "p95", "rim_mean", "n_annotations"} == set(result["z_profile"])
     assert {"xyz", "section", "annotation_id", "excess_um3", "share", "mean", "max"} == set(result["spots"][0])
+    assert {"side", "xyz", "section", "annotation_id", "excess_um3", "share", "mean", "max"} == set(
+        result["signed_spots"][0])
     # The synchronous routes answer what they did, and the deviation gains the three figures of
     # the exterior surface that the library computed all along (exterior_um, hidden_fraction,
     # annotation_exterior_um); nothing else about their shape changes.

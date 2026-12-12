@@ -739,3 +739,42 @@ export function filterRims(rimXyz, rimUm, rimEnclosed, mode = 'all') {
   });
   return { xyz, values, n: keep.length, known: side === null || sides };
 }
+
+// -- the worst spots (2.73.0) ------------------------------------------------------------------
+
+/** How many of the worst spots Render compare's list names. */
+export const WORST_SPOTS = 10;
+
+/**
+ * The error map's worst spots (the server's `signed_spots`) as Render compare's list shows them:
+ * largest excess first, as the server sent them, at most `count`, those whose worst is nearer
+ * than `threshold` (Hide within) left out, since the map draws all of such a spot as a ghost.
+ * Each row: `rank` (its place in the server's order, kept when the threshold leaves some out),
+ * `side` (1 too big, -1 too small), `xyz` (um, the mesh's frame), `section`, `annotationId`,
+ * `excess` (um3 past the tolerance), `share` (of the layer's error past it), `mean` and `max`
+ * (um).  `hidden` counts the spots the threshold left out, `total` those sent.
+ */
+export function worstSpots(spots, { threshold = 0, count = WORST_SPOTS } = {}) {
+  const all = Array.isArray(spots) ? spots : [];
+  const rows = [];
+  let hidden = 0;
+  all.forEach((s, k) => {
+    if (!s || !Array.isArray(s.xyz) || s.xyz.length < 3 || !s.xyz.slice(0, 3).every(Number.isFinite)) return;
+    if (threshold > 0 && !(s.max >= threshold)) {
+      hidden += 1;
+      return;
+    }
+    rows.push({
+      rank: k + 1,
+      side: s.side < 0 ? -1 : 1,
+      xyz: s.xyz.slice(0, 3),
+      section: Number.isFinite(s.section) ? s.section : null,
+      annotationId: Number.isFinite(s.annotation_id) ? s.annotation_id : null,
+      excess: s.excess_um3,
+      share: s.share,
+      mean: s.mean,
+      max: s.max,
+    });
+  });
+  return { rows: rows.slice(0, count), hidden, total: all.length };
+}

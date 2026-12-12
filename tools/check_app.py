@@ -3143,6 +3143,80 @@ def errorthreshold(c: Chrome, r: Report, ctx):
     boot(c, ctx.url)            # a clean page for the next section
 
 
+def worstspots(c: Chrome, r: Report, ctx):
+    r.start('compare: the error map\'s Worst spots, opened and flown to with a real mouse (2.73.0)')
+    boot(c, ctx.url)
+    c.emulate('mac', 1440, 900)
+    key = load(c, ctx.cell)
+    _compare_tab(c, 2)
+    js(c, """(() => { const p = document.getElementById('compare-cell'); p.value = %s;
+        p.dispatchEvent(new Event('change', { bubbles: true })); })()""" % json.dumps(key))
+    for pane, tech in ((0, 'tube'), (1, 'voxel2')):
+        js(c, """(() => { const t = %s.panes[%d].techSelect; t.value = '%s';
+            t.dispatchEvent(new Event('change', { bubbles: true })); })()""" % (COMPARE, pane, tech))
+    js(c, f'{COMPARE}.setErrorThreshold(0); {COMPARE}.setErrorAll(true)')
+    _click_js(c, "document.getElementById('compare-build')")
+    measured = c.wait_for(f"{COMPARE}.panes.every((p) => p.layers[0].deviation && p.layers[0].legendRefs?.hide)"
+                          f" && !{COMPARE}.running", 300)
+    c.settle(2)
+    sent = js(c, f"""{COMPARE}.panes.map((p) => {{ const s = p.layers[0].deviation.signed_spots || [];
+        return {{ n: s.length, sides: [...new Set(s.map((x) => x.side))].sort(),
+          sorted: s.every((x, k) => !k || s[k - 1].excess_um3 >= x.excess_um3) }}; }})""")
+    r.check('measured, each layer carries its worst spots by side, largest first',
+            measured and all(x['n'] > 0 and x['sorted'] for x in sent), sent)
+    hide = f'{COMPARE}.panes[0].layers[0].legendRefs.hide'
+
+    def center(expr):
+        b = js(c, f"(() => {{ const b = ({expr}).getBoundingClientRect(); return [b.left + Math.min(60, b.width / 2), "
+                  f"b.top + b.height / 2]; }})()")
+        return b[0], b[1]
+
+    def click(x, y):
+        for kind, b in (('mouseMoved', 0), ('mousePressed', 1), ('mouseReleased', 0)):
+            c.send('Input.dispatchMouseEvent', type=kind, x=x, y=y, button='left', buttons=b, clickCount=1)
+            time.sleep(0.03)
+
+    click(*center(f'{hide}.spots'))
+    c.settle(1)
+    shown = js(c, f"""(() => {{ const h = {hide}, l = h.list; return {{ open: !l.hidden && {COMPARE}.panes[0].spots,
+        label: h.spots.textContent, rows: l.querySelectorAll('button[data-spot]').length,
+        first: l.querySelector('button[data-spot]')?.textContent,
+        other: {COMPARE}.panes[1].layers[0].legendRefs.hide.list.hidden,
+        scrolls: l.scrollHeight > l.clientHeight && getComputedStyle(l).overflowY === 'auto',
+        inPane: l.getBoundingClientRect().top > {COMPARE}.panes[0].viewport.getBoundingClientRect().top }}; }})()""")
+    r.check('the button on the Hide within row opens the list in its own pane only: at most ten rows, '
+            'side, excess, worst and section, scrolling inside the legend',
+            shown['open'] and 0 < shown['rows'] <= 10 and shown['other'] and shown['label'] == 'Worst spots ▾'
+            and shown['first'] and shown['first'].startswith('1. too ') and ' µm³ · to ' in shown['first']
+            and shown['inPane'], shown)
+    # A row flies there: every pane (Sync cameras) ends with its target on the spot and turns about it.
+    click(*center(f"{hide}.list.querySelector('button[data-spot]')"))
+    flown = c.wait_for(f"""(() => {{ const v = {COMPARE}, s = v.panes[0].layers[0].deviation.signed_spots[0].xyz;
+        const w = v.panes[0].renderer.toWorld(s, null);
+        return v.panes.every((p) => {{ const t = p.renderer.controls.target.toArray(), q = p.renderer.pivotPoint();
+          return q && t.every((x, k) => Math.abs(x - w[k]) < 1e-3) && q.every((x, k) => Math.abs(x - w[k]) < 1e-3); }}); }})()""", 10)
+    status = js(c, "document.querySelector('#compare-status')?.textContent || ''")
+    r.check('a row flies every pane to the spot and turns them about it, the pivot ring on it, the status '
+            'saying which', flown and status.startswith('Pane 1: worst spot 1, too '), status)
+    current = js(c, f"{hide}.list.querySelector('button[aria-current=\"true\"]')?.dataset.spot")
+    r.check('the row flown to stays marked', current == '1', current)
+    # Hide within leaves out the spots whose worst is nearer than it.
+    js(c, f"{COMPARE}.setErrorThreshold(Math.max(...{COMPARE}.panes[0].layers[0].deviation.signed_spots.map((s) => s.max)) * 0.999)")
+    left = js(c, f"""(() => {{ const l = {hide}.list; return {{ rows: l.querySelectorAll('button[data-spot]').length,
+        note: l.querySelector('li.note')?.textContent || '' }}; }})()""")
+    r.check('Hide within at the worst spot\'s worst leaves only it, and says how many it left out',
+            left['rows'] == 1 and 'nearer than' in left['note'], left)
+    js(c, f'{COMPARE}.setErrorThreshold(0)')
+    c.wait_for("""(() => { try { return Object.values(JSON.parse(localStorage.getItem('sbfsem:compare-settings')))
+        .some((s) => s.panes?.[0]?.spots === true && s.errorThreshold === 0); } catch (e) { return false; } })()""", 5)
+    boot(c, ctx.url, keep=True)
+    c.emulate('mac', 1440, 900)
+    back = c.wait_for(f'{COMPARE} && {COMPARE}.panes[0]?.spots === true && {COMPARE}.panes[1]?.spots === false', 20)
+    r.check('after a reload the list is open where it was left', back,
+            js(c, f'{COMPARE} && {COMPARE}.panes.map((p) => p.spots)'))
+    boot(c, ctx.url)            # a clean page for the next section
+
+
 def comparetoolbar(c: Chrome, r: Report, ctx):
     r.start('compare: the text under the grid does not resize it')
     samples: dict[tuple[int, str], dict] = {}
@@ -5899,6 +5973,7 @@ SECTIONS = {
     'compare': compare, 'comparekeys': comparekeys, 'comparestate': comparestate, 'comparememory': comparememory,
     'compareoptions': compareoptions,
     'errorthreshold': errorthreshold,
+    'worstspots': worstspots,
     'comparetoolbar': comparetoolbar,
     'helpmovie': helpmovie,
     'settings': settings,

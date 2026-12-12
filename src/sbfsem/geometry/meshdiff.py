@@ -54,6 +54,8 @@ __all__ = [
     "enclosed_points",
     "enclosed_points_open",
     "error_spots",
+    "rim_arcs",
+    "signed_spots",
     "mesh_difference",
     "nearest_annotation",
     "sample_surface",
@@ -1250,6 +1252,30 @@ class ErrorSpot:
 
 
 @dataclass(frozen=True)
+class SignedSpot:
+    """A place where the render is too big (``side`` +1) or too small (-1) past
+    the tolerance: within :data:`SPOT_RADIUS_UM` of ``xyz_um`` it carries
+    ``excess_um3`` of that error (``share`` of both sides' together), ``mean_um``
+    from the annotated solid on average where it is past the tolerance and
+    ``max_um`` at worst (distances, the tolerance included); ``owner`` is the
+    annotation that accounts for most of it.  Too big is read from the surface
+    (a vertex's area times its distance past the tolerance), too small from the
+    annotations' rims (the wall each rim point stands for, its length along the
+    rim times the slab's thickness, times its distance past the tolerance): each
+    is seen from the side where it is, so a process the render leaves out, with
+    no surface there at all, is found too.  ``xyz_um`` is a surface vertex for
+    too big and a rim point for too small."""
+
+    xyz_um: tuple[float, float, float]
+    side: int
+    owner: int
+    excess_um3: float
+    share: float
+    mean_um: float
+    max_um: float
+
+
+@dataclass(frozen=True)
 class RimBias:
     """Which way the render is wrong, from the annotation rims it was tested on.
 
@@ -1765,6 +1791,70 @@ def error_spots(
     return _error_spots(xyz, error, area, own, count=count, radius_um=radius_um)
 
 
+def rim_arcs(rims: np.ndarray, owner: np.ndarray) -> np.ndarray:
+    """The length of annotation boundary each rim point stands for (um): half the
+    way to each of its two neighbors on its own rim, which is closed.  The points
+    of one annotation are consecutive, as :func:`_rim_points` makes them."""
+    rims = np.asarray(rims, dtype=float).reshape(-1, 3)
+    owner = np.asarray(owner).ravel()
+    n = len(rims)
+    if not n:
+        return np.zeros(0)
+    starts = np.flatnonzero(np.r_[True, owner[1:] != owner[:-1]])
+    ends = np.r_[starts[1:], n]
+    following = np.arange(1, n + 1)
+    following[ends - 1] = starts                     # the last of a rim goes on to its first
+    step = np.linalg.norm(rims[following] - rims, axis=1)
+    preceding = np.arange(-1, n - 1)
+    preceding[starts] = ends - 1
+    return 0.5 * (step + step[preceding])
+
+
+def signed_spots(
+    xyz: np.ndarray, vertex_signed: np.ndarray, area: np.ndarray, owner: np.ndarray,
+    tolerance: float, rim_xyz: np.ndarray | None = None, rim_signed: np.ndarray | None = None,
+    rim_wall: np.ndarray | None = None, rim_owner: np.ndarray | None = None,
+    *, count: int = SPOT_COUNT, radius_um: float = SPOT_RADIUS_UM,
+) -> tuple[SignedSpot, ...]:
+    """The error map's worst places by side, past ``tolerance`` (:class:`SignedSpot`):
+    up to ``count`` too big, from the surface's vertices (``vertex_signed`` and
+    the ``area`` each stands for), and up to ``count`` too small, from the rim
+    points (``rim_signed``, negative where the render does not enclose the rim,
+    and the ``rim_wall`` each stands for, um2), found as :func:`error_spots`
+    finds its places; largest excess first.  Without rim sides the too-small
+    ones are read from the vertices inside the solid instead."""
+    xyz = np.asarray(xyz, dtype=float).reshape(-1, 3)
+    vertex_signed = np.asarray(vertex_signed, dtype=float).ravel()
+    area = np.asarray(area, dtype=float).ravel()
+    owner = np.asarray(owner, dtype=np.int64).ravel()
+    tol = max(float(tolerance), 0.0)
+    # Past it, the tolerance itself not: as the shares count (_signed_stats).
+    edge = tol * (1.0 + 1e-9) + 1e-12
+    sides: list[tuple[int, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = []
+    big = vertex_signed > edge
+    sides.append((1, xyz[big], vertex_signed[big] - tol, area[big], owner[big]))
+    if rim_signed is not None and rim_xyz is not None and rim_wall is not None and rim_owner is not None:
+        rim_signed = np.asarray(rim_signed, dtype=float).ravel()
+        small = rim_signed < -edge
+        sides.append((-1, np.asarray(rim_xyz, dtype=float).reshape(-1, 3)[small], -rim_signed[small] - tol,
+                      np.asarray(rim_wall, dtype=float).ravel()[small],
+                      np.asarray(rim_owner, dtype=np.int64).ravel()[small]))
+    else:
+        small = vertex_signed < -edge
+        sides.append((-1, xyz[small], -vertex_signed[small] - tol, area[small], owner[small]))
+    total = sum(float((weight * error).sum()) for _, _, error, weight, _ in sides)
+    if not total > 0:
+        return ()
+    found: list[SignedSpot] = []
+    for side, where, error, weight, own in sides:
+        for spot in _error_spots(where, error, weight, own, count=count, radius_um=radius_um):
+            found.append(SignedSpot(
+                xyz_um=spot.xyz_um, side=side, owner=spot.owner, excess_um3=spot.excess_um3,
+                share=spot.excess_um3 / total, mean_um=spot.mean_um + tol, max_um=spot.max_um + tol))
+    found.sort(key=lambda spot: -spot.excess_um3)
+    return tuple(found)
+
+
 def _rim_bias(rim_error: np.ndarray, enclosed: np.ndarray) -> RimBias:
     n = len(rim_error)
     fat, thin = rim_error[enclosed], rim_error[~enclosed]
@@ -1804,7 +1894,9 @@ class DeviationMap:
     itself, :func:`buried_vertices`, not seen and not scored), and ``rim_signed_um`` each displayed rim
     point's distance with the side ``rim_enclosed`` gives (positive where the
     render encloses the rim).  ``signed_scale_um`` is the 98th percentile of
-    both sizes pooled, and ``signed`` the surface's area on each side.
+    both sizes pooled, ``signed`` the surface's area on each side, and
+    ``signed_spots`` the worst places on each side past the tolerance
+    (:func:`signed_spots`).
     """
 
     vertex_um: np.ndarray
@@ -1826,6 +1918,7 @@ class DeviationMap:
     rim_signed_um: np.ndarray | None = None
     signed_scale_um: float = 0.0
     signed: SignedError | None = None
+    signed_spots: tuple[SignedSpot, ...] = ()
 
 
 def deviation_map(
@@ -1915,6 +2008,12 @@ def deviation_map(
         rim_signed_um=rim_signed,
         signed_scale_um=signed_scale,
         signed=_signed_stats(vertex_signed, area, floor, hidden),
+        signed_spots=signed_spots(
+            mesh.vertices, vertex_signed, area, owner, floor, shown, rim_signed,
+            # The wall a drawn rim point stands for: its stretch of rim (and the ones
+            # thinned out after it) times the slab, half a gap above and below.
+            rim_arcs(rims, rim_owner)[::stride] * stride * max(2.0 * floor, 1e-6),
+            rim_owner[::stride]),
     )
 
 

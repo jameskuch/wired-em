@@ -3690,7 +3690,23 @@ bar shows the hidden band as a dark gap with sharp edges. At the left it reads
 pinned scale moves the slider, not what it hides), changes the picture only (the
 numbers are always of the whole surface), and is kept with the rest of Render
 compare's settings. Dragging it rewrites the colors in place, so it follows the
-pointer on large surfaces too. **All error layers share one scale**, so the same color means the same
+pointer on large surfaces too.
+
+**Worst spots** (since 2.73.0), the button at the end of that row, opens a list of
+the places where the render is most wrong past the tolerance: up to ten, largest
+first, no two within 2 µm, each with its side (a red dot too big, a blue dot too
+small), the error it carries in µm³, how far off it is at worst, and the section
+of the annotation that accounts for most of it (its hover names that annotation
+with its volume). Too big is read from the surface (each vertex's area times its
+distance past the tolerance); too small from the annotations' rims (each rim
+point's stretch of rim times the slab it stands for, times its distance past the
+tolerance), so a process the render leaves out, with no surface there at all, is
+listed too. Click a row and the camera flies there and turns about it: the pivot's
+ring marks the place, and with Sync cameras every pane goes with it, so you see the
+same place in each rendering. Hide within leaves out the spots whose worst is
+nearer than it. The list belongs to its pane (each error layer in it shows its
+own), shows four rows and scrolls, and whether it is open is kept with the
+settings. **All error layers share one scale**, so the same color means the same
 microns in every layer: by default the largest 98th percentile among the
 measured layers; type a value into the box at the right end of the color bar to
 pin it (both ends follow, in every layer), clear it to go back to automatic. The

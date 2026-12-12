@@ -1888,6 +1888,29 @@ table.rep-matrix tbody tr:hover { background: none; }
   font-family: var(--mono); color: #b8c2cd;
 }
 .error-threshold.on { color: #dfe5ec; }
+/* The error map's Worst spots (2.73.0): a button at the row's end, the list under it; each row a flight. */
+.error-threshold .spots-toggle {
+  margin-left: auto; padding: 0 6px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px;
+  background: none; color: #dfe5ec; font: inherit; cursor: pointer; pointer-events: auto; white-space: nowrap;
+}
+.error-threshold .spots-toggle:hover { border-color: rgba(255, 255, 255, 0.5); }
+.error-threshold > span:first-child { white-space: nowrap; }
+/* Four rows, then it scrolls; a row is one line, cut short with … in a narrow pane (its help has it all). */
+.worst-spots {
+  list-style: none; margin: 3px 0 1px; padding: 0; max-height: 5.9em; overflow-y: auto;
+  font-family: var(--mono); pointer-events: auto; scrollbar-width: thin;
+}
+.worst-spots button {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 0 4px;
+  border: 0; border-radius: 3px; background: none; color: #dfe5ec;
+  font: inherit; line-height: 1.45; text-align: left; cursor: pointer;
+}
+.worst-spots button:hover, .worst-spots button[aria-current="true"] { background: rgba(255, 255, 255, 0.12); }
+.worst-spots .swatch { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.worst-spots button > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.worst-spots .too-big .swatch { background: #db3838; }
+.worst-spots .too-small .swatch { background: #3b73eb; }
+.worst-spots .note { padding: 0 4px; color: #b8c2cd; }
 .error-threshold input[type="range"] {
   flex: 0 1 180px; min-width: 60px; height: 14px; margin: 0;
   pointer-events: auto; accent-color: #9aa6b2; cursor: pointer;

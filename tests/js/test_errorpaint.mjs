@@ -617,6 +617,35 @@ test('the legend bar is the paint: each stop is the paint at its place, the thre
   assert.match(bar, /,0\.04\) 50%/);
 });
 
+test('worstSpots (2.73.0): the server\'s order, at most ten, the threshold leaving out the nearer ones, bad rows dropped', () => {
+  const spot = (k, side, max) => ({ side, xyz: [k, 0, 0], section: 100 + k, annotation_id: 9000 + k,
+    excess_um3: 20 - k, share: 0.05, mean: max / 2, max });
+  const spots = Array.from({ length: 14 }, (_, k) => spot(k, k % 3 ? 1 : -1, 0.05 * (14 - k)));
+  const all = P.worstSpots(spots);
+  assert.equal(P.WORST_SPOTS, 10);
+  assert.equal(all.rows.length, 10);
+  assert.equal(all.total, 14);
+  assert.equal(all.hidden, 0);
+  assert.deepEqual(all.rows.map((r) => r.rank), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(all.rows[0], { rank: 1, side: -1, xyz: [0, 0, 0], section: 100, annotationId: 9000,
+    excess: 20, share: 0.05, mean: spots[0].mean, max: spots[0].max });
+  assert.equal(all.rows[1].side, 1);
+  // Hide within 0.52 um: the spots whose worst is nearer are left out, the ranks kept.
+  const some = P.worstSpots(spots, { threshold: 0.52 });
+  assert.deepEqual(some.rows.map((r) => r.rank), [1, 2, 3, 4]);
+  assert.equal(some.hidden, 10);
+  // At its value a spot stays: the map draws it.
+  assert.deepEqual(P.worstSpots([spot(0, 1, 0.5)], { threshold: 0.5 }).rows.length, 1);
+  // No section or annotation: null; a spot with no place is no row.
+  const bare = P.worstSpots([{ side: 1, xyz: [1, 2, 3], excess_um3: 1, share: 1, mean: 0.1, max: 0.2 },
+    { side: -1, xyz: [1, NaN, 3], excess_um3: 1, share: 1, mean: 0.1, max: 0.2 }, null, { side: 1 }]);
+  assert.equal(bare.rows.length, 1);
+  assert.equal(bare.rows[0].section, null);
+  assert.equal(bare.rows[0].annotationId, null);
+  assert.deepEqual(P.worstSpots(undefined), { rows: [], hidden: 0, total: 0 });
+  assert.equal(P.worstSpots(spots, { count: 3 }).rows.length, 3);
+});
+
 let failed = 0;
 for (const [name, fn] of cases) {
   try {

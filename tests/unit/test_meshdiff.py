@@ -821,6 +821,75 @@ def test_spots_are_the_worst_places_and_no_two_are_closer_than_the_radius():
     assert _error_spots(xyz[:0], error[:0], area[:0], owner[:0]) == ()
 
 
+
+def test_rim_arcs_are_half_the_way_to_each_neighbor_on_a_closed_rim():
+    from sbfsem.geometry.meshdiff import _rim_points, rim_arcs
+
+    # A disc of radius r sampled in n points: every point stands for one chord, 2 r sin(pi / n).
+    rims, owner = _rim_points(np.array([[0.0, 0.0, 1.0], [9.0, 0.0, 1.0]]), np.array([2.0, 0.5]), [], 0.25)
+    arcs = rim_arcs(rims, owner)
+    for k, r in enumerate((2.0, 0.5)):
+        mine = owner == k
+        n = int(mine.sum())
+        np.testing.assert_allclose(arcs[mine], 2 * r * np.sin(np.pi / n))
+        # Around the rim they add up to its perimeter, as a polygon of n sides.
+        assert arcs[mine].sum() == pytest.approx(2 * n * r * np.sin(np.pi / n))
+    # An outline of uneven sides: each corner takes half of the two sides beside it.
+    square = np.array([[0.0, 0.0, 0], [3.0, 0.0, 0], [3.0, 1.0, 0], [0.0, 1.0, 0]])
+    np.testing.assert_allclose(rim_arcs(square, np.zeros(4)), [2.0, 2.0, 2.0, 2.0])
+    np.testing.assert_allclose(rim_arcs(square[:3], np.zeros(3)), [0.5 * (3 + 10 ** 0.5), 2.0, 0.5 * (1 + 10 ** 0.5)])
+    assert rim_arcs(np.zeros((0, 3)), np.zeros(0)).shape == (0,)
+    assert rim_arcs(square[:1], np.zeros(1)).tolist() == [0.0]
+
+
+def test_signed_spots_read_too_big_from_the_surface_and_too_small_from_the_rims():
+    from sbfsem.geometry.meshdiff import SPOT_RADIUS_UM, signed_spots, vertex_areas
+
+    mesh = _flat_grid(0.0, 30.0, 0.25, y1=30.0)
+    xyz = mesh.vertices
+    area = vertex_areas(mesh)
+    tol = 0.05
+    bump = lambda x, y, h: h * np.exp(-((xyz[:, 0] - x) ** 2 + (xyz[:, 1] - y) ** 2) / (2 * 0.8 ** 2))  # noqa: E731
+    # Too big at (5, 5) and (25, 8); a dent (too small) at (14, 24) that the rims see as well.
+    signed = bump(5, 5, 0.6) + bump(25, 8, 0.3) - bump(14, 24, 0.4) + 0.02
+    owner = (xyz[:, 0] > 15).astype(np.int64)
+    # A rim the render leaves out, 1.5 um from any surface, beside the dent: 40 points, 0.1 um of rim and
+    # 0.1 um of slab each.
+    th = np.linspace(0, 2 * np.pi, 40, endpoint=False)
+    rim_xyz = np.column_stack([14 + 1.0 * np.cos(th), 24 + 1.0 * np.sin(th), np.full(40, 1.5)])
+    rim_signed = np.full(40, -1.5)
+    rim_wall = np.full(40, 0.01)
+    rim_owner = np.full(40, 7)
+    spots = signed_spots(xyz, signed, area, owner, tol, rim_xyz, rim_signed, rim_wall, rim_owner)
+    big = [s for s in spots if s.side == 1]
+    small = [s for s in spots if s.side == -1]
+    assert [s.excess_um3 for s in spots] == sorted((s.excess_um3 for s in spots), reverse=True)
+    assert sum(s.share for s in spots) <= 1.0 + 1e-9
+    # Too big: the two bumps, the higher first, on the surface; past the tolerance only.
+    assert np.hypot(big[0].xyz_um[0] - 5, big[0].xyz_um[1] - 5) < 1.0 and big[0].owner == 0
+    assert np.hypot(big[1].xyz_um[0] - 25, big[1].xyz_um[1] - 8) < 1.0 and big[1].owner == 1
+    near = np.hypot(xyz[:, 0] - big[0].xyz_um[0], xyz[:, 1] - big[0].xyz_um[1]) <= SPOT_RADIUS_UM
+    past = near & (signed > tol)
+    assert big[0].excess_um3 == pytest.approx((area * (signed - tol))[past].sum())
+    assert big[0].max_um == pytest.approx(signed[near].max()) and tol < big[0].mean_um < big[0].max_um
+    # The 0.02 everywhere is within the tolerance: nothing of it is a spot.
+    assert all(s.max_um > tol for s in spots)
+    # Too small: from the rims alone (the dent's own vertices are not counted twice), the wall each
+    # point stands for times its distance past the tolerance.
+    assert len(small) == 1 and small[0].owner == 7 and small[0].xyz_um[2] == 1.5
+    assert small[0].excess_um3 == pytest.approx(40 * 0.01 * (1.5 - tol))
+    assert small[0].max_um == pytest.approx(1.5) and small[0].mean_um == pytest.approx(1.5)
+    total = (area * np.clip(signed - tol, 0, None) * (signed > tol)).sum() + 40 * 0.01 * (1.5 - tol)
+    assert small[0].share == pytest.approx(small[0].excess_um3 / total)
+    # Without rim sides, too small is read from the surface inside the solid.
+    alone = signed_spots(xyz, signed, area, owner, tol)
+    dent = [s for s in alone if s.side == -1]
+    assert dent and np.hypot(dent[0].xyz_um[0] - 14, dent[0].xyz_um[1] - 24) < 1.0
+    assert dent[0].max_um == pytest.approx(-signed.min())
+    # Nothing past the tolerance: no spots.
+    assert signed_spots(xyz, np.full(len(xyz), 0.04), area, owner, tol) == ()
+
+
 def test_the_map_names_its_new_stages():
     from sbfsem import progress
     from sbfsem.geometry.meshdiff import deviation_map

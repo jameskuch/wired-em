@@ -590,6 +590,27 @@ class DeviationSpotDTO(BaseModel):
     max: float
 
 
+class DeviationSignedSpotDTO(BaseModel):
+    """A place where the render is too big (``side`` 1) or too small (-1) past
+    the tolerance (2.73.0): within 2 microns of ``xyz`` (a surface vertex when
+    too big, a point on an annotation's rim when too small; microns) it carries
+    ``excess_um3`` of that error, ``share`` of both sides' together, ``mean``
+    microns from the annotated solid on average where it is past the tolerance
+    and ``max`` at worst.  Too big is read from the surface, too small from the
+    annotations' rims, so a process the render leaves out is found too.
+    ``annotation_id`` (a Location ID, numbered per volume) and ``section`` name
+    the annotation that accounts for most of it."""
+
+    side: int
+    xyz: list[float]
+    section: int | None = None
+    annotation_id: int | None = None
+    excess_um3: float
+    share: float
+    mean: float
+    max: float
+
+
 class DeviationBiasDTO(BaseModel):
     """Which way the render is wrong, from the rim points it was tested on.  A
     rim point the render encloses lies inside the body: the render is fatter
@@ -644,7 +665,8 @@ class DeviationResultDTO(BaseModel):
     (positive outside, where the surface is too big; negative inside, too
     small; 0 where it is buried inside the render itself), ``rim_signed_um`` each displayed rim point's distance with its side
     (positive where the render encloses it), ``signed_scale_um`` the 98th
-    percentile of both sizes pooled, and ``signed`` the area on each side.
+    percentile of both sizes pooled, ``signed`` the area on each side, and
+    ``signed_spots`` the worst places on each side past the tolerance.
     """
 
     mesh_id: str | None = None
@@ -668,6 +690,7 @@ class DeviationResultDTO(BaseModel):
     rim_signed_um: list[float] = Field(default_factory=list)
     signed_scale_um: float | None = None
     signed: DeviationSignedDTO | None = None
+    signed_spots: list[DeviationSignedSpotDTO] = Field(default_factory=list)
 
 
 class DiffResultDTO(BaseModel):

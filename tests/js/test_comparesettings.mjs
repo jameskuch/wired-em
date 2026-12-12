@@ -80,12 +80,14 @@ test('kept settings round-trip through JSON', () => {
   });
   raw.panes[0].editing = 1;
   raw.panes[0].shift = true;
+  raw.panes[0].spots = true;
   raw.panes[2].zRange = { min: 3, max: 8.5 };
   const back = cs.restoredSettings(JSON.parse(JSON.stringify(raw)));
   assert.equal(back.panes.length, 3);
   assert.equal(back.panes[0].layers.length, 2);
   assert.equal(back.panes[0].editing, 1);
   assert.equal(back.panes[0].shift, true);
+  assert.deepEqual(back.panes.map((p) => p.spots), [true, false, false], 'the Worst spots list (2.73.0)');
   assert.deepEqual(back.panes[2].zRange, { min: 3, max: 8.5 });
   assert.equal(back.panes[0].layers[1].opacity, 0.3);
   assert.equal(back.panes[0].layers[1].annotations, true);

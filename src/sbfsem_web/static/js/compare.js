@@ -60,7 +60,7 @@ import {
   curvePixelSeed, techniqueDefaults, hybridPathwayFor, DEFAULT_RENDER,
 } from './renderoptions.js';
 import { mostAccurateRender, techniqueGroups } from './renderpanel.js';
-import { signedErrorPaint, signedFaintGradient } from './errorpaint.js';
+import { signedErrorPaint, signedFaintGradient, worstSpots } from './errorpaint.js';
 import {
   OptionsPanel, paneOptions, presetById, geometryOf, techniqueName, copyTuning, resetOptions,
   saveTuning,
@@ -230,6 +230,19 @@ const LAYER_STATE_WORDS = {
 
 /** The Hide within slider's steps between 0 and the error scale. */
 const THRESHOLD_STEPS = 200;
+// A worst spot (2.73.0) is the error within 2 µm of a point: the camera flies to this distance from it.
+const SPOT_VIEW_UM = 8;
+
+/** A volume in µm³ to two figures or more. */
+function volumeText(v) {
+  if (!Number.isFinite(v)) return '—';
+  return v >= 10 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toPrecision(2);
+}
+
+/** A distance in µm: three decimals under 0.1 µm, else two. */
+function umText(v) {
+  return Number.isFinite(v) ? v.toFixed(v < 0.1 ? 3 : 2) : '—';
+}
 
 export class CompareView {
   /**
@@ -447,6 +460,7 @@ export class CompareView {
       editing: 0,             // the layer the editor and the options panel are on
       state: 'idle',          // the worst of the layers' (see _renderState)
       shift: false,           // the Position shift layer (shared settings, the strip)
+      spots: false,           // the error map's Worst spots list is open (2.73.0)
       shiftLayer: null,       // the Position shift layer this pane draws (shiftlayer.js)
       damagedDrawn: null,     // which cell load and copy its damaged-section rings are of
       zRange: null,           // { min, max } µm shown, null = all
@@ -2980,7 +2994,7 @@ export class CompareView {
       // Hide within (2.72.0): a map by side keeps only what is at least this far off.
       let hide = null;
       if (sides) {
-        hide = { row: document.createElement('label') };
+        hide = { row: document.createElement('div') };
         hide.row.className = 'error-threshold';
         const word = document.createElement('span');
         word.textContent = 'Hide within ±';
@@ -2998,8 +3012,25 @@ export class CompareView {
           const s = this._errorScale();
           this.setErrorThreshold(Number(hide.slider.value) / THRESHOLD_STEPS * s);
         });
-        hide.row.append(word, hide.slider, hide.out);
-        layer.legend.append(hide.row);
+        // Worst spots (2.73.0): the list under the row, opened and closed per pane.
+        hide.spots = document.createElement('button');
+        hide.spots.type = 'button';
+        hide.spots.className = 'spots-toggle';
+        help(hide.spots, 'The places where this render is most wrong past the tolerance, largest first, '
+          + 'no two within 2 µm. Too big is read from the surface (its area times its distance past '
+          + 'the tolerance), too small from the annotations\' rims (the stretch of rim and section each '
+          + 'rim point stands for, times its distance past it), so a process the render leaves out is '
+          + 'listed too. The number is its rank by that excess in µm³; Hide within leaves out the '
+          + 'spots whose worst is nearer than it. Click one to fly there and turn about it.');
+        hide.spots.addEventListener('click', (e) => {
+          e.stopPropagation?.();
+          this.setSpotsOpen(layer.pane, !layer.pane.spots);
+        });
+        hide.row.append(word, hide.slider, hide.out, hide.spots);
+        hide.list = document.createElement('ol');
+        hide.list.className = 'worst-spots';
+        hide.list.hidden = true;
+        layer.legend.append(hide.row, hide.list);
       }
       let stats = null;
       if (d) {
@@ -3020,6 +3051,7 @@ export class CompareView {
       }
       refs.hide.out.textContent = thr > 0 ? `${thr.toFixed(thr < 0.1 ? 3 : 2)} µm` : 'off';
       refs.hide.row.classList.toggle('on', thr > 0);
+      this._renderSpots(layer);
     }
     // The box being typed in keeps what the user typed.
     if (typeof document === 'undefined' || document.activeElement !== refs.pin) {
@@ -3035,6 +3067,109 @@ export class CompareView {
       refs.stats.style.borderLeft = many ? `3px solid ${layer.config.color}` : '';
       refs.stats.style.paddingLeft = many ? '5px' : '';
     }
+  }
+
+  // -- the worst spots (2.73.0) ------------------------------------------------
+
+  /** Open or close the Worst spots list of every error layer in `pane`; kept with the settings. */
+  setSpotsOpen(pane, on) {
+    if (!this.panes.includes(pane)) return;
+    pane.spots = !!on;
+    for (const layer of pane.layers) this._renderSpots(layer);
+    this._remember();
+  }
+
+  /**
+   * A layer's Worst spots: the button on its Hide within row and, while its pane has the list
+   * open, the list under it (the server's `signed_spots`; errorpaint.js `worstSpots`).  Drawn
+   * again only when the map, the threshold, the open spot or the cell changed.
+   */
+  _renderSpots(layer) {
+    const hide = layer.legendRefs?.kind === 'error' ? layer.legendRefs.hide : null;
+    if (!hide?.list) return;
+    const dev = layer.deviation;
+    // A server before 2.73.0 sends none: no button.
+    const known = Array.isArray(dev?.signed_spots);
+    const open = known && !!layer.pane.spots;
+    hide.spots.hidden = !known;
+    hide.spots.textContent = `Worst spots ${open ? '▾' : '▸'}`;
+    hide.spots.setAttribute('aria-expanded', String(open));
+    hide.list.hidden = !open;
+    const focus = layer.spotFocus?.deviation === dev ? layer.spotFocus.rank : null;
+    const volume = this.record?.source ?? '';
+    const drawn = { dev, open, threshold: this.errorThreshold, focus, volume };
+    const was = hide.drawn;
+    if (was && Object.keys(drawn).every((k) => was[k] === drawn[k])) return;
+    hide.drawn = drawn;
+    hide.list.replaceChildren();
+    if (!open) return;
+    const { rows, hidden } = worstSpots(dev.signed_spots, { threshold: this.errorThreshold });
+    const tol = Number(dev.signed?.tolerance_um);
+    const tolText = Number.isFinite(tol) && tol > 0 ? `±${umText(tol)} µm` : 'the tolerance';
+    const note = (text) => {
+      const li = document.createElement('li');
+      li.className = 'note';
+      li.textContent = text;
+      hide.list.append(li);
+    };
+    if (!rows.length) {
+      note(hidden ? `Every spot is nearer than Hide within (${umText(this.errorThreshold)} µm).`
+        : `Nothing past ${tolText} on either side.`);
+      return;
+    }
+    for (const r of rows) {
+      const li = document.createElement('li');
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = r.side > 0 ? 'too-big' : 'too-small';
+      go.dataset.spot = String(r.rank);
+      if (r.rank === focus) go.setAttribute('aria-current', 'true');
+      const swatch = document.createElement('span');
+      swatch.className = 'swatch';
+      const text = document.createElement('span');
+      text.textContent = `${r.rank}. ${r.side > 0 ? 'too big' : 'too small'} · ${volumeText(r.excess)} µm³`
+        + ` · to ${umText(r.max)} µm` + (r.section !== null ? ` · section ${r.section}` : '');
+      go.append(swatch, text);
+      const what = r.side > 0
+        ? 'the render is too big: its surface lies outside the annotations'
+        : 'the render is too small: it stops short of the annotations\' rims';
+      help(go, `Fly here and turn about it. Within 2 µm of this point ${what}, by `
+        + `${umText(r.mean)} µm on average where it is past ${tolText} and ${umText(r.max)} µm at worst: `
+        + `${volumeText(r.excess)} µm³ past ${tolText}, ${percentText(r.share)} of this layer's error past it. `
+        + (r.annotationId !== null
+          ? `Annotation ${volume} ${r.annotationId}${r.section !== null ? `, section ${r.section},` : ''} `
+            + 'accounts for most of it.'
+          : ''));
+      go.addEventListener('click', (e) => {
+        e.stopPropagation?.();
+        this.flyToSpot(layer, r);
+      });
+      li.append(go);
+      hide.list.append(li);
+    }
+    if (hidden) note(`${hidden} more nearer than ${umText(this.errorThreshold)} µm (Hide within)`);
+  }
+
+  /**
+   * Fly pane's camera to a worst spot (a row of `worstSpots`) and turn about it there: the
+   * pivot's ring marks the place, and with Sync cameras every pane goes and turns with it.
+   * Resolves true when it got there.
+   */
+  async flyToSpot(layer, spot) {
+    const { pane } = layer;
+    const r = pane.renderer;
+    if (!this.panes.includes(pane) || !spot || typeof r.flyTo !== 'function') return false;
+    layer.spotFocus = { deviation: layer.deviation, rank: spot.rank };
+    this._renderSpots(layer);
+    // The map's points are drawn under the layer's key, which names no volume (`L3`).
+    const point = r.toWorld(spot.xyz, null);
+    await r.flyTo(point, { distance: SPOT_VIEW_UM });
+    if (!this.panes.includes(pane) || !pane.layers.includes(layer)) return false;
+    r.setPivot?.(point);
+    this.onStatus(`Pane ${pane.index + 1}: worst spot ${spot.rank}, ${spot.side > 0 ? 'too big' : 'too small'} `
+      + `by up to ${umText(spot.max)} µm` + (spot.section !== null ? ` at section ${spot.section}` : '')
+      + ` — ${this.syncEnabled ? 'every pane turns' : 'it turns'} about the ringed point`);
+    return true;
   }
 
   // -- annotations (the overlay) -----------------------------------------------
@@ -4007,9 +4142,10 @@ export class CompareView {
 
   /**
    * Every setting of the view, as kept between visits: the panes and each one's layers (what
-   * each is set to, never what it built), the layer each pane edits, its Position shift box and
-   * Z range, Sync cameras, the focused pane, the pinned error scale, and the Position shift
-   * strip's settings when they are the person's own (else the strip starts from the cell's).
+   * each is set to, never what it built), the layer each pane edits, its Position shift box,
+   * Worst spots list and Z range, Sync cameras, the focused pane, the pinned error scale, Hide
+   * within, and the Position shift strip's settings when they are the person's own (else the
+   * strip starts from the cell's).
    */
   settings() {
     const sh = this._shift;
@@ -4019,6 +4155,7 @@ export class CompareView {
         layers: pane.layers.map((layer) => keptLayer(layer.config)),
         editing: pane.editing,
         shift: !!pane.shift,
+        spots: !!pane.spots,
         zRange: pane.zRange ? { ...pane.zRange } : null,
       })),
       sync: this.syncEnabled,
@@ -4050,6 +4187,7 @@ export class CompareView {
         const kept = saved.panes[i];
         const pane = this.panes[i];
         pane.shift = kept.shift;
+        pane.spots = kept.spots;
         pane.zRange = kept.zRange;
         this._resetPane(pane, kept.layers, { editing: kept.editing });
       }

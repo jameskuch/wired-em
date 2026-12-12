@@ -301,6 +301,12 @@ export class Renderer3D {
   }
   toWorld(p) { return [...p]; }
   umPerPixelAt() { return 0.01; }
+  // A flight ends with the point in the middle and lets go of a pivot, as the real one does.
+  flyTo(point, opts) {
+    this.calls.push(['flyTo', [...point], opts ?? null]);
+    this.clearPivot('flight');
+    return Promise.resolve();
+  }
   // The view cube's way in: what it reads and the turns it asks for.
   viewFrame() { return { right: [1, 0, 0], up: [0, 1, 0], back: [0, 0, 1] }; }
   turnTo(dir, up) { this.calls.push(['turnTo', dir, up]); return Promise.resolve(!!this.meshes.size); }
@@ -416,7 +422,13 @@ globalThis.fetch = async (url, init = {}) => {
         ...(server.unsignedDeviation ? {} : {
           vertex_signed_um: [0.1, 0, -0.3], rim_signed_um: [-0.1], signed_scale_um: server.deviationScale,
           signed: { tolerance_um: 0.035, too_big_share: 0.5, too_small_share: 0.004, too_big_mean_um: 0.1,
-            too_small_mean_um: 0.3, mean_signed_um: -0.05, hidden_share: 0.2 } }) } };
+            too_small_mean_um: 0.3, mean_signed_um: -0.05, hidden_share: 0.2 },
+          // The worst spots by side (2.73.0); a server before it sends none.
+          ...(server.signedSpots === null ? {} : { signed_spots: server.signedSpots ?? [
+            { side: 1, xyz: [1, 0, 0], section: 1514, annotation_id: 9001, excess_um3: 2.5, share: 0.6, mean: 0.2, max: 0.6 },
+            { side: -1, xyz: [0, 1, 0], section: 1591, annotation_id: 9002, excess_um3: 1.2, share: 0.3, mean: 0.5, max: 1.5 },
+            { side: 1, xyz: [0, 0, 1], section: null, annotation_id: null, excess_um3: 0.04, share: 0.1, mean: 0.06, max: 0.09 },
+          ] }) }) } };
     });
   }
   if (method === 'POST' && /mesh-diff-job$/.test(pathname)) {
@@ -3351,6 +3363,89 @@ test('Hide within: what is nearer than the threshold becomes a ghost in every er
   slider.fire('input');
   assert.equal(layers[0].pane.renderer.calls.filter((c) => c[0] === 'setMesh').length, drawn + 1);
   assert.ok(Math.abs(layers[0].pane.renderer.colors.get(layers[0].key)[7] - ep.HIDDEN_OPACITY) < 1e-6);
+});
+
+test('Worst spots: a list by side under Hide within, per pane, kept; a row flies there and every pane turns about it', async () => {
+  resetServer({ deviationScale: 0.3 });
+  const { view, statuses } = makeView(2);
+  await view.build(record);
+  tick(view, 0);
+  tick(view, 1);
+  await idle(view);
+  const [a, b] = view.panes.map((p) => p.layers[0]);
+  const { spots: button, list } = a.legendRefs.hide;
+  assert.equal(button.hidden, false);
+  assert.equal(button.textContent, 'Worst spots ▸');
+  assert.equal(list.hidden, true, 'closed until asked');
+  assert.match(button.dataset.help, /too small from the annotations' rims/);
+  button.fire('click', {});
+  assert.equal(view.panes[0].spots, true);
+  assert.equal(button.textContent, 'Worst spots ▾');
+  assert.equal(button.attrs.get('aria-expanded'), 'true');
+  assert.equal(list.hidden, false);
+  assert.equal(b.legendRefs.hide.list.hidden, true, 'each pane its own');
+  // Largest first, as the server sent them, each with its side, excess, worst and section.
+  const rows = () => list.children.filter((li) => li.className !== 'note').map((li) => li.children[0]);
+  assert.deepEqual(rows().map((r) => r.className), ['too-big', 'too-small', 'too-big']);
+  assert.deepEqual(rows().map((r) => r.children[1].textContent), [
+    '1. too big · 2.50 µm³ · to 0.60 µm · section 1514',
+    '2. too small · 1.20 µm³ · to 1.50 µm · section 1591',
+    '3. too big · 0.040 µm³ · to 0.090 µm',
+  ]);
+  // The ID travels with its volume.
+  assert.match(rows()[1].dataset.help, new RegExp(`Annotation ${record.source} 9002, section 1591,`));
+  assert.match(rows()[1].dataset.help, /stops short of the annotations' rims/);
+  // Hide within leaves out the spots whose worst is nearer than it, and says so; the ranks stay.
+  view.setErrorThreshold(0.1);
+  assert.deepEqual(rows().map((r) => r.dataset.spot), ['1', '2']);
+  assert.equal(list.children.at(-1).textContent, '1 more nearer than 0.10 µm (Hide within)');
+  view.setErrorThreshold(1);
+  assert.deepEqual(rows().map((r) => r.dataset.spot), ['2'], 'only the one 1.5 µm off');
+  a.legendRefs.hide.slider.value = '0';
+  a.legendRefs.hide.slider.fire('input');
+  // A row flies the pane's camera there, then turns about it: the pivot's ring marks the place,
+  // and with Sync cameras the other pane turns about it too.
+  const r0 = view.panes[0].renderer;
+  rows()[1].fire('click', {});
+  await idle(view);
+  assert.deepEqual(r0.calls.filter((c) => c[0] === 'flyTo').at(-1), ['flyTo', [0, 1, 0], { distance: 8 }]);
+  assert.deepEqual(r0.pivotPoint(), [0, 1, 0]);
+  assert.deepEqual(view.panes[1].renderer.pivotPoint(), [0, 1, 0]);
+  assert.equal(rows()[1].attrs.get('aria-current'), 'true');
+  assert.equal(rows()[0].attrs.get('aria-current'), undefined);
+  assert.match(statuses.at(-1)[0], /Pane 1: worst spot 2, too small by up to 1\.50 µm at section 1591 — every pane turns about the ringed point/);
+  // Kept per pane with the other settings, and put back.
+  assert.deepEqual(view.settings().panes.map((p) => p.spots), [true, false]);
+  const again = makeView(2).view;
+  assert.equal(again.applySettings(view.settings()), true);
+  assert.deepEqual(again.panes.map((p) => p.spots), [true, false]);
+  // Closed again: the list goes, the button stays.
+  button.fire('click', {});
+  assert.equal(list.hidden, true);
+  assert.equal(view.panes[0].spots, false);
+});
+
+test('Worst spots from a map with none past the tolerance, and from a server before them', async () => {
+  resetServer({ deviationScale: 0.3 });
+  server.signedSpots = [];
+  let { view } = makeView(1);
+  await view.build(record);
+  tick(view, 0);
+  await idle(view);
+  let hide = view.panes[0].layers[0].legendRefs.hide;
+  view.setSpotsOpen(view.panes[0], true);
+  assert.equal(hide.list.children.length, 1);
+  assert.equal(hide.list.children[0].textContent, 'Nothing past ±0.035 µm on either side.');
+  resetServer({ deviationScale: 0.3 });
+  server.signedSpots = null;
+  ({ view } = makeView(1));
+  await view.build(record);
+  tick(view, 0);
+  await idle(view);
+  hide = view.panes[0].layers[0].legendRefs.hide;
+  view.setSpotsOpen(view.panes[0], true);
+  assert.equal(hide.spots.hidden, true, 'no button for what the server does not send');
+  assert.equal(hide.list.hidden, true);
 });
 
 test('an error map from a server without its sides keeps the gray-to-red ramp', async () => {
