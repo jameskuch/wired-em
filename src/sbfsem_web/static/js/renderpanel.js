@@ -6,8 +6,8 @@
 // The panel shows the 3D render's options by step (Technique, Detail and fit,
 // Connection, Triangles and finishing, View) and level (Simple, Standard,
 // Advanced, Expert), both declared with the options in render_schema.py
-// (PANEL_LAYOUT).  It docks under the cell list or opens in a window of its own
-// (renderdock.js, renderwindow.js).
+// (PANEL_LAYOUT).  It opens beside the cell list or in a window of its own
+// (renderdock.js).
 
 import {
   RENDER_FIELDS, RENDER_LEVELS, RENDER_STEPS, RENDER_LAYOUT, RENDER_FAMILIES, RENDER_PRESETS,

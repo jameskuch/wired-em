@@ -1,7 +1,7 @@
 // The hover help: explanations shown only on a deliberate hover, with a drawing
 // (helpfigures.js) or a movie of real renders (helpmovies.js) above the words.
 // Moved out of app.js in 2.56.0 so the render options' own window
-// (renderwindow.js) shows the same help, movies included: each window that loads
+// (renderdock.js) shows the same help, movies included: each window that loads
 // this module binds its own document.
 //
 // The text used to sit permanently under each control, which is accurate and in
@@ -39,7 +39,7 @@ export function hideHelp() {
   for (const hover of hovers) hover.hide();
 }
 
-// What a help is placed beside: a cell's panel or the docked render options, whose
+// What a help is placed beside: a cell's panel or the render options, whose
 // edge is the place to stand off from, not the control's own (a switch whose words
 // wrap ends mid-panel, and its help would cover the panel).
 const SIDE_PANELS = '.cell-panel, .render-panel';

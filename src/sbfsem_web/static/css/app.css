@@ -112,8 +112,7 @@ body {
   border-right: 1px solid var(--line); background: var(--panel);
   overflow: hidden; display: flex; flex-direction: column; min-height: 0;
 }
-/* The volume, loading and the cell list scroll together; the render options,
-   when docked, take the bottom of the column (renderdock.js). */
+/* The volume, loading and the cell list scroll together, the whole column. */
 .sidebar-top {
   flex: 1 1 auto; min-height: 140px; overflow-y: auto;
   display: flex; flex-direction: column;
@@ -1319,24 +1318,31 @@ table.rep-matrix tbody tr:hover { background: none; }
      viewport: the render keeps its size whether a panel is open or not. */
   position: absolute; bottom: 100%; left: 0; right: 0; z-index: 5;
   display: flex; align-items: flex-end;
-  max-height: 72vh;
+  max-height: min(72vh, var(--panel-room, 72vh));
   pointer-events: none;
 }
-.tool-panel {
-  display: flex; flex-direction: column; gap: 9px;
-  width: 236px; flex: none;
-  max-height: 72vh;
-  padding: 10px 12px;
-  overflow-y: auto;
+/* The frame of a panel over the viewport: Display & context's, and the render
+   options' while they are open beside the cell list (2.61.0).  No taller than the
+   view above the toolbar (--panel-room, app.js), which a toolbar wrapped into rows
+   in a small window leaves less than 72 % of the window. */
+.tool-panel, .tool-panels > .render-panel {
+  flex: none;
+  max-height: min(72vh, var(--panel-room, 72vh));
   pointer-events: auto;
   background: var(--panel);
   border-top: 1px solid var(--line);
   border-right: 1px solid var(--line);
   box-shadow: 0 -6px 18px rgb(0 0 0 / 0.28);
 }
+.tool-panel {
+  display: flex; flex-direction: column; gap: 9px;
+  width: 236px;
+  padding: 10px 12px;
+  overflow-y: auto;
+}
 .tool-panel[hidden] { display: none; }
-/* Display & context sits left of Render options, matching its toggle. */
-#panel-display { order: 1; }
+/* The render options' header, levels and foot stay; their steps scroll between. */
+.tool-panels > .render-panel { width: 300px; }
 /* Render compare's options are a horizontal strip just above its toolbar (the
    3D render's panel was one too, from 2026-08-30 until it moved under the cell
    list in 2.56.0): one band the full remaining width, controls flowing left to
@@ -1448,18 +1454,20 @@ table.rep-matrix tbody tr:hover { background: none; }
 }
 .panel-toggle { font-size: 12px; white-space: nowrap; }
 .panel-toggle.open { border-color: var(--accent); color: var(--accent); }
-/* Disclosure arrow ganged to the technique picker, so the pair reads as one
-   control: the arrow opens the detail, the box is the setting. */
+/* Render options, its window button and the technique picker, ganged so they
+   read as one control: the button opens the detail, ⧉ puts it in a window of its
+   own, the box is the setting.  Each is Display & context's button but for the
+   corners they share, and a shared edge is drawn once. */
 .quick-render { display: inline-flex; }
-.quick-render .panel-toggle {
-  padding: 5px 8px; line-height: 1.2;
-  border-radius: 6px 0 0 6px; border-right: none;
-}
+.quick-render .panel-toggle { border-radius: 0; margin-right: -1px; }
+.quick-render .panel-toggle:first-child { border-radius: 6px 0 0 6px; }
+.quick-render .panel-toggle:hover, .quick-render .panel-toggle.open { position: relative; z-index: 1; }
+.quick-render .pop-toggle { padding-left: 6px; padding-right: 6px; }
 .quick-render select {
   border-radius: 0 6px 6px 0; font-size: 12px; padding: 5px 6px;
   max-width: 168px;
 }
-.quick-render select:hover, .quick-render .panel-toggle:hover { border-color: var(--accent); }
+.quick-render select:hover { border-color: var(--accent); position: relative; z-index: 1; }
 
 /* Named viewpoints, ganged so they read as one control. */
 .view-presets { display: inline-flex; }
@@ -2710,21 +2718,14 @@ select[aria-expanded="true"] { border-color: var(--accent); }
 .flag-dot.flag-terminals { background: #4aa8ff; }
 .flag-dot.flag-offedges { background: #a99bff; }
 
-/* -- the render options (2.56.0): docked under the cell list, or a window ---- */
+/* -- the render options (2.56.0): beside the cell list (2.61.0), or a window -- */
 /* Layout A of the render audit (docs/context/render-audit-2026-12-11.md): a header
    naming whose settings these are, four levels that each only add rows, the steps
-   in the order a surface is made, and the actions at the foot. */
-.dock-splitter { flex: none; height: 6px; cursor: row-resize; position: relative; }
-.dock-splitter::after {
-  content: ""; position: absolute; inset: 2px 0; border-radius: 2px;
-  background: var(--line); transition: background .12s ease;
-}
-.dock-splitter:hover::after, .dock-splitter.dragging::after {
-  background: color-mix(in srgb, var(--accent) 45%, transparent);
-}
+   in the order a surface is made, and the actions at the foot.  Docked under the
+   cell list from 2.56.0 to 2.60.0; they open over the view now, as Display & context
+   does (the frame and the place are .tool-panels', above). */
 .render-panel {
-  flex: 0 0 var(--dock-h, 46%); min-height: 170px; max-height: calc(100% - 140px);
-  display: flex; flex-direction: column; min-width: 0;
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
   background: var(--panel); font-size: 12px;
 }
 .rp-head {

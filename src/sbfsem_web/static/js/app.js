@@ -32,7 +32,7 @@ import {
   annotationNote, customRender, customText, rememberedFor, remember as rememberRender,
   forget as forgetRender, techniqueGroups,
 } from './renderpanel.js';
-import { RenderDock } from './renderdock.js';
+import { RenderDock, markToggle } from './renderdock.js';
 import {
   TECH_KNOBS, loadTechDefaults, storeTechDefaults, techKey, techniqueDefaults,
   curvePixelFor, CURVE_METHODS, curvePixelSeed, estimateBuildSeconds,
@@ -1647,9 +1647,16 @@ function bindEvents() {
     renderer.setOrthographic(e.target.checked);
     persist();
   });
-  // Display & context rises from the toolbar; the render options dock under the
-  // cell list, and renderdock.js has their toggle.
+  // Display & context rises from the toolbar, and so do the render options (their
+  // toggle is renderdock.js's): one at a time, each closing the other.
   $('toggle-display').addEventListener('click', () => togglePanel('toggle-display', 'panel-display'));
+  // Neither climbs past the view's top: a toolbar wrapped into rows in a small window
+  // leaves the view less than the 72 % of the window they may take, and they covered
+  // the tabs (app.css .tool-panels, --panel-room).
+  const viewport = $('viewport');
+  const footer = viewport.parentElement.querySelector('.view-footer');
+  new ResizeObserver(() => footer.style.setProperty('--panel-room', `${Math.floor(viewport.clientHeight)}px`))
+    .observe(viewport);
 
   for (const button of document.querySelectorAll('[data-viewpoint]')) {
     button.addEventListener('click', () => lookAt(button.dataset.viewpoint));
@@ -2619,15 +2626,17 @@ function buildRenderPanel() {
   }
   renderDock = new RenderDock({
     panel: $('panel-render'),
-    splitter: $('dock-splitter'),
-    sidebar: document.querySelector('.sidebar'),
+    home: document.querySelector('#view-render .tool-panels'),
     toggle: $('toggle-render'),
+    windowButton: $('pop-render'),
     popButton: $('rp-pop'),
     closeButton: $('rp-close'),
+    // One panel over the view at a time: the render options put Display & context away.
+    onShow: () => setPanelOpen('toggle-display', 'panel-display', false),
     onChange: () => { if (renderForm) updatePanelHeader(); },
     onBlocked: () => {
       statusEl.textContent = 'The browser would not open a window: allow pop-ups for this site, '
-        + 'or keep the render options docked under the cell list';
+        + 'or open the render options beside the cell list';
       statusEl.className = 'status error';
     },
   });
@@ -8698,18 +8707,21 @@ function applyPanelTechnique() {
 }
 
 // -- expandable tool panels -------------------------------------------------
-// Each toggles on its own: the two are read together often enough (set a
-// pathway, then judge it against a boundary) that closing one to open the
-// other would be a nuisance.
+// Display & context and the render options open over the view, just right of the
+// cell list, one at a time: opening one closes the other (2.61.0, the user's
+// request).  Before 2.56.0 they toggled on their own, side by side; from 2.56.0 to
+// 2.60.0 the render options were docked under the cell list.  The render options'
+// own toggle is renderdock.js's, through the same markToggle.
 function togglePanel(buttonId, panelId) {
+  setPanelOpen(buttonId, panelId, $(panelId).hidden);
+}
+
+function setPanelOpen(buttonId, panelId, open) {
   const panel = $(panelId);
-  const open = panel.hidden;
+  if (panel.hidden === !open) return;
+  if (open) renderDock?.hide();
   panel.hidden = !open;
-  const button = $(buttonId);
-  button.setAttribute('aria-expanded', String(open));
-  button.classList.toggle('open', open);
-  const caret = button.querySelector('.caret');
-  if (caret) caret.textContent = open ? '▾' : '▸';
+  markToggle($(buttonId), open);
   if (open && panelId === 'panel-display') {
     // Seed the typed fields from what is actually on screen.
     display.readCamera();

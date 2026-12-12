@@ -54,8 +54,7 @@
 
 <main class="layout">
   <aside class="sidebar" aria-label="Neurons">
-    <!-- The volume, loading and the cell list scroll together above the render
-         options, which dock below them (renderdock.js). -->
+    <!-- The volume, loading and the cell list scroll together. -->
     <div id="sidebar-top" class="sidebar-top">
     <section class="panel volume-panel">
       <label class="field" for="volume">Volume
@@ -144,100 +143,6 @@
       <p id="selection-count" class="muted selection-count">No cells loaded</p>
     </section>
     </div>
-    <div id="dock-splitter" class="dock-splitter" role="separator" aria-orientation="horizontal"
-         aria-label="Resize the render options" hidden
-         title="Drag to give the render options more or less of the column; double-click to reset"></div>
-    <!-- Everything that changes how a cell is BUILT: the render options, docked
-         under the cell list or in a window of their own (⧉; renderdock.js).  The
-         controls are built at boot from the render schema by renderform.js
-         (render-schema.js, generated from src/sbfsem/service/render_schema.py),
-         into the step their PANEL_LAYOUT names, each shown from its level up
-         (renderpanel.js); their ids are the ones they have always had. -->
-    <section id="panel-render" class="render-panel" aria-label="Render options" hidden>
-      <header class="rp-head">
-        <h2 id="rp-title" class="rp-title">Render · next load</h2>
-        <span id="rp-custom" class="custom-mark" hidden>&#9670;</span>
-        <span class="rp-head-actions">
-          <button id="rp-pop" class="icon-btn" type="button"
-                  title="Open the render options in a window of their own" aria-label="Open in a window of its own">&#10697;</button>
-          <button id="rp-close" class="icon-btn" type="button"
-                  title="Hide the render options (Options in the toolbar brings them back)" aria-label="Hide the render options">&#10005;</button>
-        </span>
-      </header>
-      <div id="rp-levels" class="rp-levels" role="radiogroup" aria-label="How many options to show">
-        <button type="button" role="radio" data-level-pick="0"
-                data-help="The technique and the one or two settings that decide its detail and fit. Every cell renders well without touching anything else.">Simple</button><button
-                type="button" role="radio" data-level-pick="1"
-                data-help="Adds what joins and moves: Join gaps and Follow links, Smooth discs and outlines, Smooth surface, Decimate and Face caps, Clip IPL.">Standard</button><button
-                type="button" role="radio" data-level-pick="2"
-                data-help="Adds every technique's own tuning: the junction fillet, curve links, Bridge skips, Exact tubes, Tube depth, the post-processing order. Settings the technique ignores show here too, grayed, with the reason in their help.">Advanced</button><button
-                type="button" role="radio" data-level-pick="3"
-                data-help="Adds Finish, MeshLab's remeshing of the finished surface under any technique, and its parameters.">Expert</button>
-      </div>
-      <div id="rp-body" class="rp-body" data-help-side="right">
-        <section class="rp-step" data-step="annotations">
-          <h3>Annotations</h3>
-          <p id="rp-annotations" class="rp-note"></p>
-          <p id="rp-annotations-warn" class="rp-note rp-warn" hidden></p>
-        </section>
-        <section class="rp-step" data-step="technique">
-          <h3>Technique</h3>
-          <label class="field rp-technique"
-                 data-help="The way the surface is made, six techniques by family: smooth (Voxel remesh, the default: one smooth surface for any cell), held to the annotations (Screened Poisson, the closest fit; Closed curve; Hybrid, discs and traced outlines as one surface), or MATLAB's own (Original, Tube). Picking one here sets the panel to that technique at its best (your saved defaults for it, else the recommended values); Apply builds it. It sets what the Method and Pathway controls used to.">
-            <select id="rp-technique"></select>
-          </label>
-          <div class="rp-fields" data-mount="technique"></div>
-        </section>
-        <section class="rp-step" data-step="detail"><h3>Detail and fit</h3><div class="rp-fields" data-mount="detail"></div></section>
-        <section class="rp-step" data-step="connection"><h3>Connection</h3><div class="rp-fields" data-mount="connection"></div></section>
-        <section class="rp-step" data-step="triangles"><h3>Triangles and finishing</h3><div class="rp-fields" data-mount="triangles"></div></section>
-        <section class="rp-step" data-step="view"><h3>View</h3><div class="rp-fields" data-mount="view"></div></section>
-        <p id="rp-more" class="rp-more muted" hidden></p>
-      </div>
-      <footer class="rp-foot">
-        <div id="rp-conflicts" class="rp-conflicts"></div>
-        <div class="rp-row">
-          <span id="cost-chip" class="cost-chip" hidden></span>
-          <span id="render-scope" class="scope-inline"></span>
-        </div>
-        <div class="rp-row">
-          <button id="apply-selected" class="primary" type="button">Apply to selected</button>
-          <button id="apply-all" type="button">Apply to all</button>
-          <span class="menu">
-            <button id="defaults-menu-btn" type="button" aria-haspopup="true" aria-expanded="false"
-                    aria-controls="defaults-menu">More &#9662;</button>
-            <div id="defaults-menu" class="menu-pop" hidden>
-              <button id="defaults-selected"
-                      data-help="Reset the selected cells to THIS technique's default parameters — your saved defaults for it if you have any, the recommended values otherwise. The technique itself is kept; only its knobs reset. Per-cell display choices (color, opacity, depth coloring, wireframe, skeleton, synapses) are left alone.">Defaults to selected</button>
-              <button id="defaults-all"
-                      data-help="Reset every loaded cell to THIS technique's default parameters — your saved defaults for it if you have any, the recommended values otherwise. The technique itself is kept; only its knobs reset. Per-cell display choices (color, opacity, depth coloring, wireframe, skeleton, synapses) are left alone.">Defaults to all</button>
-              <hr>
-              <button id="save-tech-defaults"
-                      data-help="Remember the current parameters as YOUR defaults for this technique, in this browser. From then on, picking the technique in the toolbar or pressing a Defaults button applies these values instead of the recommended ones. Each technique remembers its own set.">Save technique defaults</button>
-              <button id="forget-tech-defaults"
-                      data-help="Discard your saved defaults for this technique and put its controls back to the recommended values.">Forget saved defaults</button>
-              <hr>
-              <button id="set-startup-render"
-                      data-help="Make the CURRENT technique and parameters what this browser starts with — and what newly loaded cells get — instead of the app default (Voxel remesh). Stored in this browser; a render attached to a specific cell still wins.">Set as startup default</button>
-              <button id="clear-startup-render"
-                      data-help="Forget the startup default and go back to the app default (Voxel remesh).">Clear startup default</button>
-              <hr>
-              <button id="attach-render"
-                      data-help="Save each SELECTED cell's current render settings to that cell on the server. From then on, loading the cell — in any browser, by anyone — starts it with these settings. Re-attach any time to update them.">Attach render to selected cell(s)</button>
-              <button id="detach-render"
-                      data-help="Remove the render settings attached to the selected cell(s) on the server; future loads go back to the defaults.">Remove attached render</button>
-              <hr>
-              <button id="rebuild"
-                      data-help="Re-fetch every loaded cell from the server under its own per-cell settings. Unlike Apply to all, this changes no settings — use it to refresh geometry after a server update while keeping each cell's rendering.">Rebuild all</button>
-            </div>
-          </span>
-        </div>
-        <div class="rp-row">
-          <button id="rp-remember" type="button">Remember</button>
-          <button id="rp-reset" type="button">Reset to default</button>
-        </div>
-      </footer>
-    </section>
   </aside>
   <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-orientation="vertical"
        aria-label="Resize the cell panel" title="Drag to widen the cell panel; double-click to reset"></div>
@@ -372,12 +277,104 @@
           </div>
         </div>
         <!-- The panels rise from the toolbar as vertical columns, each only
-             as wide as its controls need, and sit side by side when both are
-             open. They float over the viewport rather than sitting in the
-             column flow: pushed in-flow they squeezed the render into a
-             strip, which is the opposite of what a side panel is for. -->
+             as wide as its controls need, just right of the cell list, one at a
+             time (2.61.0: opening one closes the other). They float over the
+             viewport rather than sitting in the column flow: pushed in-flow they
+             squeezed the render into a strip, which is the opposite of what a
+             side panel is for. -->
         <div class="view-footer">
         <div class="tool-panels">
+        <!-- Everything that changes how a cell is BUILT: the render options, here
+             beside the cell list or in a window of their own (⧉; renderdock.js).  The
+             controls are built at boot from the render schema by renderform.js
+             (render-schema.js, generated from src/sbfsem/service/render_schema.py),
+             into the step their PANEL_LAYOUT names, each shown from its level up
+             (renderpanel.js); their ids are the ones they have always had. -->
+        <section id="panel-render" class="render-panel" aria-label="Render options" hidden>
+          <header class="rp-head">
+            <h2 id="rp-title" class="rp-title">Render · next load</h2>
+            <span id="rp-custom" class="custom-mark" hidden>&#9670;</span>
+            <span class="rp-head-actions">
+              <button id="rp-pop" class="icon-btn" type="button"
+                      title="Open the render options in a window of their own" aria-label="Open in a window of its own">&#10697;</button>
+              <button id="rp-close" class="icon-btn" type="button"
+                      title="Hide the render options (Render options in the toolbar brings them back)" aria-label="Hide the render options">&#10005;</button>
+            </span>
+          </header>
+          <div id="rp-levels" class="rp-levels" role="radiogroup" aria-label="How many options to show">
+            <button type="button" role="radio" data-level-pick="0"
+                    data-help="The technique and the one or two settings that decide its detail and fit. Every cell renders well without touching anything else.">Simple</button><button
+                    type="button" role="radio" data-level-pick="1"
+                    data-help="Adds what joins and moves: Join gaps and Follow links, Smooth discs and outlines, Smooth surface, Decimate and Face caps, Clip IPL.">Standard</button><button
+                    type="button" role="radio" data-level-pick="2"
+                    data-help="Adds every technique's own tuning: the junction fillet, curve links, Bridge skips, Exact tubes, Tube depth, the post-processing order. Settings the technique ignores show here too, grayed, with the reason in their help.">Advanced</button><button
+                    type="button" role="radio" data-level-pick="3"
+                    data-help="Adds Finish, MeshLab's remeshing of the finished surface under any technique, and its parameters.">Expert</button>
+          </div>
+          <div id="rp-body" class="rp-body" data-help-side="right">
+            <section class="rp-step" data-step="annotations">
+              <h3>Annotations</h3>
+              <p id="rp-annotations" class="rp-note"></p>
+              <p id="rp-annotations-warn" class="rp-note rp-warn" hidden></p>
+            </section>
+            <section class="rp-step" data-step="technique">
+              <h3>Technique</h3>
+              <label class="field rp-technique"
+                     data-help="The way the surface is made, six techniques by family: smooth (Voxel remesh, the default: one smooth surface for any cell), held to the annotations (Screened Poisson, the closest fit; Closed curve; Hybrid, discs and traced outlines as one surface), or MATLAB's own (Original, Tube). Picking one here sets the panel to that technique at its best (your saved defaults for it, else the recommended values); Apply builds it. It sets what the Method and Pathway controls used to.">
+                <select id="rp-technique"></select>
+              </label>
+              <div class="rp-fields" data-mount="technique"></div>
+            </section>
+            <section class="rp-step" data-step="detail"><h3>Detail and fit</h3><div class="rp-fields" data-mount="detail"></div></section>
+            <section class="rp-step" data-step="connection"><h3>Connection</h3><div class="rp-fields" data-mount="connection"></div></section>
+            <section class="rp-step" data-step="triangles"><h3>Triangles and finishing</h3><div class="rp-fields" data-mount="triangles"></div></section>
+            <section class="rp-step" data-step="view"><h3>View</h3><div class="rp-fields" data-mount="view"></div></section>
+            <p id="rp-more" class="rp-more muted" hidden></p>
+          </div>
+          <footer class="rp-foot">
+            <div id="rp-conflicts" class="rp-conflicts"></div>
+            <div class="rp-row">
+              <span id="cost-chip" class="cost-chip" hidden></span>
+              <span id="render-scope" class="scope-inline"></span>
+            </div>
+            <div class="rp-row">
+              <button id="apply-selected" class="primary" type="button">Apply to selected</button>
+              <button id="apply-all" type="button">Apply to all</button>
+              <span class="menu">
+                <button id="defaults-menu-btn" type="button" aria-haspopup="true" aria-expanded="false"
+                        aria-controls="defaults-menu">More &#9662;</button>
+                <div id="defaults-menu" class="menu-pop" hidden>
+                  <button id="defaults-selected"
+                          data-help="Reset the selected cells to THIS technique's default parameters — your saved defaults for it if you have any, the recommended values otherwise. The technique itself is kept; only its knobs reset. Per-cell display choices (color, opacity, depth coloring, wireframe, skeleton, synapses) are left alone.">Defaults to selected</button>
+                  <button id="defaults-all"
+                          data-help="Reset every loaded cell to THIS technique's default parameters — your saved defaults for it if you have any, the recommended values otherwise. The technique itself is kept; only its knobs reset. Per-cell display choices (color, opacity, depth coloring, wireframe, skeleton, synapses) are left alone.">Defaults to all</button>
+                  <hr>
+                  <button id="save-tech-defaults"
+                          data-help="Remember the current parameters as YOUR defaults for this technique, in this browser. From then on, picking the technique in the toolbar or pressing a Defaults button applies these values instead of the recommended ones. Each technique remembers its own set.">Save technique defaults</button>
+                  <button id="forget-tech-defaults"
+                          data-help="Discard your saved defaults for this technique and put its controls back to the recommended values.">Forget saved defaults</button>
+                  <hr>
+                  <button id="set-startup-render"
+                          data-help="Make the CURRENT technique and parameters what this browser starts with — and what newly loaded cells get — instead of the app default (Voxel remesh). Stored in this browser; a render attached to a specific cell still wins.">Set as startup default</button>
+                  <button id="clear-startup-render"
+                          data-help="Forget the startup default and go back to the app default (Voxel remesh).">Clear startup default</button>
+                  <hr>
+                  <button id="attach-render"
+                          data-help="Save each SELECTED cell's current render settings to that cell on the server. From then on, loading the cell — in any browser, by anyone — starts it with these settings. Re-attach any time to update them.">Attach render to selected cell(s)</button>
+                  <button id="detach-render"
+                          data-help="Remove the render settings attached to the selected cell(s) on the server; future loads go back to the defaults.">Remove attached render</button>
+                  <hr>
+                  <button id="rebuild"
+                          data-help="Re-fetch every loaded cell from the server under its own per-cell settings. Unlike Apply to all, this changes no settings — use it to refresh geometry after a server update while keeping each cell's rendering.">Rebuild all</button>
+                </div>
+              </span>
+            </div>
+            <div class="rp-row">
+              <button id="rp-remember" type="button">Remember</button>
+              <button id="rp-reset" type="button">Reset to default</button>
+            </div>
+          </footer>
+        </section>
         <!-- The MATLAB Plot tab's job: how the scene is DRAWN, plus the
              volume context RenderApp could show. Nothing here refetches a
              cell, so every control is instant. -->
@@ -536,14 +533,19 @@ Opening the editor changes nothing on screen; each edit previews on the depth-co
           <button id="toggle-display" class="panel-toggle" aria-expanded="false"
                   title="Materials, colormaps, scale bar, boundaries, vessels, exact viewpoint and axis limits"><span
                   class="caret">&#9656;</span> Display &amp; context</button>
-          <!-- The render technique is the one setting reached for constantly,
-               so it sits in the toolbar beside the button that shows the render
-               options.  Picking one here applies it to the selected cells at once;
-               the render options' own picker sets the panel for Apply. -->
+          <!-- Render options opens like Display & context, its ▸ the same; ⧉ beside
+               it opens them in a window of their own (renderdock.js).  The render
+               technique is the one setting reached for constantly, so it sits in
+               the toolbar beside them.  Picking one here applies it to the selected
+               cells at once; the render options' own picker sets the panel for Apply. -->
           <span class="quick-render">
             <button id="toggle-render" class="panel-toggle" type="button"
                     aria-expanded="false" aria-controls="panel-render"
-                    title="Show the render options under the cell list">Options</button>
+                    title="Show the render options beside the cell list"><span
+                    class="caret">&#9656;</span> Render options</button><button
+                    id="pop-render" class="panel-toggle pop-toggle" type="button"
+                    title="Open the render options in a window of their own"
+                    aria-label="Open the render options in a window of their own">&#10697;</button>
             <select id="quick-technique"
                     title="Render technique — applied to the selected cells as soon as you pick one"></select>
           </span>
