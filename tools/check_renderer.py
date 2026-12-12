@@ -40,6 +40,10 @@ is checked here, on synthetic meshes, so it needs no cell:
   rectangle to the ends, as a band did.  Through the surface and of one
   color, the layer is drawn in one pass, to the pixel what two draw; painted or tested
   against depth it keeps two.
+* ``skeleton`` -- a skeleton behind an opaque surface (2.58.0): hidden by it, and
+  a click names the surface; with Through the surface on, drawn over it and a click
+  names the skeleton, as lines and as tubes (front faces only), kept through an
+  opacity change; off again, hidden again and tubes two-sided.
 * ``undo`` -- needs ``--cell ID``: undo and redo put back a cell's Z range, a
   crop, Hold and a context sheet, and the gradient editor's preview never lands
   in the saved view.
@@ -903,6 +907,72 @@ def edgeon(c: Chrome, r: Report):
            deviceScaleFactor=1, mobile=False, screenWidth=2560, screenHeight=1600)
 
 
+def skeleton(c: Chrome, r: Report):
+    """A skeleton behind an opaque surface, drawn through it or not (2.58.0)."""
+    r.start('skeleton')
+    out = js(c, """(() => {
+      const x = window.__make(); x.setPaused(true);
+      x.setMesh('X/1', window.__sheet(60), { color: '#ffd400', opacity: 1 });
+      x.resetView(); x.group.updateMatrixWorld(true);
+      const V = x.camera.position.constructor;
+      // A line across the middle of the view, 15 um behind the sheet's middle as the camera sees it.
+      const forward = x.camera.getWorldDirection(new V());
+      const right = new V().crossVectors(forward, x.camera.up).normalize();
+      const mid = new V(20, 20, 0).addScaledVector(forward, 15);
+      const ends = [mid.clone().addScaledVector(right, -8), mid.clone().addScaledVector(right, 8)];
+      const points = (n) => Array.from({ length: n + 1 }, (_, i) =>
+        x.toVolume(ends[0].clone().lerp(ends[1], i / n), 'X'));
+      const skel = { segments: [{ points_um: points(8) }] };
+      const gl = x.webgl.getContext(); const rect = x.webgl.domElement.getBoundingClientRect();
+      // The pixels around the line's middle (a 7 x 7 block): how many are the skeleton's red, or a
+      // hairline's antialiased blend of it with the sheet (241, 96, 17 against the sheet's 228, 191, 32).
+      const at = mid.clone().addScaledVector(right, 1.3).project(x.camera);
+      const look = () => {
+        x._syncPlanes(); x.webgl.render(x.scene, x.camera);
+        const bx = Math.round((at.x + 1) / 2 * gl.drawingBufferWidth) - 3;
+        const by = Math.round((at.y + 1) / 2 * gl.drawingBufferHeight) - 3;
+        const px = new Uint8Array(7 * 7 * 4); gl.readPixels(bx, by, 7, 7, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        let red = 0;
+        for (let i = 0; i < px.length; i += 4) if (px[i] > 150 && px[i] - px[i + 1] > 90) red += 1;
+        return red;
+      };
+      const cx = rect.left + (at.x + 1) / 2 * rect.width; const cy = rect.top + (1 - at.y) / 2 * rect.height;
+      const top = () => x.pickAt(cx, cy)?.kind ?? null;   // what a click names (_pick)
+      const mats = () => { const o = x.skeletons.get('X/1'); const m = [];
+        o.traverse((c) => { if (c.material && !c.userData.sliceGhost) m.push(c); });
+        return { depthTest: m.every((c) => c.material.depthTest), noDepth: m.every((c) => !c.material.depthTest && !c.material.depthWrite),
+                 order: [...new Set(m.map((c) => c.renderOrder))], sides: [...new Set(m.filter((c) => c.isMesh).map((c) => c.material.side))],
+                 transparent: m.every((c) => c.material.transparent), through: o.userData.skeletonStyle.through }; };
+      const res = {};
+      x.setSkeleton('X/1', skel, { color: '#ff0000', width: 0, opacity: 1 });
+      res.off = { red: look(), top: top(), ...mats() };
+      x.setSkeletonStyle('X/1', { through: true });
+      res.on = { red: look(), top: top(), ...mats() };
+      x.setSkeletonStyle('X/1', { opacity: 1 });
+      res.opacity = { red: look(), ...mats() };
+      x.setSkeleton('X/1', skel, { color: '#ff0000', width: 0.6, opacity: 1, through: true });
+      res.tubes = { red: look(), top: top(), ...mats() };
+      x.setSkeletonStyle('X/1', { through: false });
+      res.tubesOff = { red: look(), top: top(), ...mats() };
+      res.sides = { front: 0, double: 2 };
+      x.dispose(); x.__div.remove(); return res;
+    })()""")
+    off, on, opa, tubes, back = out['off'], out['on'], out['opacity'], out['tubes'], out['tubesOff']
+    r.check('by default an opaque surface in front hides the skeleton, depth tested, and a click names the surface',
+            off['red'] == 0 and off['depthTest'] and off['order'] == [0] and off['through'] is False
+            and off['top'] == 'surface', off)
+    r.check('Through the surface draws it over the surface, last, testing no depth, and a click names it',
+            on['red'] > 0 and on['noDepth'] and on['order'] == [3] and on['transparent'] and on['top'] == 'skeleton', on)
+    r.check('an opacity of 1.00 keeps it through the surface (in the pass after the surfaces)',
+            opa['red'] > 0 and opa['noDepth'] and opa['transparent'], opa)
+    r.check('tubes are drawn through it too, their front faces only, and picked',
+            tubes['red'] > 0 and tubes['noDepth'] and tubes['sides'] == [out['sides']['front']]
+            and tubes['top'] == 'skeleton', tubes)
+    r.check('off again: hidden, depth tested, tubes two-sided, a click names the surface',
+            back['red'] == 0 and back['depthTest'] and back['order'] == [0]
+            and back['sides'] == [out['sides']['double']] and back['top'] == 'surface', back)
+
+
 def undo(c: Chrome, r: Report, cell: int):
     r.start(f'undo and the gradient editor (c{cell})')
     key = load_cell(c, cell)
@@ -975,11 +1045,11 @@ def main() -> int:
     parser.add_argument('--url', default='http://127.0.0.1:8765', help='the dev server')
     parser.add_argument('--chrome', help='Chrome for Testing, if not in Playwright\'s cache')
     parser.add_argument('--cell', type=int, help='load this cell for the undo checks')
-    parser.add_argument('--only', help='comma list of: lifecycle, layers, planes, glow, edgeon, undo')
+    parser.add_argument('--only', help='comma list of: lifecycle, layers, planes, glow, edgeon, skeleton, undo')
     parser.add_argument('--cycles', type=int, default=20, help='Render compare pane rebuilds')
     parser.add_argument('-v', '--verbose', action='store_true')
     args = parser.parse_args()
-    wanted = set((args.only or 'lifecycle,layers,planes,glow,edgeon,undo').split(','))
+    wanted = set((args.only or 'lifecycle,layers,planes,glow,edgeon,skeleton,undo').split(','))
     report = Report(args.verbose)
     chrome = find_chrome(args.chrome)
     page = open_page(chrome, args.url)
@@ -1006,6 +1076,8 @@ def main() -> int:
             run('glow', glow)
         if 'edgeon' in wanted:
             run('edgeon', edgeon)
+        if 'skeleton' in wanted:
+            run('skeleton', skeleton)
         if 'lifecycle' in wanted:
             run('lifecycle', lifecycle, args.cycles)
         if 'undo' in wanted:

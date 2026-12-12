@@ -1977,6 +1977,7 @@ click anywhere on the row except the visibility checkbox or the ✕:
 | Through the surface | Draw the rings over the surface whatever is in front of them (on by default). Off, a ring is hidden wherever the surface encloses it, and since each ring sits on the annotated rim, which the smoothed surface encloses by a few tens of nanometers, and a soma's top and bottom rings lie under its caps, an opaque soma then shows almost none of its annotations. Lower the surface opacity instead if you want depth to sort them |
 | Show annotation wireframe | A wireframe made from the annotations alone, with no surface: every disc and closed curve as a ring in its section plane, lines along the linked annotations, and short ties where a branch leaves another annotation. Each ring is averaged with its neighbors along Z over a window whose width is **Averaging** times the ring's own radius r (0.50 by default), so a 9 µm soma ring is fitted over about 4.5 µm of Z while a 0.2 µm dendrite ring is fitted over 0.1 µm, a section or two; 0 draws the annotations exactly as traced. Rings never leave their section planes, and the first and last ring of each chain (a soma's top and bottom, a dendrite's tip) stay as annotated. **Fit**: *Quadratic* (the default) keeps a soma's dome and a taper and removes only faster wobble; *Mean* flattens anything curved in the window. **Size tolerance** keeps rings of different size from mixing; **Break at** is the radius ratio at which a link becomes a tie instead of a chain step (2.5 by default, so a soma never averages in the dendrite that leaves it). **Lines along** (12) and **Ring spacing** (0.5 µm; 0 draws every annotation) only change what is drawn. Color, opacity and Through the surface as for the annotations. Off by default |
 | Show skeleton | The traced centerline, with its own color, width and opacity. Off by default |
+| Through the surface (skeleton) | Draw the skeleton over the surface whatever is in front of it, so it shows inside an opaque cell and a click there selects it (2.58.0). Off by default: the surface hides the parts of the skeleton it covers, as before. Tubes drawn through show their near side only |
 | Show synapses | A row per synapse type the cell has, each with its own shape, size, color and opacity (below) |
 | Position shift | An arrow from where each annotation was to where it is drawn, for the section correction, the current transforms or both; every section or one slice at a time. See [Position shift](#position-shift-where-each-annotation-was-and-where-it-is-drawn). Off by default |
 | Manual moves | Annotations moved by hand after the correction, kept under the cell's registration setting: the list, delete one or several, reset all, and an arrow for each. See [Moving an annotation by hand](#moving-an-annotation-by-hand) |
@@ -2012,7 +2013,9 @@ translucent surface is the case it exists for.
 The skeleton's color, width and opacity are its own, deliberately independent
 of the cell's: making a cell translucent to see the centerline inside it is the
 main reason to draw one, and inheriting the cell's opacity made the line vanish
-exactly then.
+exactly then. With the cell at full opacity, tick the Skeleton section's
+**Through the surface** instead: the skeleton is drawn over the surface, as the
+annotations are, and the cell keeps its look.
 
 **Line width is in microns, not pixels.** WebGL ignores line thickness on
 essentially every platform, so at width 0 the skeleton is a one-pixel line at
@@ -2700,7 +2703,7 @@ selected: it is what everything else is drawn on. When more than one item is
 under the pointer — an annotation, the skeleton and the wireframe, or a stack of
 rings seen down Z — a small menu lists them, nearest first; each row lights its
 item up as the mouse passes over it, and a click selects it. Items behind an
-opaque surface are left out, except annotations drawn *Through the surface*.
+opaque surface are left out, except annotations and a skeleton drawn *Through the surface*.
 A skeleton is selected one branch at a time.
 
 **A selected annotation fills the pick readout** until the pointer reaches

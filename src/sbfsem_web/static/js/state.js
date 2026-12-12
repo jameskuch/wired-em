@@ -89,6 +89,9 @@ export const DEFAULT_DISPLAY = Object.freeze({
   // because WebGL ignores line width.
   skeletonWidth: 0,
   skeletonOpacity: 1,
+  // Drawn over the surface, whatever is in front of it (2.58.0): off, an opaque
+  // surface hides the skeleton inside it, as it always has.
+  skeletonThrough: false,
   // The Z range drawn, in the volume's microns; null leaves that side open.
   // Set by "Hide above" / "Hide below" on a selected annotation: a hide, not
   // a re-render, and exports are not affected.

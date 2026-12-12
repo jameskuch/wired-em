@@ -173,6 +173,15 @@ test('turning "flat" on or off rebuilds the rings; nothing else about it is fetc
   assert.equal(S.displayNeedsRefetch(before, { ...before }), false);
 });
 
+test("the skeleton's Through the surface starts off and is a material change, nothing fetched", () => {
+  // Off: an opaque surface hides the skeleton inside it, as it always has (2.58.0).
+  assert.equal(S.normalizeDisplay({}).skeletonThrough, false);
+  assert.equal(S.normalizeDisplay({ showSkeleton: true }).skeletonThrough, false, 'a display saved before 2.58.0');
+  const before = S.normalizeDisplay({ showSkeleton: true });
+  assert.equal(S.displayNeedsRefetch(before, { ...before, skeletonThrough: true }), false);
+  assert.equal(S.displayNeedsRefetch({ ...before, skeletonThrough: true }, before), false);
+});
+
 // -- run -------------------------------------------------------------------------
 let failed = 0;
 for (const [name, fn] of cases) {

@@ -2195,6 +2195,7 @@ function onStateChange(event) {
       });
       renderer.setSkeletonStyle(record.key, {
         color: d.skeletonColor || record.color, opacity: d.skeletonOpacity,
+        through: d.skeletonThrough === true,
       });
       shifts?.restyle(record);
     }
@@ -2206,6 +2207,7 @@ function onStateChange(event) {
       renderer.setSkeletonStyle(record.key, {
         color: d.skeletonColor || record.color,
         opacity: d.skeletonOpacity,
+        through: d.skeletonThrough === true,
       });
       renderer.setSurface(record.key, d.showSurface);
       renderer.setWireframe(record.key, d.showWireframe);
@@ -3734,6 +3736,7 @@ async function refreshExtras(record, { early = null } = {}) {
         color: display.skeletonColor || record.color,
         width: display.skeletonWidth,
         opacity: display.skeletonOpacity,
+        through: display.skeletonThrough === true,
       });
     } catch (error) { fail(error); }
   } else {
@@ -7691,6 +7694,16 @@ function cellPanel(record) {
         renderNeuronList();
       });
       if (!display.showSkeleton) return;
+
+      // An opaque surface hides the skeleton inside it (2.58.0, as the Annotations' own).
+      showToggle(body, 'Through the surface', display.skeletonThrough === true, (on) => {
+        setDisplay(record.key, { skeletonThrough: on });
+        renderer.setSkeletonStyle(record.key, { through: on });
+        persist();
+        renderNeuronList();
+      }, 'Draw the skeleton over the surface, whatever is in front of it, so it shows '
+        + 'inside an opaque cell and a click picks it there. Off, the surface hides the '
+        + 'parts of the skeleton it covers.');
 
       const skColor = document.createElement('input');
       skColor.type = 'color';

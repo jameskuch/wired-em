@@ -1065,7 +1065,7 @@ export class Renderer3D {
    * builds real tube geometry instead, which is affordable here: the largest
    * skeleton in the collection is ~130k triangles against its mesh's ~830k.
    */
-  setSkeleton(key, skeleton, { color = '#ffffff', width = 0, opacity = 1 } = {}) {
+  setSkeleton(key, skeleton, { color = '#ffffff', width = 0, opacity = 1, through = false } = {}) {
     this.removeSkeleton(key);
     if (!skeleton || !skeleton.segments.length) return;
 
@@ -1074,7 +1074,8 @@ export class Renderer3D {
       : this._skeletonLines(skeleton, color, opacity);
     if (!object) return;
     object.userData.skeletonWidth = width;
-    object.userData.skeletonStyle = { color, width, opacity };
+    object.userData.skeletonStyle = { color, width, opacity, through };
+    applySkeletonDepth(object, through);
     // Kept for selection: a triple click names the branch under the pointer.
     object.userData.skeleton = skeleton;
     object.name = key;
@@ -2252,7 +2253,7 @@ export class Renderer3D {
   }
 
   /** Skeleton color and opacity, independent of the cell's mesh. */
-  setSkeletonStyle(key, { color, opacity } = {}) {
+  setSkeletonStyle(key, { color, opacity, through } = {}) {
     const object = this.skeletons.get(key);
     if (!object) return;
     object.traverse((child) => {
@@ -2260,6 +2261,14 @@ export class Renderer3D {
       if (color) child.material.color.set(color);
       setOpacity(child.material, opacity);
     });
+    // Kept with the style, so a skeleton drawn again (bent by a manual move) is drawn as it is now.
+    const style = object.userData.skeletonStyle;
+    if (color) style.color = color;
+    if (opacity !== undefined) style.opacity = opacity;
+    if (through !== undefined) style.through = through;
+    // Always: setOpacity at 1.00 takes the material out of the transparent pass a skeleton
+    // drawn through the surface belongs in.
+    applySkeletonDepth(object, style.through === true);
   }
 
   /**
@@ -3472,7 +3481,10 @@ export class Renderer3D {
    * is behind it is still drawn -- but whatever lies behind the start of a ray is
    * unreachable by it: 16 of 54 points on a cell could not be clicked once half of
    * it was behind the plane (2026-10-16).  So it starts clear of everything drawn,
-   * and a hit's `distance - back` is its depth along the view, as it always was.
+   * and a hit's `distance - back` is its distance along the ray from the camera (its
+   * plane, orthographic).  Times the ray's cosine with the view it is the depth along
+   * the view that `_screenAt` measures (`candidatesAt`, `_readout`); orthographic, the
+   * cosine is 1.
    */
   _aim(clientX, clientY) {
     const rect = this.webgl.domElement.getBoundingClientRect();
@@ -3846,6 +3858,14 @@ export class Renderer3D {
     const back = this._aim(clientX, clientY);
     this.group.updateMatrixWorld(true);
     const { rect, px, py, project } = this._screenAt(clientX, clientY);
+    // A ray hit's distance -> its depth along the view, the measure of every other
+    // candidate (`project`).  In perspective the two differ by the ray's cosine with the
+    // view: compared as they were, an opaque surface hid only what lay more than its own
+    // depth times (1/cos - 1) behind it, and a click 20 degrees off the middle of the
+    // view picked a skeleton 2 to 3 um inside a cell (c943, 35 of 40 covered points,
+    // 2026-12-12).  Orthographic, the cosine is 1.
+    const cos = this.raycaster.ray.direction.dot(this.camera.getWorldDirection(new THREE.Vector3()));
+    const along = (distance) => (distance - back) * cos;
     const out = [];
 
     // Opaque surfaces hide what is behind them; the first face each visible
@@ -3866,11 +3886,11 @@ export class Renderer3D {
         continue;
       }
       if (solid.visible && !solid.material.transparent && solid.material.opacity >= 0.999) {
-        blockAt = Math.min(blockAt, hit.distance - back);
+        blockAt = Math.min(blockAt, along(hit.distance));
       }
       if (context && solid.visible) {
         out.push({
-          kind: 'surface', key, px: 0, depth: hit.distance - back,
+          kind: 'surface', key, px: 0, depth: along(hit.distance),
           point: this.toVolume(hit.point, this._sourceOf(key)),
         });
       }
@@ -3885,7 +3905,7 @@ export class Renderer3D {
       }
       if (best <= SELECT_PX) {
         out.push({
-          kind: 'wireframe', key, px: best, depth: hit.distance - back,
+          kind: 'wireframe', key, px: best, depth: along(hit.distance),
           point: this.toVolume(hit.point, this._sourceOf(key)),
         });
       }
@@ -3911,7 +3931,7 @@ export class Renderer3D {
         continue;
       }
       out.push({
-        kind: 'synapse', key, px: 0, depth: hit.distance - back, type: hit.object.userData.typeName,
+        kind: 'synapse', key, px: 0, depth: along(hit.distance), type: hit.object.userData.typeName,
         point: this.toVolume(hit.point, this._sourceOf(key)),
       });
     }
@@ -3943,7 +3963,7 @@ export class Renderer3D {
       if (!best || !this._shown(key, this.toWorld(best.local, this._sourceOf(key)))) continue;
       out.push({
         kind: 'skeleton', key, px: best.px, depth: best.depth, segment: best.segment,
-        point: best.local,
+        point: best.local, through: object.userData.skeletonStyle?.through === true,
       });
     }
 
@@ -5624,10 +5644,11 @@ export class Renderer3D {
  * first and each translucent surface in front was then blended over them:
  * black rings on RPC1 c2628's 0.20 crimson surface read rgb(5, 2, 3) at 0.95
  * and rgb(89, 25, 48) at 1.00 (reported 2026-09-18; rgb(3, 1, 2) now).
- * Through-rings stay in the transparent pass at any opacity.  Nothing else
- * has the jump: the skeleton, the synapses, the wireframe and rings with
- * "Through the surface" off all test depth, so a surface in front tints
- * them the same either side of 1.00 (skeleton: 90, 113, 52 and 90, 118, 51).
+ * Through-rings stay in the transparent pass at any opacity, as a skeleton
+ * drawn through the surface does (`applySkeletonDepth`).  Nothing else has the
+ * jump: the skeleton, the synapses, the wireframe and rings with "Through the
+ * surface" off all test depth, so a surface in front tints them the same
+ * either side of 1.00 (skeleton: 90, 113, 52 and 90, 118, 51).
  */
 function applyDiscDepth(object, through) {
   const material = object.material;
@@ -5648,6 +5669,32 @@ function applyDiscDepth(object, through) {
   material.forceSinglePass = through && !object.userData.painted;
   // The children are the rest of a layer too large for one draw call.
   object.traverse((child) => { child.renderOrder = through ? 3 : 0; });
+}
+
+/**
+ * A skeleton drawn through the surface (its section's "Through the surface",
+ * 2.58.0): no depth tested or written, in the transparent pass after the
+ * surfaces, as the rings are (`applyDiscDepth`), so an opaque surface does not
+ * hide it.  Tubes then show their front faces only: two-sided with no depth to
+ * sort by, the far side of a tube drawn after its near side would cover it.
+ * Off, the skeleton is as it always was: depth tested, tubes two-sided.
+ */
+function applySkeletonDepth(object, through) {
+  object.traverse((child) => {
+    child.renderOrder = through ? 3 : 0;
+    const material = child.material;
+    // A slice's faded copy takes its depth test from the part before each draw (sliceGhosts).
+    if (!material || child.userData.sliceGhost) return;
+    const transparent = through || material.opacity < 1;
+    const side = child.isMesh ? (through ? THREE.FrontSide : THREE.DoubleSide) : material.side;
+    if (material.depthTest === through || material.transparent !== transparent || material.side !== side) {
+      material.needsUpdate = true;
+    }
+    material.depthTest = !through;
+    material.depthWrite = !through;
+    material.transparent = transparent;
+    material.side = side;
+  });
 }
 
 /**

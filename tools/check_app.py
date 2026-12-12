@@ -152,6 +152,10 @@ own, and a slow build is held back by a gate on ``api.mesh`` rather than waited 
   readout took the view to the annotation and left it unmarked (2026-10-20): both select it now, drawn
   yellow, the readout naming it, and it stays selected once the cell has finished drawing; with the cell's
   annotations hidden it is drawn as a ring at its radius.
+* ``skelthrough`` -- the Skeleton section's Through the surface (2.58.0), on c943 made opaque: unticked to start
+  with and the skeleton depth tested, so where the surface covers it a click names the surface; ticked, the skeleton
+  is drawn over the surface, a click there names it, and the setting is saved with the tab's session; Undo unticks
+  it and the skeleton is hidden again.
 * ``narrow`` -- an annotation selected on a narrow window (Inferior Monkey c1178, Location 1557441): at 480 and
   768 px, light and dark, the page does not scroll sideways (106 and 124 px did in 2.23.0, 2026-10-20), the readout
   keeps to its column, wrapping the cell and its µm and the Location ID and its volume onto lines of their own, the
@@ -4496,6 +4500,85 @@ CATCH_EXPORTS = """(() => { const api = window.sbfsem.api; window.__exports = []
     return { bytes: 0, archive: null }; }; })()"""
 
 
+#: Skeleton points of `key` the surface covers (its ray meets the surface first, more than 0.1 um nearer), as client
+#: points, and the kind a click there names (`pickAt`, what `_pick` reports).
+SKELETON_COVERED = """((key, limit) => { const R = window.sbfsem.renderer; R.webgl.render(R.scene, R.camera);
+  R.group.updateMatrixWorld(true);
+  const solid = R._meshPart(key, 'surface'); const skel = R.skeletons.get(key);
+  if (!solid || !skel) return null;
+  const canvas = R.webgl.domElement; const rect = canvas.getBoundingClientRect();
+  const V = R.camera.position.constructor; const out = [];
+  for (const segment of skel.userData.skeleton.segments) {
+    for (const p of segment.points_um) {
+      const w = new V(p[0], p[1], p[2]).applyMatrix4(skel.matrixWorld); const s = w.clone().project(R.camera);
+      const x = Math.round(rect.left + (s.x + 1) / 2 * rect.width);
+      const y = Math.round(rect.top + (1 - s.y) / 2 * rect.height);
+      if (x < rect.left + 4 || y < rect.top + 140 || x > rect.right - 140 || y > rect.bottom - 4) continue;
+      if (document.elementFromPoint(x, y) !== canvas) continue;
+      const hit = R._hitsAt(x, y).find((h) => h.object === solid);
+      if (!hit || hit.distance > w.distanceTo(R.camera.position) - 0.1) continue;
+      out.push({ x, y });
+      if (out.length >= limit) return out;
+    }
+  }
+  return out; })"""
+
+
+def skelthrough(c: Chrome, r: Report, ctx):
+    r.start("skelthrough: the Skeleton section's Through the surface")
+    R = 'window.sbfsem.renderer'
+    boot(c, ctx.url)
+    _dismiss_offer(c)
+    key = load(c, ctx.cell)
+    k = json.dumps(key)
+    chev = c.center(f'.neuron-item[data-key="{key}"] .chev')
+    c.click(chev[0], chev[1])
+    c.wait_for("!!document.querySelector('.cell-panel')", 10)
+    section = """[...document.querySelectorAll('.cell-panel .cell-section')]
+        .find((x) => x.querySelector('.sec-name').textContent === 'Skeleton')"""
+    js(c, """(() => { document.querySelectorAll('.cell-panel .section-head[aria-expanded="false"]')
+        .forEach((e) => e.click()); const s = %s;
+        const b = s && s.querySelector('input[type=checkbox]'); if (b && !b.checked) b.click(); })()""" % section)
+    drawn = c.wait_for(f'{R}.skeletons.has({k})', 60)
+    c.settle(2)
+    # The case asked for: the cell 100 % opaque.
+    js(c, f"""(() => {{ const rec = {STATE}.neurons.get({k}); rec.opacity = 1;
+        {R}.setStyle({k}, {{ opacity: 1 }}); }})()""")
+    c.settle(1)
+    box = """(() => { const s = %s; const l = s && [...s.querySelectorAll('label')]
+        .find((x) => x.textContent.trim() === 'Through the surface');
+        return l ? l.querySelector('input') : null; })()""" % section
+    depth = f"""(() => {{ const o = {R}.skeletons.get({k}); const m = [];
+        o.traverse((c) => {{ if (c.material && !c.userData.sliceGhost) m.push(c.material); }});
+        return m.every((x) => x.depthTest) ? 'tested' : m.every((x) => !x.depthTest) ? 'through' : 'mixed'; }})()"""
+    first = js(c, f'(() => {{ const b = {box}; return b ? b.checked : null; }})()')
+    r.check('with the skeleton shown, its section has Through the surface, unticked, and the skeleton is depth tested',
+            drawn and first is False and js(c, depth) == 'tested', (drawn, first, js(c, depth)))
+    spots = js(c, f'({SKELETON_COVERED})({k}, 40)') or []
+    picks = lambda: [js(c, f'{R}.pickAt({p["x"]}, {p["y"]})?.kind ?? null') for p in spots]  # noqa: E731
+    before = picks()
+    r.check('where the opaque surface covers the skeleton, a click names the surface',
+            len(spots) >= 5 and all(p == 'surface' for p in before), (len(spots), before[:8]))
+    js(c, f'{box}.click()')
+    on = c.wait_for(f"{STATE}.neurons.get({k}).display.skeletonThrough === true", 10)
+    c.settle(2)
+    after = picks()
+    # The session is written 400 ms after a change (session.js WRITE_DELAY_MS).
+    saved = c.wait_for("""Object.keys(localStorage).filter((k) => k.startsWith('sbfsem.session'))
+        .some((k) => localStorage.getItem(k).includes('"skeletonThrough":true'))""", 5)
+    r.check('ticked, the skeleton is drawn through the surface and the box stays ticked in the panel drawn again',
+            on and js(c, depth) == 'through' and js(c, f'{box}.checked') is True, (on, js(c, depth)))
+    r.check('and a click on those points names the skeleton',
+            sum(p == 'skeleton' for p in after) >= len(spots) * 0.8, after[:8])
+    r.check("it is saved with the tab's session", bool(saved))
+    c.settle(1)
+    js(c, "document.getElementById('undo-btn').click()")
+    undone = c.wait_for(f"{STATE}.neurons.get({k}).display.skeletonThrough === false", 20)
+    c.settle(2)
+    r.check('Undo unticks it, and the skeleton is depth tested again',
+            undone and js(c, depth) == 'tested', (undone, js(c, depth)))
+
+
 def flatten(c: Chrome, r: Report, ctx):
     r.start('flatten: Display → Flatten IPL 1:1 draws a cell on IPL depth, and gives it back')
     R = 'window.sbfsem.renderer'
@@ -5468,6 +5551,7 @@ SECTIONS = {
     'hover': hover,
     'download': download,
     'flatten': flatten,
+    'skelthrough': skelthrough,
     'narrow': narrow,
     'find': find,
     'registrations': registrations,
