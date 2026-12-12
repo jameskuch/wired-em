@@ -176,6 +176,39 @@
   "more": "the outlines moved along their chain: smoothed",
   "technique": "Closed curve"
  },
+ "curve_bridge_um": {
+  "key": "curve_bridge_um",
+  "variant": null,
+  "image": "curve_bridge_um.webp",
+  "frames": 2,
+  "width": 316,
+  "height": 178,
+  "view": "RPC2 c774, one section skipped between a thin process and the body above it",
+  "label": "Bridge skips µm",
+  "values": [
+   0.0,
+   1.0
+  ],
+  "labels": [
+   "0 (none)",
+   "1"
+  ],
+  "faces": [
+   179094,
+   179074
+  ],
+  "seconds": [
+   1.0,
+   1.0
+  ],
+  "deviation_um": [
+   0.063,
+   0.063
+  ],
+  "less": "a skipped section is a gap: the outlines either side stay apart",
+  "more": "a skip this short is filled between the outlines either side",
+  "technique": "Closed curve"
+ },
  "curve_links_um": {
   "key": "curve_links_um",
   "variant": null,

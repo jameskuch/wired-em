@@ -4,17 +4,35 @@
 // listeners, ids and values go with it and nothing has to be kept in step
 // between two copies.  app.js finds the moved elements through `doc()`.
 //
-// The window is opened from the page (same origin, about:blank), takes the
-// page's style sheets, and shows the hover help in itself (helphover.js).  It
-// closes when the page goes, and the panel docks again when it is closed.
+// The window opens on a page of this site, static/render-window.html, takes the
+// page's style sheets once that has loaded, and shows the hover help in itself
+// (helphover.js).  It closes when the page goes, and the panel docks again when it
+// is closed.  It was about:blank until 2.56.3: a window built inside the blank page
+// it opens with never loads a document of its own, so it laid out in quirks mode
+// and kept 100 % zoom whatever the site's zoom was, and the pointer was reported
+// off the controls in it.
 
 import { bindHelp, hideHelp } from './helphover.js';
 
 export const DOCK_KEY = 'sbfsem:render-panel';
 export const DOCK_HEIGHT_KEY = 'sbfsem:render-dock-height';
 const WINDOW_NAME = 'sbfsem-render-options';
+/** The page the window opens on. */
+export const WINDOW_PAGE = '/static/render-window.html';
+/** How long the window's page may take to load before the options dock again. */
+const PAGE_WAIT_MS = 15000;
 const MIN_PANEL_PX = 170;
 const MIN_LIST_PX = 140;
+
+/** Whether `win` shows the window's page, loaded, so the panel can move in. */
+export function pageReady(win) {
+  try {
+    return win.location.pathname === WINDOW_PAGE && win.document.readyState !== 'loading'
+      && !!win.document.body;
+  } catch {
+    return false;    // another site's page (a sign-in): not ours to touch
+  }
+}
 
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key, value) => {
@@ -37,7 +55,17 @@ export class RenderDock {
     this.onBlocked = onBlocked ?? (() => {});
     this.win = null;
     this.poll = null;
+    this.waiting = null;
     this.title = '';
+    // Taken out of the window while its page is still there: when a window's document
+    // shuts down, Chrome takes the listeners off every node still in it (measured: a
+    // panel brought back after the close answered no input).
+    this.onWindowHide = () => {
+      if (this.panel.ownerDocument === document) return;
+      this.splitter.after(this.panel);
+      this.apply();
+      setTimeout(() => this.check(), 0);
+    };
     // Put away or docked as last left; a window does not reopen by itself after a
     // reload (the browser would block it), so the options come back docked.
     this.state = read(DOCK_KEY) === 'closed' ? 'closed' : 'docked';
@@ -91,38 +119,52 @@ export class RenderDock {
     const width = Math.max(380, Math.round(this.panel.getBoundingClientRect().width) + 40);
     const left = Math.round(window.screenX + 40);
     const top = Math.round(window.screenY + 60);
-    const win = window.open('', WINDOW_NAME,
+    const win = window.open(WINDOW_PAGE, WINDOW_NAME,
       `popup,width=${width},height=${height},left=${left},top=${top}`);
     if (!win) { this.onBlocked(); return false; }
-    try {
-      this.mountInto(win);
-    } catch {
-      win.close();
-      this.onBlocked();
-      return false;
-    }
     this.win = win;
     this.state = 'popped';
-    // Closed by the person, or its page replaced (an early about:blank some browsers
-    // swap for another): looked at once the page has gone, and every so often in case
-    // nothing fired here.
-    const check = () => {
-      if (this.win !== win) return;
-      if (win.closed) this.windowClosed();
-      else if (!win.document.body?.contains(this.panel)) this.mountInto(win);
-    };
-    win.addEventListener('pagehide', () => {
-      if (this.win !== win) return;
-      // Out of the window while its page is still there: when a window's document
-      // shuts down, Chrome takes the listeners off every node still in it (measured:
-      // a panel brought back after the close answered no input).
-      this.splitter.after(this.panel);
-      setTimeout(check, 0);
-    });
-    this.poll = setInterval(check, 800);
+    // The panel moves in once the page has loaded: looked for often until then, and
+    // every so often after, for a window closed or reloaded with nothing fired here.
+    const started = Date.now();
+    this.waiting = setInterval(() => {
+      if (this.win !== win || this.panel.ownerDocument !== document) {
+        clearInterval(this.waiting);
+        this.waiting = null;
+      } else if (Date.now() - started > PAGE_WAIT_MS && !pageReady(win)) {
+        // Never loaded (offline, or signed out and sent to sign in): docked again.
+        this.leaveWindow();
+        this.state = 'docked';
+        write(DOCK_KEY, 'docked');
+        this.apply();
+        this.onBlocked();
+      } else {
+        this.check();
+      }
+    }, 50);
+    this.poll = setInterval(() => this.check(), 800);
     this.apply();
     win.focus();
     return true;
+  }
+
+  /** The window closed, or its page loaded or reloaded: dock, or move the panel in. */
+  check() {
+    const win = this.win;
+    if (!win) return;
+    if (win.closed) { this.windowClosed(); return; }
+    if (this.panel.ownerDocument === win.document || !pageReady(win)) return;
+    try {
+      this.mountInto(win);
+    } catch {
+      this.leaveWindow();
+      this.state = 'docked';
+      write(DOCK_KEY, 'docked');
+      this.apply();
+      this.onBlocked();
+      return;
+    }
+    this.apply();
   }
 
   /** Give `win` the page's style sheets and move the panel into it. */
@@ -149,6 +191,8 @@ export class RenderDock {
     doc.body.className = 'rp-window';
     doc.body.append(this.panel);
     bindHelp(win);
+    win.removeEventListener('pagehide', this.onWindowHide);
+    win.addEventListener('pagehide', this.onWindowHide);
   }
 
   /** The window was closed by the person: the options dock again. */
@@ -161,7 +205,9 @@ export class RenderDock {
 
   leaveWindow() {
     clearInterval(this.poll);
+    clearInterval(this.waiting);
     this.poll = null;
+    this.waiting = null;
     const win = this.win;
     this.win = null;
     hideHelp();
@@ -211,7 +257,10 @@ export class RenderDock {
   /** Show, hide and label everything for the state. */
   apply() {
     const docked = this.state === 'docked';
-    this.panel.hidden = this.state === 'closed';
+    // Popped but still in this page: its window's page has not loaded yet, or is
+    // loading again.
+    this.panel.hidden = this.state === 'closed'
+      || (this.popped && this.panel.ownerDocument === document);
     this.splitter.hidden = !docked;
     const open = this.open;
     this.toggle.setAttribute('aria-expanded', String(open));

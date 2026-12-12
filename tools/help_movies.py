@@ -94,6 +94,7 @@ class View:
 
 INFERIOR = "NeitzInferiorMonkey"
 TEMPORAL = "NeitzTemporalMonkey"
+RPC2 = "RPC2"
 #: Inferior c1178 (dM1 ipRGC): its soma is 130 traced outlines with a disc-drawn top,
 #: its arbor discs.  Temporal c118: a soma and arbor drawn with discs alone.
 VIEWS = {
@@ -122,6 +123,12 @@ VIEWS = {
     # The one gap Tie gaps closes on c1178 under Hybrid (0.7 um).
     "c1178-tie": View(1178, INFERIOR, (28.5, 206.9, 99.4), (0.0, 1.0, -0.2), 7.0,
                       "Inferior c1178, the gap between two pieces Viking never linked"),
+    # Bridge skips: RPC2 c774's one skipped section with no link across it (732,
+    # 0.07 um): a thin traced process ends on 731 and a wider traced body starts on
+    # 733, two pieces with no bridge and one at 1 um (measured 2026-12-12; c1178's
+    # discs fill every section, so its bridges change nothing).
+    "c774-skip": View(774, RPC2, (52.0, 63.9, 51.0), (0.35, 1.0, -0.12), 6.0,
+                      "RPC2 c774, one section skipped between a thin process and the body above it"),
 }
 
 
@@ -267,6 +274,10 @@ MOVIES: tuple[Movie, ...] = (
           less="a straight band from disc to disc", more="long links curve through the chain"),
     Movie("curve_tie_um", "c1178-ties", (0.0, 1.0, 5.0), {**CC, "pixel_size_um": 0.25},
           less="separate bodies stay apart", more="bodies this close are joined"),
+    Movie("curve_bridge_um", "c774-skip", (0.0, 1.0), {**CC, "pixel_size_um": 0.1},
+          labels=("0 (none)", "1"),
+          less="a skipped section is a gap: the outlines either side stay apart",
+          more="a skip this short is filled between the outlines either side"),
     # Screened Poisson (2.55.0): its finest cell, its fit to the annotations, its triangles.
     Movie("poisson_um", "c1178-left", (0.4, 0.2, 0.1, 0.0), PO,
           labels=("0.4", "0.2", "0.1", "0 (automatic)"),

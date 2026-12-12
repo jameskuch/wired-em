@@ -44,6 +44,17 @@
 - README (Wired, how to deploy without naming the server, contributing), LICENSE.txt (the port's notice beside the original), CONTRIBUTING.md and CITATION.cff (GitHub's *Cite this repository*). CI (`.github/workflows/ci.yml`) now runs on the public copy: Ubuntu with Python 3.11 to 3.13 and macOS with 3.13; Windows joins once the suite has been run there. Tests: `tests/unit/test_publish_public.py` (new, 6: what is left out and replaced, every refusal, and a publish from a real repository and clone that carries only the committed tree).
 - **The first public CI run found that skimage on Apple Silicon draws knife-edge pixels differently.** Its arm64 build fuses `x0*y1 - x1*y0` into one multiply-add (rounding `x1*y0` alone), so on GitHub's macOS runner two of the random-polygon cases came out 11 and 1 pixels away from the fill; `math.fma` reproduces exactly those pixels, and the x86_64 builds (this Mac's Python, the Ubuntu runners, production) match the fill bit for bit. The fill is numpy, which never fuses, so it gives one answer everywhere; where skimage fuses, `tests/unit/test_rasterize.py` now holds it to skimage's rule with each product rounded on its own (`unfused_mask`), and checks that rule against skimage itself wherever skimage does not fuse (+12 tests, all 3,600 random polygons). Rings the library hands to skimage itself (small, not finite, or too large) are still compared with skimage on every platform.
 
+## 2.56.3 — 2026-12-12
+
+### The render options' own window answers the pointer where it is
+
+- **In the render options' window of its own, the pointer acted on controls away from where it was** (the user, 2026-12-12: hovering or clicking in the popped-out options highlighted or clicked another row). The window was built inside the blank page `window.open` gives a new window (`about:blank`), which never loads a document of its own. Measured in Chrome for Testing 148, it differed from the page in two ways: it laid out in quirks mode, not standards mode, and with the site zoomed to 80 % the page drew at 0.8 and the window at 1.0. The offset itself was not reproduced here: pointer events sent through DevTools are given in the window's own coordinates and land on the right control in the old window and the new. The window now opens on a page of this site, `static/render-window.html`, with a doctype, so it is made like the page: in standards mode, at the site's zoom, and with its document created after the window is placed. The options move in once that page has loaded and are hidden in the main page until then. If the page has not loaded after 15 s, the options dock again. A reload of the window brings them back to it.
+- `tools/check_renderdock.py` checks that the window is that page in standards mode, and a new section, `zoom`, opens it with the site at 80 %: the window is drawn at the page's zoom, and a pointer sent to the technique picker lands on it. 32 of 32.
+
+### Bridge skips µm has a movie in its hover help
+
+- **Bridge skips µm's hover help had no picture.** Its movie is RPC2 c774 where a thin traced process ends on section 731 and a wider traced body starts on 733, with section 732 skipped and no link across it: two pieces with no bridge, one at 1 µm. c1178, where the other Closed curve movies are, has no skip for a bridge to fill (its discs stand on every section, the 916–935 hole included), and c262's two skips are already crossed by links. `tools/help_movies.py curve_bridge_um` builds it.
+
 ## 2.56.2 — 2026-12-12
 
 ### Screened Poisson builds take turns at the cores

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<!--
+  The page the render options' window of its own opens on (static/js/renderdock.js),
+  before the page that opened it moves the panel in and gives it the style sheets.
+  A real page of this site rather than about:blank: a window built inside about:blank
+  never loads a document of its own, so it lays out in quirks mode and keeps 100 %
+  zoom whatever the site's zoom is, and the pointer was reported off the controls in
+  it (2026-12-12).  This page has a doctype and this site's address.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Render options</title>
+</head>
+<body class="rp-window"></body>
+</html>

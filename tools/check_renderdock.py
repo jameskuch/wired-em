@@ -19,8 +19,10 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import math
 import sys
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -28,6 +30,7 @@ from check_dropdowns import Chrome, Report, find_chrome
 from websockets.sync.client import connect
 
 WINDOW = "window.open('', 'sbfsem-render-options')"
+PAGE = '/static/render-window.html'     # the page the window opens on (renderdock.js)
 STATE = 'window.sbfsem.state'
 CLEAR = "try { localStorage.clear(); sessionStorage.clear(); } catch (e) {}"
 
@@ -59,13 +62,13 @@ def load(c: Chrome, cell: int, source: str) -> str:
 class Popup:
     """The render options' window, through its own DevTools page."""
 
-    def __init__(self, c: Chrome):
+    def __init__(self, c: Chrome, emulate: bool = True):
         port = next(a.split('=')[1] for a in c.proc.args if a.startswith('--remote-debugging-port='))
         target = None
         for _ in range(50):
             targets = json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/json'))
-            target = next((t for t in targets if t['type'] == 'page' and t['url'] == 'about:blank'
-                           and t.get('title', '').startswith('Render')), None)
+            target = next((t for t in targets if t['type'] == 'page'
+                           and t['url'].endswith(PAGE) and t.get('title', '').startswith('Render')), None)
             if target:
                 break
             time.sleep(0.1)
@@ -76,8 +79,9 @@ class Popup:
         self._id = 0
         # Headless Chrome gives every window 800 x 477 whatever size is asked for: the size
         # renderdock.js asks for on a laptop screen, and the screen it fits on.
-        self.send('Emulation.setDeviceMetricsOverride', width=400, height=820, deviceScaleFactor=1,
-                  mobile=False, screenWidth=1440, screenHeight=900)
+        if emulate:
+            self.send('Emulation.setDeviceMetricsOverride', width=400, height=820, deviceScaleFactor=1,
+                      mobile=False, screenWidth=1440, screenHeight=900)
 
     def send(self, method: str, **params):
         self._id += 1
@@ -195,15 +199,20 @@ def popped(c: Chrome, r: Report, ctx) -> None:
     r.start('in a window of its own')
     x, y, *_ = c.center('#rp-pop')
     c.click(x, y)
-    time.sleep(0.8)
+    # The window's page loads before the panel moves in.
     r.check('⧉ moves the panel out of the page',
-            js(c, "document.getElementById('panel-render') === null"))
+            c.wait_for("document.getElementById('panel-render') === null", 10))
     inside = js(c, f"(() => {{ const w = {WINDOW}; return !!w.document.getElementById('panel-render'); }})()")
     r.check('… into the window', inside)
     if not inside:
         return
     win = Popup(c)
     try:
+        # A page of this site with a doctype, not about:blank: laid out in standards
+        # mode, as the page is (2.56.3).
+        r.check('the window is a page of this site, in standards mode',
+                win.ev('location.pathname') == PAGE and win.ev('document.compatMode') == 'CSS1Compat',
+                [win.ev('location.href'), win.ev('document.compatMode')])
         r.check('the window has the page\'s style sheets',
                 win.ev("getComputedStyle(document.getElementById('panel-render')).display") == 'flex')
         r.check('the window is titled with the cell',
@@ -282,13 +291,51 @@ def popped(c: Chrome, r: Report, ctx) -> None:
     r.check('no exception in the page', not errors, errors)
 
 
+def zoomed(c: Chrome, r: Report, ctx) -> None:
+    """The window takes the site's zoom, as the page does: about:blank kept 100 % whatever
+    the site was zoomed to (2.56.3).  Its own Chrome, with the zoom in its profile."""
+    r.start('the site zoomed to 80 %')
+    level = math.log(0.8) / math.log(1.2)
+    host = urllib.parse.urlparse(ctx.url).hostname
+    z = Chrome(find_chrome(ctx.chrome), preferences={'partition': {'per_host_zoom_levels': {'x': {
+        host: {'zoom_level': level, 'last_modified': '13380000000000000'}}}}})
+    try:
+        z.emulate('mac')
+        z.goto(ctx.url.rstrip('/') + '/', extra_script=CLEAR)
+        load(z, ctx.cell, ctx.source)
+        page = js(z, 'devicePixelRatio')
+        x, y, *_ = z.center('#rp-pop')
+        z.click(x, y)
+        if not z.wait_for("document.getElementById('panel-render') === null", 10):
+            r.check('the options move into their window', False)
+            return
+        win = Popup(z, emulate=False)
+        try:
+            shown = win.ev('devicePixelRatio')
+            r.check(f'the window is drawn at the page\'s zoom ({page:.2f})', abs(shown - page) < 0.01,
+                    [page, shown])
+            # Where the window says the pointer is, over a control it draws.
+            win.ev("""window.__at = null; document.addEventListener('mousemove', (e) => {
+                window.__at = [e.clientX, e.clientY, e.target.id]; }, true)""")
+            x, y = win.ev("""(() => { const r = document.getElementById('rp-technique').getBoundingClientRect();
+                return [r.left + r.width / 2, r.top + r.height / 2]; })()""")
+            win.send('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y)
+            time.sleep(0.2)
+            at = win.ev('window.__at')
+            r.check('the pointer lands on the control under it', bool(at) and at[2] == 'rp-technique', at)
+        finally:
+            win.detach()
+    finally:
+        z.close()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--url', default='http://127.0.0.1:8765', help='the dev server')
     parser.add_argument('--chrome', help="Chrome for Testing, if not in Playwright's cache")
     parser.add_argument('--cell', type=int, default=943)
     parser.add_argument('--source', default='NeitzInferiorMonkey')
-    parser.add_argument('--only', help='docked,popped')
+    parser.add_argument('--only', help='docked,popped,zoom')
     parser.add_argument('--shots', type=Path, help='save screenshots here')
     parser.add_argument('-v', '--verbose', action='store_true')
     ctx = parser.parse_args()
@@ -300,7 +347,7 @@ def main() -> int:
         c.emulate('mac')
         c.goto(ctx.url.rstrip('/') + '/', extra_script=CLEAR)
         load(c, ctx.cell, ctx.source)
-        sections = {'docked': docked, 'popped': popped}
+        sections = {'docked': docked, 'popped': popped, 'zoom': zoomed}
         wanted = ctx.only.split(',') if ctx.only else list(sections)
         for name in wanted:
             sections[name](c, r, ctx)
