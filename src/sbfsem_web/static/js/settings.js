@@ -92,6 +92,11 @@ export const STORAGE_GROUPS = [
     keys: ['sbfsem:synapse-groups', 'sbfsem:synapse-colors'],
   },
   {
+    id: 'compare-settings', label: 'Render compare settings',
+    help: 'Render compare as each person who signed in here last set it up: the panes, every layer and its options, and the toggles',
+    keys: ['sbfsem:compare-settings'],
+  },
+  {
     id: 'report', label: 'Report options',
     help: 'Render compare’s report: the viewpoints, sign, paper and what to include, as last chosen',
     keys: ['sbfsem:compare-report'],

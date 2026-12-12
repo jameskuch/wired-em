@@ -4,8 +4,8 @@
 // lockstep so orbiting one pane orbits them all -- the eye compares surfaces,
 // not viewpoints.  A pane holds up to four surface LAYERS drawn together (a
 // layer is one rendering of the cell: its own technique and options, color,
-// opacity, visibility, surface and wire), plus one annotations overlay and the
-// Position shift layer.  A pane can also be a Difference: mesh A colored by its
+// opacity, visibility, surface, wire and, when ticked, the annotations of the copy
+// of the cell it is built from), plus the Position shift layer.  A pane can also be a Difference: mesh A colored by its
 // signed distance to mesh B (computed server-side with the measurement's own
 // resolution reported), which turns "these look different" into microns.
 //
@@ -66,7 +66,7 @@ import {
   saveTuning,
 } from './compareoptions.js';
 import {
-  MAX_LAYERS, MAX_PANES, MIN_PANES, GHOST_OPACITY, DISC_COLOR, DISC_OPACITY, DISC_RING,
+  MAX_LAYERS, MAX_PANES, MIN_PANES, GHOST_OPACITY, DISC_COLOR, DISC_OPACITY,
   newLayerStyle, nextColor, clampOpacity, wireColorFor, shortName, pickOptions, stableKey, meshKey,
   worstState, moveItem, normalizeZRange, normalizeHex, MeshCache, WorkQueues,
 } from './comparelayers.js';
@@ -74,6 +74,7 @@ import {
   normalizeRegistration, registrationTag, registrationOfTag, registrationLabel, registrationShort,
   registrationChoices, copyLoadBody, correctionName, copyLabel,
 } from './registrations.js';
+import { SETTINGS_VERSION, keptLayer, restoredSettings } from './comparesettings.js';
 
 /** The render options the measurement endpoints accept: the whole of a layer's
  * snapshot (`builtOptions`).  They come from the render schema, so a layer, the
@@ -134,9 +135,10 @@ function percentText(share) {
 // The Position shift layer of a pane lives under its own key: it does not depend
 // on the pane's layers, so a failed build or a cleared layer leaves it alone.
 const SHIFT_KEY = 'cmp-shift';
-// The annotations overlay of a pane: one per pane, however many layers it has.
+// A layer's annotations overlay (its annotations box, 2.66.0): the annotations of the copy of the
+// cell the layer is built from, under a key of its own beside the layer's surface (`L3`, `A3`).
 // (A key never holds a '/': the renderer reads the text before one as a volume.)
-const ANNOTATION_KEY = 'A';
+const annotationKey = (id) => `A${id}`;
 // Display → Mark damaged sections (the main page's box): its rings in a pane.
 const DAMAGED_KEY = 'cmp-damaged';
 const layerKey = (id) => `L${id}`;
@@ -150,7 +152,8 @@ const NARROW_PX = 260;
 const COLUMNS = [1, 1, 2, 3, 2, 3, 3];
 
 // A one-layer pane whose chips' line has less than this (px) shows its state as a dot, not a word: "out of
-// date" is 71 px, the layer's chip at its narrowest 66, the annotations' 66, and the gaps between them.
+// date" is 71 px, the layer's chip at its narrowest 66, and the gaps between them (set when a pane's
+// annotations had a 66 px chip of their own there, before 2.66.0).
 const CHIP_DOT_BELOW_PX = 215;
 
 // The page-wide popups a control of the layer editor opens (colorpicker.js; the in-page list of selectpicker.js
@@ -235,6 +238,8 @@ export class CompareView {
    * bridges to the 3D render; every other bridge stays inside the view).
    * `panel` is the options panel's element and `errorToggle` the toolbar's
    * Error checkbox (both found by id when not given).
+   * `onSettings(settings)`, set later (the app sets it once it knows who is signed in), is
+   * given every setting of the view (`settings`) a moment after each change, to keep.
    * `onContextMenu({ record, pane, candidates, clientX, clientY })` is a right click in
    * a pane: the app opens the compared cell's menu (what a pane shows is that cell).
    * `volumeInfo(source)` is a volume's `/api/volumes` entry: where its current section
@@ -253,7 +258,7 @@ export class CompareView {
    */
   constructor(grid, {
     onStatus, summary, onRunningChange, shiftHost, caps, cell, mainSettings, sendToMain, panel,
-    errorToggle, annotationsToggle, onContextMenu, volumeInfo, estimates, fitPixel, onPivotOff, level,
+    errorToggle, onContextMenu, volumeInfo, estimates, fitPixel, onPivotOff, level,
   } = {}) {
     this.grid = grid;
     this.volumeInfo = volumeInfo || (() => null);
@@ -285,11 +290,12 @@ export class CompareView {
     // The toolbar's Error toggle: error paint on every solid surface layer, and back.
     this.errorToggle = errorToggle || grid.parentElement?.querySelector?.('#compare-error') || null;
     this.errorToggle?.addEventListener?.('change', () => this.setErrorAll(this.errorToggle.checked));
-    // The toolbar's Annotations toggle (2.63.0): the annotations overlay in every pane, and back.
-    this.annotationsToggle = annotationsToggle
-      || grid.parentElement?.querySelector?.('#compare-annotations') || null;
-    this.annotationsToggle?.addEventListener?.('change',
-      () => this.setAnnotationsAll(this.annotationsToggle.checked));
+    // Every setting, kept between visits (comparesettings.js): told after each change, a moment
+    // later (`_remember`), and never while kept settings are being put back.
+    this.onSettings = null;
+    this._rememberTimer = null;
+    this._rememberedText = null;
+    this._restoring = false;
     this.panes = [];
     this.record = null;      // the compared cell's record, as last built
     this.errorScale = null;  // pinned error scale, null = automatic
@@ -370,6 +376,7 @@ export class CompareView {
       pixelChosen: false,
       ...newLayerStyle(0),      // color, opacity (applied live), visible, surface, wire
       error: false,             // color by distance from the annotations
+      annotations: false,       // draw the annotations of the copy the layer is built from
       a: 0,                     // diff sources: pane numbers
       b: 1,
       scale: null,              // diff color scale, null = server suggestion
@@ -425,10 +432,6 @@ export class CompareView {
       shift: false,           // the Position shift layer (shared settings, the strip)
       shiftLayer: null,       // the Position shift layer this pane draws (shiftlayer.js)
       damagedDrawn: null,     // which cell load and copy its damaged-section rings are of
-      annotations: false,     // the annotations overlay (discs as rings, outlines)
-      annotationsVisible: true,
-      annotationsDrawn: null, // the cell load the rings on screen were drawn for
-      annotationsCopy: null,  // ... and the copy of the cell they are of (a tag; null: the tab's)
       zRange: null,           // { min, max } µm shown, null = all
       bannerLayer: null,      // the layer whose failure the banner shows
       framedFor: null,        // the cell load the camera was last framed for
@@ -571,6 +574,10 @@ export class CompareView {
       legendRefs: null,       // the error legend's boxes, kept so a repaint edits them in place
       legend,
       chip: null,             // { el, dot, name, state } once the pane's chips are built
+      // Its annotations overlay, when its box is ticked: the cell load and copy the rings on
+      // screen were drawn for (a token), and that copy's tag (null: the tab's).
+      annotationsDrawn: null,
+      annotationsCopy: null,
     };
     pane.layers.push(layer);
     return layer;
@@ -615,6 +622,8 @@ export class CompareView {
       registration: normalizeRegistration(from.config.registration),
       ...newLayerStyle(pane.layers.length, nextColor(pane.layers.map((l) => l.config.color))),
       error: false,
+      // Off: a copy built from the same copy of the cell would draw the same rings again.
+      annotations: false,
     };
     const layer = this._newLayer(pane, config);
     pane.editing = pane.layers.length - 1;
@@ -655,7 +664,7 @@ export class CompareView {
     this._syncEditor(layer.pane);
     if (this._optionsLayer() === layer) this._syncOptions();
     this._touch(layer);
-    // The pane's annotations and arrows are its first layer's copy: they follow at the next build.
+    // The layer's annotations, and the pane's arrows (its first layer's copy), follow at the next build.
   }
 
   /**
@@ -727,12 +736,14 @@ export class CompareView {
     return this.panes.find((p) => !this._isDiff(p))?.layers[0] ?? null;
   }
 
-  /** Give a pane these layers in place of its own (their work stopped, their content gone). */
-  _resetPane(pane, configs) {
+  /** Give a pane these layers in place of its own (their work stopped, their content gone), editing
+   * the one at `editing`.  A Difference among `configs` must be the only one. */
+  _resetPane(pane, configs, { editing = 0 } = {}) {
     for (const layer of pane.layers) {
       this._dropTask(layer);
       if (pane.bannerLayer === layer) { pane.card.clearError(); pane.bannerLayer = null; }
       pane.renderer.removeAll(layer.key);
+      pane.renderer.removeDiscs(annotationKey(layer.id));
       pane.renderer.setLayerOrder(layer.key, null);
       layer.legend.remove();
     }
@@ -740,16 +751,16 @@ export class CompareView {
     pane.layers = [];
     for (const config of configs) {
       const layer = this._newLayer(pane, config);
-      this._deriveTech(layer);
+      if (config.tech !== 'diff') this._deriveTech(layer);
     }
-    pane.editing = 0;
-    pane.annotationsDrawn = null;
-    pane.renderer.removeDiscs(ANNOTATION_KEY);
-    if (wasDiff) this._buildHead(pane);
+    pane.editing = Math.min(Math.max(0, editing), pane.layers.length - 1);
+    // A Difference pane and a technique pane have different headers (no options arrow on a Difference).
+    if (wasDiff !== this._isDiff(pane)) this._buildHead(pane);
     this._legendLayout(pane);
     this._layersChanged(pane);
     this._repaintErrors();
     this._applyShifts(pane);
+    for (const layer of pane.layers) this._applyAnnotations(layer);
   }
 
   /** Take a layer off its pane (the last one stays: a pane always draws something). */
@@ -760,6 +771,7 @@ export class CompareView {
     this._dropTask(layer);
     if (pane.bannerLayer === layer) { pane.card.clearError(); pane.bannerLayer = null; }
     pane.renderer.removeAll(layer.key);
+    pane.renderer.removeDiscs(annotationKey(layer.id));
     pane.renderer.setLayerOrder(layer.key, null);
     layer.legend.remove();
     pane.layers.splice(index, 1);
@@ -809,7 +821,7 @@ export class CompareView {
     if (!pane.chipsEl || pane.chipsEl.parentElement !== pane.head) return;
     // On a line of their own (css): several layers, or a pane too narrow to hold them beside the buttons.
     const own = pane.layers.length > 1 || pane.el.classList.contains('narrow');
-    const before = own ? pane.addMenu : pane.addButton;
+    const before = own ? pane.paneMenu : pane.addButton;
     if (before && pane.chipsEl.nextSibling !== before && before.parentElement === pane.head) {
       pane.head.insertBefore(pane.chipsEl, before);
     }
@@ -859,14 +871,19 @@ export class CompareView {
     pane.chipsEl = el('div', 'compare-layers');
     head.append(pane.chipsEl);
 
+    // `+` adds a render layer (2.66.0: a layer's annotations are a box in its editor, so the menu that
+    // offered the two is gone).
     pane.addButton = textButton('+', 'compare-add',
-      'Add a layer to this pane: another rendering of the cell drawn in the same view (up to four), '
-      + 'or the cell’s raw annotations.');
-    pane.addButton.setAttribute('aria-haspopup', 'true');
-    pane.addButton.setAttribute('aria-expanded', 'false');
-    pane.addButton.setAttribute('aria-label', `Add to pane ${pane.index + 1}`);
-    // A click with no mouse behind it (Enter or Space) has no click count: focus goes into the popover.
-    pane.addButton.addEventListener('click', (event) => this._togglePop(pane, 'add', { keyboard: event?.detail === 0 }));
+      'Add a render layer to this pane: a copy of the layer being edited, in the next color and '
+      + 'translucent, to build another way or tune differently and see against the first. Up to four '
+      + 'layers per pane; Compare builds it. A Difference pane takes none. A layer’s annotations are '
+      + 'a box in its editor (click its name).');
+    pane.addButton.setAttribute('aria-label', `Add a render layer to pane ${pane.index + 1}`);
+    pane.addButton.addEventListener('click', () => {
+      this._closePop();
+      // The keyboard goes to the layer just added (its chip), which the next Tab would otherwise skip past.
+      this.addLayer(pane)?.chip?.name?.focus?.();
+    });
     head.append(pane.addButton);
 
     pane.optsButton = null;
@@ -904,12 +921,11 @@ export class CompareView {
     pane.moreButton.addEventListener('click', (event) => this._togglePop(pane, 'more', { keyboard: event?.detail === 0 }));
     head.append(pane.moreButton);
 
-    pane.addMenu = this._buildAddMenu(pane);
     pane.paneMenu = this._buildPaneMenu(pane);
     pane.editor = el('div', 'compare-pop compare-editor');
     pane.editor.hidden = true;
     pane.editor.setAttribute('role', 'dialog');
-    head.append(pane.addMenu, pane.paneMenu, pane.editor);
+    head.append(pane.paneMenu, pane.editor);
     this._fillEditor(pane);
     this._buildChips(pane);
     this._placeChips(pane);
@@ -934,31 +950,6 @@ export class CompareView {
     const target = [...order, 'techSelect'].map((name) => pane[name]).find((node) => node && !node.disabled);
     target?.focus?.();
     return restore;
-  }
-
-  /** The `+` menu: another render layer, or the annotations overlay. */
-  _buildAddMenu(pane) {
-    const menu = el('div', 'compare-pop compare-menu');
-    menu.hidden = true;
-    menu.setAttribute('role', 'menu');
-    pane.addLayerItem = textButton('Render layer', '',
-      'Add a surface layer: a copy of the layer being edited, in the next color and translucent, '
-      + 'to build another way or tune differently and see against the first. Up to four layers '
-      + 'per pane; Compare builds it. A Difference pane takes none.');
-    pane.addLayerItem.addEventListener('click', () => {
-      this._closePop();
-      // The keyboard goes to the layer just added (its chip), which the next Tab would otherwise skip past.
-      this.addLayer(pane)?.chip?.name?.focus?.();
-    });
-    pane.annotationsItem = textButton('Annotations', '',
-      'The cell’s raw annotations drawn over every layer of this pane: discs as rings, closed '
-      + 'curves as their traced outlines. One overlay per pane, however many layers it has.');
-    pane.annotationsItem.addEventListener('click', () => {
-      this._closePop({ focus: true });
-      this.setAnnotations(pane, !pane.annotations);
-    });
-    menu.append(pane.addLayerItem, pane.annotationsItem);
-    return menu;
   }
 
   /** The `⋯` menu: view tools and the pane's Z range. */
@@ -1057,6 +1048,7 @@ export class CompareView {
     row('', tech);
 
     pane.errorBox = null;
+    pane.annotationsBox = null;
     pane.colorInput = null;
     pane.registrationSelect = null;
     pane.retryButton = null;
@@ -1087,7 +1079,7 @@ export class CompareView {
         + 'field). As loaded is the cell as the 3D render has it, your own moves '
         + 'included; any other is that registration’s own copy, without moves, loaded on the server the '
         + 'first time a layer asks for it. The layer’s error map is measured against its own copy’s '
-        + 'annotations, and a pane’s annotations and shift arrows are its first layer’s copy. '
+        + 'annotations, and so are its annotations; a pane’s shift arrows are its first layer’s copy. '
         + 'Registrations… under the panes sets up several side by side.');
       registration.addEventListener('change', () => this.setLayerRegistration(layer,
         registration.value ? registrationOfTag(registration.value) : null));
@@ -1120,12 +1112,21 @@ export class CompareView {
       config.wire = on;
       this._styleLayer(layer, layer.colored);
     }, 'Draw this layer’s triangle edges, in its own hue (the yellow layer’s are near-black).');
+    // (The surface and wire boxes call _styleLayer, which keeps the settings: _remember.)
     pane.showBox = show.box;
     pane.surfaceBox = surface.box;
     pane.wireBox = wire.box;
     row('', show.wrap, surface.wrap, wire.wrap);
 
     if (!diff) {
+      const annotations = checkbox('annotations', config.annotations,
+        (on) => this.setLayerAnnotations(layer, on),
+        'Draw the annotations this layer is built from: each disc as a ring at its radius and each '
+        + 'traced outline, in black lines one pixel wide at any zoom, almost opaque, drawn through the '
+        + 'surface. They are those of the layer’s own Registration, so two layers on two registrations '
+        + 'show where each copy of the cell puts them. Hidden with the layer (show). Drawn once the '
+        + 'cell is compared.');
+      pane.annotationsBox = annotations.box;
       const error = checkbox('error', config.error, (on) => {
         config.error = on;
         this._applyError(layer);
@@ -1138,7 +1139,7 @@ export class CompareView {
         + 'Measured on the surface the layer shows now; if you changed its settings '
         + 'since, the layer is rebuilt first.');
       pane.errorBox = error.box;
-      row('', error.wrap);
+      row('', annotations.wrap, error.wrap);
 
       pane.retryButton = textButton('Retry', '', 'This layer failed: try its work again.');
       pane.retryButton.hidden = !layer.error;
@@ -1196,26 +1197,24 @@ export class CompareView {
     if (pane.surfaceBox) pane.surfaceBox.checked = config.surface;
     if (pane.wireBox) pane.wireBox.checked = config.wire;
     if (pane.errorBox) pane.errorBox.checked = config.error;
+    if (pane.annotationsBox) pane.annotationsBox.checked = !!config.annotations;
     if (pane.retryButton) pane.retryButton.hidden = !layer.error;
     if (pane.moveLeft) pane.moveLeft.disabled = n <= 0;
     if (pane.moveRight) pane.moveRight.disabled = n >= pane.layers.length - 1;
     if (pane.removeButton) pane.removeButton.disabled = pane.layers.length <= 1;
     if (pane.duplicateButton) pane.duplicateButton.disabled = pane.layers.length >= MAX_LAYERS;
+    this._remember();
   }
 
   /** The head's boxes, menus and chips follow the pane's facts (values only: nothing is rebuilt). */
   _syncHead(pane) {
     if (pane.shiftBox) pane.shiftBox.checked = pane.shift;
     const diff = this._isDiff(pane);
-    if (pane.addLayerItem) {
+    if (pane.addButton) {
       const full = pane.layers.length >= MAX_LAYERS;
-      pane.addLayerItem.disabled = diff || full;
-      pane.addLayerItem.title = diff ? 'A Difference pane takes no more layers.'
+      pane.addButton.disabled = diff || full;
+      pane.addButton.title = diff ? 'A Difference pane takes no more layers.'
         : full ? `A pane holds up to ${MAX_LAYERS} layers.` : '';
-    }
-    if (pane.annotationsItem) {
-      pane.annotationsItem.disabled = diff;
-      pane.annotationsItem.textContent = pane.annotations ? '✓ Annotations' : 'Annotations';
     }
     if (pane.maximizeItem) pane.maximizeItem.textContent = this.maximized === pane ? 'Restore' : 'Maximize';
     if (pane.moreButton) pane.moreButton.classList.toggle('active', !!pane.zRange);
@@ -1228,7 +1227,7 @@ export class CompareView {
     this._syncArrow(pane);
   }
 
-  /** One chip per layer (colored dot, short name, state) and the annotations overlay's. */
+  /** One chip per layer (colored dot, short name, state). */
   _buildChips(pane) {
     const host = pane.chipsEl;
     host.replaceChildren(pane.chip);
@@ -1250,21 +1249,6 @@ export class CompareView {
       host.append(chip);
       layer.chip = { el: chip, dot, name, state };
     }
-    pane.annotationsChip = null;
-    if (pane.annotations) {
-      const chip = el('span', 'layer-chip overlay');
-      const dot = el('button', 'layer-dot');
-      dot.type = 'button';
-      dot.setAttribute('aria-label', 'Show or hide the annotations');
-      help(dot, 'The cell’s raw annotations drawn over the layers. Click to hide or show them; the '
-        + '+ menu takes them off the pane.');
-      dot.addEventListener('click', () => this.setAnnotationsVisible(pane, !pane.annotationsVisible));
-      const name = el('span', 'layer-name static', 'annotations');
-      chip.append(dot, name);
-      host.append(chip);
-      pane.annotationsChip = { el: chip, dot };
-      this._renderAnnotationsChip(pane);
-    }
     for (const layer of pane.layers) this._renderChip(layer);
     // The editor's anchor was one of the chips just replaced: a popover left pointing at a chip that is no
     // longer in the page would give the keyboard to nothing when it closes.
@@ -1273,15 +1257,6 @@ export class CompareView {
       this._pop.anchor?.setAttribute?.('aria-expanded', 'true');
     }
     this._fitChips(pane);
-  }
-
-  /** The annotations chip's dot from the pane's facts, in place: filled while shown, a ring while hidden. */
-  _renderAnnotationsChip(pane) {
-    const chip = pane.annotationsChip;
-    if (!chip) return;
-    chip.dot.style.background = pane.annotationsVisible ? DISC_COLOR : 'transparent';
-    chip.dot.style.borderColor = DISC_RING;
-    chip.dot.setAttribute('aria-pressed', String(pane.annotationsVisible));
   }
 
   /** A layer's chip from the layer's facts, in place. */
@@ -1327,12 +1302,12 @@ export class CompareView {
   // -- popovers ---------------------------------------------------------------
 
   _popEl(pane, which) {
-    return which === 'editor' ? pane.editor : which === 'add' ? pane.addMenu : pane.paneMenu;
+    return which === 'editor' ? pane.editor : pane.paneMenu;
   }
 
   _popAnchor(pane, which) {
     if (which === 'editor') return this._editingLayer(pane).chip?.name ?? pane.addButton;
-    return which === 'add' ? pane.addButton : pane.moreButton;
+    return pane.moreButton;
   }
 
   _togglePop(pane, which, { keyboard = false } = {}) {
@@ -1459,44 +1434,13 @@ export class CompareView {
     this._syncHead(layer.pane);
   }
 
-  setAnnotations(pane, on) {
-    if (this._isDiff(pane) && on) return;
-    pane.annotations = !!on;
-    if (!on) pane.annotationsDrawn = null;
-    this._buildChips(pane);
-    this._syncHead(pane);
-    this._syncAnnotationsToggle();
-    this._applyAnnotations(pane);
-  }
-
-  /** The toolbar's Annotations toggle: the overlay in every pane that can draw it (a
-   * Difference cannot), shown, or taken off every pane. */
-  setAnnotationsAll(on) {
-    for (const pane of this.panes) {
-      if (this._isDiff(pane)) continue;
-      if (pane.annotations !== !!on) this.setAnnotations(pane, on);
-      if (on && !pane.annotationsVisible) this.setAnnotationsVisible(pane, true);
-    }
-    this._syncAnnotationsToggle();
-  }
-
-  /** The toolbar's Annotations toggle follows the panes: on when every pane that can
-   * draw the annotations has them, half-ticked when only some do. */
-  _syncAnnotationsToggle() {
-    const toggle = this.annotationsToggle;
-    if (!toggle) return;
-    const able = this.panes.filter((p) => !this._isDiff(p));
-    const on = able.filter((p) => p.annotations).length;
-    toggle.checked = able.length > 0 && on === able.length;
-    toggle.indeterminate = on > 0 && on < able.length;
-  }
-
-  setAnnotationsVisible(pane, visible) {
-    pane.annotationsVisible = !!visible;
-    pane.renderer.setStyle(ANNOTATION_KEY, { visible: pane.annotationsVisible });
-    // In place: the dot that was pressed stays in the page (and keeps the keyboard), and so does the
-    // anchor of an editor that is open.
-    this._renderAnnotationsChip(pane);
+  /** Draw a layer's annotations (those of the copy of the cell it is built from), or take them away.
+   * A Difference draws none. */
+  setLayerAnnotations(layer, on) {
+    if (layer.config.tech === 'diff') return;
+    layer.config.annotations = !!on;
+    this._syncEditor(layer.pane);
+    this._applyAnnotations(layer);
   }
 
   /** Cut a pane to a range of Z (µm; blank = open on that side) for every layer and the annotations. */
@@ -1508,8 +1452,10 @@ export class CompareView {
 
   _applyZRange(pane) {
     const range = pane.zRange ?? {};
-    for (const layer of pane.layers) pane.renderer.setZHide(layer.key, range);
-    pane.renderer.setZHide(ANNOTATION_KEY, range);
+    for (const layer of pane.layers) {
+      pane.renderer.setZHide(layer.key, range);
+      pane.renderer.setZHide(annotationKey(layer.id), range);
+    }
     pane.renderer.setZHide(DAMAGED_KEY, range);
   }
 
@@ -1712,7 +1658,10 @@ export class CompareView {
     if (wasDiff !== nowDiff) {
       this._clearContent(layer);
       // A Difference draws no annotations of its own.
-      if (nowDiff && pane.annotations) this.setAnnotations(pane, false);
+      if (nowDiff) {
+        config.annotations = false;
+        this._applyAnnotations(layer);
+      }
       this._buildHead(pane);
     } else {
       this._renderChip(layer);
@@ -1764,6 +1713,7 @@ export class CompareView {
     if (this.focus === pane.index && this.panes[this.focus] === pane) return;
     this.focus = pane.index;
     this._syncOptions();
+    this._remember();
   }
 
   /**
@@ -2054,8 +2004,8 @@ export class CompareView {
       this._reshowFailure(pane);
     }
     this._syncErrorToggle();
-    this._syncAnnotationsToggle();
     this._renderSummary();
+    this._remember();
   }
 
   /** "3 of 6 panes ready, pane 4 measuring, 41 s". */
@@ -2420,6 +2370,7 @@ export class CompareView {
    * first pane that has a surface, rather than waiting for the next drag. */
   setSync(on) {
     this.syncEnabled = !!on;
+    this._remember();
     // Off, every pane keeps the pivot it has, each its own from now on.
     if (!on) {
       this._pivotUi();
@@ -2459,14 +2410,16 @@ export class CompareView {
   }
 
   /** What `nearestAnnotation` reads in a pane, `{ key, nodes, source }`: each built layer with the
-   * annotations of the copy it was built from, and the overlay with its own.  A copy whose
+   * annotations of the copy it was built from, and each annotations overlay with its own.  A copy whose
    * annotations could not be fetched is left out (the pivot then goes on the point drawn there). */
   async _pivotCells(pane) {
     const record = this.record;
     if (!record || this._isDiff(pane)) return [];
     const wanted = pane.layers.filter((l) => l.mesh && l.config.tech !== 'diff')
       .map((l) => ({ key: l.key, copy: l.builtCopy ?? null }));
-    if (pane.annotationsDrawn) wanted.push({ key: ANNOTATION_KEY, copy: pane.annotationsCopy ?? null });
+    for (const l of pane.layers) {
+      if (l.annotationsDrawn) wanted.push({ key: annotationKey(l.id), copy: l.annotationsCopy ?? null });
+    }
     const lists = await Promise.all(wanted.map(({ copy }) => this._loadAnnotations(record, copy)
       .then((a) => a.nodes, () => null)));
     return wanted.map((w, i) => ({ key: w.key, nodes: lists[i], source: null })).filter((c) => c.nodes?.length);
@@ -2608,6 +2561,16 @@ export class CompareView {
     r.setStyle(key, { ...(colored ? {} : { color: config.color }), opacity: config.opacity, visible: config.visible });
     r.setLayerOrder(key, this._layerIndex(layer));
     r.setZHide(key, pane.zRange ?? {});
+    this._styleAnnotations(layer);
+    this._remember();
+  }
+
+  /** A layer's annotations follow its show box and the pane's Z range. */
+  _styleAnnotations(layer) {
+    if (!layer.annotationsDrawn) return;
+    const key = annotationKey(layer.id);
+    layer.pane.renderer.setStyle(key, { visible: layer.config.visible });
+    layer.pane.renderer.setZHide(key, layer.pane.zRange ?? {});
   }
 
   /** Draw the layer's mesh (flat, or with `vertexColors`) and style it. */
@@ -2884,6 +2847,7 @@ export class CompareView {
         const v = Number(pin.value);
         this.errorScale = Number.isFinite(v) && v > 0 ? v : null;
         this._repaintErrors();
+        this._remember();
       });
       const right = document.createElement('span');
       right.append(pin);
@@ -2996,12 +2960,15 @@ export class CompareView {
     return missed.length ? `${missed.join('; ')}, so this layer is drawn without ${missed.length > 1 ? 'them' : 'it'}.` : '';
   }
 
-  /** The registration a pane's annotations and shift arrows are of: its first layer's, as built
-   * (or as set, before it is built). */
-  _paneRegistration(pane) {
-    const layer = pane.layers[0];
+  /** The registration a layer's annotations are of: its own, as built (or as set, before it is built). */
+  _layerRegistration(layer) {
     if (!layer || layer.config.tech === 'diff') return null;
     return layer.mesh ? layer.builtRegistration : normalizeRegistration(layer.config.registration);
+  }
+
+  /** The registration a pane's shift arrows and damaged-section rings are of: its first layer's. */
+  _paneRegistration(pane) {
+    return this._layerRegistration(pane.layers[0]);
   }
 
   /** What a pane's layers and overlays look like, without refetching anything. */
@@ -3010,7 +2977,7 @@ export class CompareView {
     // Never throws, and is not waited for, so it cannot hold up the annotations.
     this._applyShifts(pane);
     this._applyDamaged(pane);
-    await this._applyAnnotations(pane);
+    await Promise.all(pane.layers.map((layer) => this._applyAnnotations(layer)));
   }
 
   /**
@@ -3060,21 +3027,29 @@ export class CompareView {
     pane.damagedDrawn = token;
   }
 
-  /** The annotations overlay: drawn once per cell load, taken away when off. */
-  async _applyAnnotations(pane) {
+  /**
+   * A layer's annotations overlay: the annotations of the copy of the cell it is built from (as
+   * built, or as set before it is built), drawn once per cell load and copy, taken away when its
+   * box is cleared.  Nothing is drawn before the first Compare: there is no cell yet.
+   */
+  async _applyAnnotations(layer) {
+    // A layer taken off (or its pane) draws nothing, and its renderer may be gone.
+    if (!this._owns(layer)) return;
+    const { pane } = layer;
+    const key = annotationKey(layer.id);
     const record = this.record;
-    if (!pane.annotations || !record || this._isDiff(pane)) {
-      pane.renderer.removeDiscs(ANNOTATION_KEY);
-      pane.annotationsDrawn = null;
+    if (!layer.config.annotations || !record || layer.config.tech === 'diff') {
+      if (layer.annotationsDrawn) pane.renderer.removeDiscs(key);
+      layer.annotationsDrawn = null;
+      layer.annotationsCopy = null;
       return;
     }
-    // Still wanted when the fetch comes back?  The pane may have been
-    // dropped (pane count), turned into a Difference, un-ticked or moved
-    // to another cell meanwhile.
-    const registration = this._paneRegistration(pane);
-    const wanted = () => this.panes.includes(pane) && !this._isDiff(pane)
-      && pane.annotations && this.record === record
-      && registrationTag(this._paneRegistration(pane)) === registrationTag(registration);
+    // Still wanted when the fetch comes back?  The layer may have been taken off (or its pane),
+    // turned into a Difference, un-ticked, put on another registration or moved to another cell.
+    const registration = this._layerRegistration(layer);
+    const wanted = () => this._owns(layer) && layer.config.tech !== 'diff'
+      && layer.config.annotations && this.record === record
+      && registrationTag(this._layerRegistration(layer)) === registrationTag(registration);
     let annotations;
     let copy = null;
     try {
@@ -3082,15 +3057,15 @@ export class CompareView {
       annotations = await this._loadAnnotations(record, copy);
     } catch (error) {
       if (!wanted()) return;
-      // Said on the pane, and the overlay taken off so it matches the picture.
-      // While a layer has a job on the card, the banner would be wiped by
-      // the job's next phase, so then the status line says it.
-      pane.annotations = false;
-      pane.annotationsDrawn = null;
-      this._buildChips(pane);
-      this._syncHead(pane);
-      this._syncAnnotationsToggle();
-      const title = `Pane ${pane.index + 1}: the annotations could not be loaded`;
+      // Said on the pane, and the box cleared so it matches the picture.  While a layer has a
+      // job on the card, the banner would be wiped by the job's next phase, so then the status
+      // line says it.
+      layer.config.annotations = false;
+      if (layer.annotationsDrawn) pane.renderer.removeDiscs(key);
+      layer.annotationsDrawn = null;
+      layer.annotationsCopy = null;
+      this._syncEditor(pane);
+      const title = `${this._where(layer)}: the annotations could not be loaded`;
       if (pane.layers.some((l) => l.task)) {
         this.onStatus(`${title}: ${error?.detail || error?.message || error}`, 'error');
       } else {
@@ -3098,7 +3073,7 @@ export class CompareView {
         pane.card.fail({
           title,
           error,
-          onRetry: () => this.setAnnotations(pane, true),
+          onRetry: () => this.setLayerAnnotations(layer, true),
           onDismiss: () => this._refresh(),
         });
       }
@@ -3106,17 +3081,16 @@ export class CompareView {
     }
     if (!wanted()) return;
     const token = this._annotationsToken(record, copy);
-    if (pane.annotationsDrawn !== token) {
+    if (layer.annotationsDrawn !== token) {
       // Thin black lines (2.63.0): a ring at each disc's radius and each traced
       // outline, one pixel at any zoom, drawn through the surface.
-      pane.renderer.setDiscs(ANNOTATION_KEY, annotations.nodes, {
+      pane.renderer.setDiscs(key, annotations.nodes, {
         color: DISC_COLOR, opacity: DISC_OPACITY, lines: true, outlines: annotations.outlines,
       });
-      pane.annotationsDrawn = token;
-      pane.annotationsCopy = copy;
+      layer.annotationsDrawn = token;
+      layer.annotationsCopy = copy;
     }
-    pane.renderer.setStyle(ANNOTATION_KEY, { visible: pane.annotationsVisible });
-    pane.renderer.setZHide(ANNOTATION_KEY, pane.zRange ?? {});
+    this._styleAnnotations(layer);
   }
 
   // -- Difference ---------------------------------------------------------------
@@ -3178,6 +3152,7 @@ export class CompareView {
       config.scale = scale.value !== '' && Number.isFinite(v) && v > 0 ? v : null;
       scale.value = config.scale ?? '';
       if (layer.diff) this._paintDiff(layer, { keepCamera: true });
+      this._remember();
     });
     scaleLabel.append(document.createTextNode('±µm '), scale);
     row('', scaleLabel);
@@ -3191,7 +3166,7 @@ export class CompareView {
     const colors = divergingColors(diff.distance_um, scale);
     // A Difference pane shows no rings or error points of its own; any left
     // from when it was a technique pane would be drawn over the map.
-    pane.renderer.removeDiscs(ANNOTATION_KEY);
+    pane.renderer.removeDiscs(annotationKey(layer.id));
     pane.renderer.removePoints(layer.key);
     this._drawSurface(layer, colors, { keepCamera });
 
@@ -3368,6 +3343,7 @@ export class CompareView {
   _shiftToggled(pane) {
     this._applyShifts(pane);
     this._shiftStrip();
+    this._remember();
   }
 
   /** Move every ticked pane's window and plane to the shared slice. */
@@ -3418,6 +3394,7 @@ export class CompareView {
         sh.touched = true;
         for (const pane of this._shiftPanes()) this._applyShifts(pane);
         this._shiftStrip();
+        this._remember();
       },
       setCenter: (section) => {
         const r = range();
@@ -3523,14 +3500,14 @@ export class CompareView {
     layer.colored = false;
     layer.painted = null;
     this._legendHide(layer);
-    // The rings are drawn once per cell load, over whatever layers hold a surface.  With none left, the rings
-    // of an earlier load (or of another cell) are yesterday's picture as much as a surface would be, and go;
-    // the rings of this load are still true, and stay (the overlay's dot still switches them).
+    // The layer's rings are drawn once per cell load and copy.  With its surface gone, rings of an earlier
+    // load (or of another cell) are yesterday's picture as much as the surface would be, and go; the rings
+    // of this load are still true, and stay (its annotations box still switches them).
     const { pane } = layer;
-    if (!pane.layers.some((l) => l.mesh) && pane.annotationsDrawn !== null
-        && !this._sameLoad(pane.annotationsDrawn, this.record)) {
-      pane.renderer.removeDiscs(ANNOTATION_KEY);
-      pane.annotationsDrawn = null;
+    if (layer.annotationsDrawn !== null && !this._sameLoad(layer.annotationsDrawn, this.record)) {
+      pane.renderer.removeDiscs(annotationKey(layer.id));
+      layer.annotationsDrawn = null;
+      layer.annotationsCopy = null;
     }
     this._failLayer(layer, 'build', error, { what: what ?? `${techniqueName(layer.config.options)} failed to build` });
   }
@@ -3868,6 +3845,92 @@ export class CompareView {
     const next = this._queued;
     this._queued = null;
     if (next) await this.build(next);
+  }
+
+  // -- settings kept between visits (comparesettings.js) -------------------------
+
+  /**
+   * Every setting of the view, as kept between visits: the panes and each one's layers (what
+   * each is set to, never what it built), the layer each pane edits, its Position shift box and
+   * Z range, Sync cameras, the focused pane, the pinned error scale, and the Position shift
+   * strip's settings when they are the person's own (else the strip starts from the cell's).
+   */
+  settings() {
+    const sh = this._shift;
+    return {
+      v: SETTINGS_VERSION,
+      panes: this.panes.map((pane) => ({
+        layers: pane.layers.map((layer) => keptLayer(layer.config)),
+        editing: pane.editing,
+        shift: !!pane.shift,
+        zRange: pane.zRange ? { ...pane.zRange } : null,
+      })),
+      sync: this.syncEnabled,
+      focus: this.focus,
+      errorScale: this.errorScale,
+      shift: sh.touched ? { display: { ...sh.display } } : null,
+    };
+  }
+
+  /**
+   * Put kept settings back (`settings` of an earlier visit): the panes, their layers and every
+   * toggle, made safe first (comparesettings.js `restoredSettings`).  Nothing is built: Compare
+   * builds them.  False (and nothing changed) when there is nothing usable to put back.
+   */
+  applySettings(raw) {
+    const saved = restoredSettings(raw);
+    if (!saved) return false;
+    this._restoring = true;
+    try {
+      this._closePop();
+      if (this.maximized) this._maximize(null);
+      this.setPaneCount(saved.panes.length);
+      // A Difference's sources are technique panes, and its editor picks one of those for a pane it
+      // does not find among them: the technique panes are put back first, so it finds its own.
+      const order = saved.panes.map((kept, i) => i)
+        .sort((i, j) => Number(saved.panes[i].layers[0].tech === 'diff') - Number(saved.panes[j].layers[0].tech === 'diff'));
+      for (const i of order) {
+        const kept = saved.panes[i];
+        const pane = this.panes[i];
+        pane.shift = kept.shift;
+        pane.zRange = kept.zRange;
+        this._resetPane(pane, kept.layers, { editing: kept.editing });
+      }
+      this._refreshDiffEditors();
+      this.errorScale = saved.errorScale;
+      if (saved.shift) {
+        this._shift.display = saved.shift.display;
+        this._shift.touched = true;
+      }
+      this.setSync(saved.sync);
+      this.focus = Math.min(saved.focus, this.panes.length - 1);
+      this._shiftStrip();
+      this._refresh();
+      this._syncOptions();
+      this._placeCube();
+    } finally {
+      this._restoring = false;
+    }
+    return true;
+  }
+
+  /** A setting changed: tell `onSettings` a moment later (one write for a burst of changes). */
+  _remember() {
+    if (!this.onSettings || this._restoring) return;
+    clearTimeout(this._rememberTimer);
+    this._rememberTimer = setTimeout(() => this.flushSettings(), 400);
+  }
+
+  /** Tell `onSettings` now, if anything changed since it was last told (the page is closing). */
+  flushSettings() {
+    clearTimeout(this._rememberTimer);
+    this._rememberTimer = null;
+    if (!this.onSettings || this._restoring) return;
+    const settings = this.settings();
+    const text = JSON.stringify(settings);
+    if (text === this._rememberedText) return;
+    this._rememberedText = text;
+    this.onSettings(settings);
   }
 
   // -- the report --------------------------------------------------------------

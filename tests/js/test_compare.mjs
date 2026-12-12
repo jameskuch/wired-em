@@ -296,7 +296,7 @@ for (const name of ['compare.js', 'comparelayers.js', 'api.js', 'jobcard.js', 'l
   'shifts.js', 'shiftlayer.js', 'shiftpanel.js', 'shiftlegend.js', 'fatlines.js', 'renderoptions.js',
   'render-schema.js', 'compareoptions.js', 'renderform.js', 'renderestimate.js', 'regstatus.js',
   'renderconflicts.js', 'renderfallback.js', 'conflictpanel.js', 'viewcube.js', 'settings.js', 'damaged.js',
-  'registrations.js', 'pivot.js', 'renderpanel.js', 'errorpaint.js']) {
+  'registrations.js', 'pivot.js', 'renderpanel.js', 'errorpaint.js', 'comparesettings.js']) {
   let text = fs.readFileSync(path.join(jsDir, name), 'utf8');
   text = text.replace("'./render3d.js'", "'./render3d_stub.js'");
   fs.writeFileSync(path.join(tmp, name), text);
@@ -577,26 +577,28 @@ test('changing a knob while a measurement runs does not change what is measured'
   assert.equal(view.panes[0].state, 'stale');
 });
 
-test('annotations: one shared fetch; a failed fetch takes the overlay off and says so', async () => {
+test('annotations: one shared fetch; a failed fetch clears the layer\'s box and says so', async () => {
   resetServer();
   const { view } = makeView(3);
   await view.build(record);
   for (const i of [0, 1]) {
-    view.panes[i].annotations = true;
+    view.panes[i].layers[0].config.annotations = true;
     view._applyDisplay(view.panes[i]);
   }
   await until(() => server.log.some(([, p]) => p.endsWith('/nodes')), 'the annotation fetch');
   await settle(10);
   assert.equal(server.log.filter(([, p]) => p.endsWith('/nodes')).length, 1);
-  // The rings are the pane's overlay under one key of their own, not any layer's.
+  // The rings are the layer's, under a key of their own beside its surface's (L3 and A3).
+  const layer = view.panes[0].layers[0];
   await until(() => view.panes[0].renderer.calls.some((c) => c[0] === 'setDiscs'), 'the rings');
-  assert.equal(view.panes[0].renderer.calls.find((c) => c[0] === 'setDiscs')[2], 'A');
+  assert.equal(view.panes[0].renderer.calls.find((c) => c[0] === 'setDiscs')[2], `A${layer.id}`);
+  assert.equal(layer.key, `L${layer.id}`);
   resetServer({ failNodes: true });
-  view._annotations = null;
-  view.panes[2].annotations = true;
+  view._annotations = new Map();
+  view.panes[2].layers[0].config.annotations = true;
   await view._applyDisplay(view.panes[2]);
-  assert.equal(view.panes[2].annotations, false);
-  assert.match(banner(view.panes[2]).textContent, /annotations could not be loaded/);
+  assert.equal(view.panes[2].layers[0].config.annotations, false);
+  assert.match(banner(view.panes[2]).textContent, /Pane 3: the annotations could not be loaded/);
   assert.equal(view.panes[2].state, 'ready', 'a failed overlay is not a failed pane');
 });
 
@@ -834,7 +836,7 @@ test('Stop during the annotation fetch after a build starts no measurement', asy
   await view.build(record);
   const g = gate();
   server.nodesGate = g.promise;
-  view.panes[0].annotations = true;
+  view.panes[0].layers[0].config.annotations = true;
   view.panes[0].layers[0].config.error = true;
   setTech(view, 0, 'tube');
   const run = view.build(record);
@@ -875,7 +877,7 @@ test('annotations that arrive after the pane became a Difference are not drawn o
   const g = gate();
   server.nodesGate = g.promise;
   const pane = view.panes[2];
-  pane.annotations = true;
+  pane.layers[0].config.annotations = true;
   const drawing = view._applyDisplay(pane);
   await until(() => server.nodesHits > 0, 'the annotation fetch');
   setTech(view, 2, 'diff');
@@ -891,7 +893,7 @@ test('annotations that arrive after the pane was taken away are not drawn into a
   const g = gate();
   server.nodesGate = g.promise;
   const pane = view.panes[2];
-  pane.annotations = true;
+  pane.layers[0].config.annotations = true;
   const drawing = view._applyDisplay(pane);
   await until(() => server.nodesHits > 0, 'the annotation fetch');
   view.setPaneCount(2);
@@ -1134,7 +1136,7 @@ test('changing the pane count keeps the first panes\' options and toggles', () =
   view._deriveTech(view.panes[0].layers[0]);
   view.panes[1].layers[0].config.wire = true;
   view.panes[1].layers[0].config.opacity = 0.4;
-  view.panes[2].annotations = true;
+  view.panes[2].layers[0].config.annotations = true;
   view.panes[2].layers[0].config.error = true;
   const before = view.panes.slice(0, 3).map((p) => JSON.stringify(p.layers[0].config));
   view.setPaneCount(6);
@@ -2479,7 +2481,7 @@ test('adding a layer copies the layer being edited in the next palette color, tr
   const { view } = makeView(2);
   const pane = view.panes[0];
   L(view, 0).config.options = co.paneOptions({ ...L(view, 0).config.options, smooth_iterations: 4 });
-  pane.addLayerItem.click();
+  pane.addButton.click();
   assert.equal(pane.layers.length, 2);
   const second = pane.layers[1];
   assert.equal(second.config.options.smooth_iterations, 4, 'a copy of the layer, tuning included');
@@ -2487,11 +2489,12 @@ test('adding a layer copies the layer being edited in the next palette color, tr
   assert.equal(second.config.opacity, 0.45);
   assert.equal(pane.editing, 1, 'the new layer is the one being edited');
   assert.notEqual(second.config.options, L(view, 0).config.options, 'its options are its own');
-  pane.addLayerItem.click();
-  pane.addLayerItem.click();
+  pane.addButton.click();
+  pane.addButton.click();
   assert.deepEqual(pane.layers.map((l) => l.config.color), ['#ffd400', '#56b4e9', '#cc79a7', '#009e73']);
   assert.deepEqual(pane.layers.map((l) => l.config.opacity), [1, 0.45, 0.45, 0.45]);
-  assert.equal(pane.addLayerItem.disabled, true, 'the menu says four is the most');
+  assert.equal(pane.addButton.disabled, true, '+ says four is the most');
+  assert.match(pane.addButton.title, /up to 4 layers/);
   assert.equal(view.addLayer(pane), null);
   assert.equal(pane.layers.length, 4);
   // Every layer has a key of its own, drawn in list order.
@@ -2888,7 +2891,7 @@ test('Stop on a pane stops all of its layers; the other panes carry on', async (
 test('a Difference is a pane of its own: no layers added to it, and not chosen on a pane with several', () => {
   const { view } = makeView(4);
   assert.equal(view.addLayer(view.panes[3]), null);
-  assert.equal(view.panes[3].addLayerItem.disabled, true);
+  assert.equal(view.panes[3].addButton.disabled, true);
   view.addLayer(view.panes[0]);
   // The select leaves Difference out for a pane with two layers, and refuses it if asked.
   view._fillEditor(view.panes[0]);
@@ -2897,21 +2900,23 @@ test('a Difference is a pane of its own: no layers added to it, and not chosen o
   view.panes[0].techSelect.fire('change');
   assert.equal(L(view, 0).config.tech, 'voxel2');
   assert.equal(view.panes[0].techSelect.value, 'voxel2');
-  // And a Difference keeps Position shift but takes no annotations overlay.
-  view.setAnnotations(view.panes[3], true);
-  assert.equal(view.panes[3].annotations, false);
+  // And a Difference keeps Position shift but takes no annotations, and its editor offers none.
+  view.setLayerAnnotations(L(view, 3), true);
+  assert.equal(L(view, 3).config.annotations, false);
+  assert.equal(view.panes[3].annotationsBox, null);
 });
 
-test('a pane that becomes a Difference loses its annotations overlay', async () => {
+test('a layer that becomes a Difference loses its annotations', async () => {
   resetServer({ nodes: [] });
   const { view } = makeView(2);
   await view.build(record);
-  view.setAnnotations(view.panes[0], true);
+  const layer = L(view, 0);
+  view.setLayerAnnotations(layer, true);
   await until(() => calls(view.panes[0].renderer, 'setDiscs').length, 'the rings');
-  assert.equal(view.panes[0].annotations, true);
+  assert.equal(layer.config.annotations, true);
   setTech(view, 0, 'diff');
-  assert.equal(view.panes[0].annotations, false);
-  assert.equal(calls(view.panes[0].renderer, 'removeDiscs').at(-1)[1], 'A');
+  assert.equal(layer.config.annotations, false);
+  assert.equal(calls(view.panes[0].renderer, 'removeDiscs').at(-1)[1], `A${layer.id}`);
 });
 
 test('Mark damaged sections: off, nothing is asked; on, every pane but a Difference draws the rings once', async () => {
@@ -2937,30 +2942,74 @@ test('Mark damaged sections: off, nothing is asked; on, every pane but a Differe
   assert.equal(asked(), 1);
 });
 
-test('the annotations overlay is one per pane under its own key, however many layers; hiding keeps it', async () => {
+test('annotations are each layer\'s own: its box, its key, its copy; hidden with the layer; off by a duplicate', async () => {
   resetServer({ nodes: [] });
   const { view } = makeView(2);
   const pane = view.panes[0];
   view.addLayer(pane);
   await view.build(record);
-  view.setAnnotations(pane, true);
+  const [first, second] = pane.layers;
+  assert.equal(second.config.annotations, false, 'a new layer starts without');
+  // The box is in the layer's editor, beside error.
+  pane.editing = 0;
+  view._fillEditor(pane);
+  assert.ok(pane.annotationsBox, 'the editor has an annotations box');
+  assert.equal(pane.annotationsBox.checked, false);
+  pane.annotationsBox.checked = true;
+  pane.annotationsBox.fire('change');
+  assert.equal(first.config.annotations, true);
   await until(() => calls(pane.renderer, 'setDiscs').length === 1, 'the rings');
-  assert.equal(calls(pane.renderer, 'setDiscs')[0][2], 'A');
-  assert.ok(pane.annotationsChip, 'the overlay has its own chip');
-  // A second layer built later does not draw the rings again.
-  pane.layers[1].config.options = co.paneOptions({ ...pane.layers[1].config.options, smooth_iterations: 3 });
-  view._deriveTech(pane.layers[1]);
+  assert.equal(calls(pane.renderer, 'setDiscs')[0][2], `A${first.id}`);
+  assert.equal(first.annotationsDrawn, `${record.key}#${record.loadGen}`, 'the tab\'s own copy');
+  // The rings are thin black lines, drawn through the surface.
+  assert.deepEqual(
+    (({ color, lines }) => ({ color, lines }))(pane.renderer.discOpts.get(`A${first.id}`)), { color: '#000000', lines: true });
+  // A rebuild of the layer does not draw the same rings again.
+  first.config.options = co.paneOptions({ ...first.config.options, smooth_iterations: 3 });
+  view._deriveTech(first);
   await view.build(record);
-  assert.equal(calls(pane.renderer, 'setDiscs').length, 1, 'once per cell load');
-  view.setAnnotationsVisible(pane, false);
-  assert.deepEqual(calls(pane.renderer, 'setStyle').filter((c) => c[1] === 'A').at(-1)[2], { visible: false });
-  assert.equal(pane.annotations, true);
-  view.setAnnotations(pane, false);
-  assert.equal(calls(pane.renderer, 'removeDiscs').at(-1)[1], 'A');
-  assert.equal(pane.annotationsChip, null);
+  assert.equal(calls(pane.renderer, 'setDiscs').length, 1, 'once per cell load and copy');
+  // The second layer's box draws its own, under its own key.
+  view.setLayerAnnotations(second, true);
+  await until(() => calls(pane.renderer, 'setDiscs').length === 2, 'the second layer\'s rings');
+  assert.equal(calls(pane.renderer, 'setDiscs')[1][2], `A${second.id}`);
+  // Hiding a layer hides its annotations; the other's stay.
+  view.setLayerVisible(first, false);
+  assert.deepEqual(calls(pane.renderer, 'setStyle').filter((c) => c[1] === `A${first.id}`).at(-1)[2], { visible: false });
+  assert.notDeepEqual(calls(pane.renderer, 'setStyle').filter((c) => c[1] === `A${second.id}`).at(-1)?.[2], { visible: false });
+  assert.equal(first.config.annotations, true, 'hidden, not cleared');
+  view.setLayerVisible(first, true);
+  // Cleared: its rings go, and only its.
+  view.setLayerAnnotations(first, false);
+  assert.equal(calls(pane.renderer, 'removeDiscs').at(-1)[1], `A${first.id}`);
+  assert.equal(first.annotationsDrawn, null);
+  assert.notEqual(second.annotationsDrawn, null);
+  // A duplicate of a layer with annotations starts without them (they would be the same rings again).
+  const third = view.addLayer(pane, second);
+  assert.equal(third.config.annotations, false);
+  // Taking a layer off takes its rings with it.
+  view.removeLayer(second);
+  assert.equal(calls(pane.renderer, 'removeDiscs').at(-1)[1], `A${second.id}`);
   // On again: the rings are drawn again.
-  view.setAnnotations(pane, true);
-  await until(() => calls(pane.renderer, 'setDiscs').length === 2, 'the rings again');
+  view.setLayerAnnotations(first, true);
+  await until(() => calls(pane.renderer, 'setDiscs').length === 3, 'the rings again');
+});
+
+test('a layer on another registration draws the annotations of its own copy', async () => {
+  resetServer({ nodes: [] });
+  const { view } = makeView(1);
+  const pane = view.panes[0];
+  await view.build(record);
+  const [first] = pane.layers;
+  const second = view.addLayer(pane);
+  view.setLayerRegistration(second, { live: true, corrections: 'off' });
+  for (const layer of pane.layers) view.setLayerAnnotations(layer, true);
+  await view.build(record);
+  await until(() => pane.layers.every((l) => l.annotationsDrawn), 'both layers\' rings');
+  assert.equal(first.annotationsDrawn, `${record.key}#${record.loadGen}`);
+  assert.match(second.annotationsDrawn, /@/, 'the copy\'s');
+  assert.notEqual(first.annotationsDrawn, second.annotationsDrawn);
+  assert.equal(second.annotationsCopy, second.builtCopy);
 });
 
 test('the toolbar Error toggle paints every solid layer of every pane and half-ticks when only some are', async () => {
@@ -3062,7 +3111,7 @@ test('an error map from a server without its sides keeps the gray-to-red ramp', 
   assert.doesNotMatch(layer.legendRefs.stats.textContent, /too big/);
 });
 
-test('the toolbar Annotations toggle draws thin black annotations in every pane that can, and half-ticks', async () => {
+test('the view takes no toolbar Annotations toggle: a box of that id in the page is left alone', async () => {
   resetServer({ nodes: [] });
   const parent = new El('div');
   const grid = new El('div');
@@ -3072,42 +3121,10 @@ test('the toolbar Annotations toggle draws thin black annotations in every pane 
   globalThis.__renderers = [];
   setLoaded('i:1', 1);
   const view = new CompareView(grid, { onStatus: () => {} });
-  view.setPaneCount(4);
+  view.setPaneCount(2);
   await view.build(record);
-  assert.equal(view._isDiff(view.panes[3]), true, 'the fourth pane is a Difference');
-  assert.equal(toggle.checked, false);
-  toggle.checked = true;
-  toggle.fire('change');
-  const able = view.panes.slice(0, 3);
-  await until(() => able.every((p) => calls(p.renderer, 'setDiscs').length === 1), 'the rings in three panes');
-  assert.ok(able.every((p) => p.annotations && p.annotationsChip), 'on, with a chip each');
-  assert.equal(view.panes[3].annotations, false, 'a Difference draws none');
-  assert.equal(calls(view.panes[3].renderer, 'setDiscs').length, 0);
-  for (const p of able) {
-    const opts = p.renderer.discOpts.get('A');
-    assert.equal(opts.color, '#000000', 'black');
-    assert.equal(opts.lines, true, 'one-pixel lines');
-    assert.ok(opts.opacity >= 0.9 && opts.opacity < 1, `almost opaque: ${opts.opacity}`);
-  }
-  assert.equal(toggle.checked, true);
-  assert.equal(toggle.indeterminate, false);
-  // One pane's own + menu takes them off: a mixture.
-  view.setAnnotations(view.panes[1], false);
-  assert.equal(toggle.checked, false);
-  assert.equal(toggle.indeterminate, true);
-  // A hidden overlay is shown again when the toggle turns them all on.
-  view.setAnnotationsVisible(view.panes[0], false);
-  toggle.checked = true;
-  toggle.fire('change');
-  assert.ok(able.every((p) => p.annotations && p.annotationsVisible));
-  assert.equal(toggle.indeterminate, false);
-  // And off everywhere.
-  toggle.checked = false;
-  toggle.fire('change');
-  assert.ok(view.panes.every((p) => !p.annotations));
-  assert.ok(able.every((p) => calls(p.renderer, 'removeDiscs').some((c) => c[1] === 'A')));
-  assert.equal(toggle.checked, false);
-  assert.equal(toggle.indeterminate, false);
+  assert.equal(toggle.listeners.size, 0, 'nothing listens to it');
+  assert.ok(view.panes.every((p) => p.layers.every((l) => !l.config.annotations)), 'annotations start off');
 });
 
 test('error paint on two layers of one pane shares one ramp and one scale', async () => {
@@ -3251,9 +3268,11 @@ test('a Z range is applied to every layer and the annotations of its pane, and k
   view.addLayer(pane);
   view.setZRange(pane, '2.5', '1');
   assert.deepEqual(pane.zRange, { min: 1, max: 2.5 }, 'put in order');
-  for (const layer of pane.layers) assert.deepEqual(pane.renderer.zhide.get(layer.key), { min: 1, max: 2.5 });
-  assert.deepEqual(pane.renderer.zhide.get('A'), { min: 1, max: 2.5 });
-  assert.equal(view.panes[1].renderer.zhide.get('A') ?? null, null, 'the other panes are not cut');
+  for (const layer of pane.layers) {
+    assert.deepEqual(pane.renderer.zhide.get(layer.key), { min: 1, max: 2.5 });
+    assert.deepEqual(pane.renderer.zhide.get(`A${layer.id}`), { min: 1, max: 2.5 }, 'and its annotations');
+  }
+  assert.equal(view.panes[1].renderer.zhide.get(`A${view.panes[1].layers[0].id}`) ?? null, null, 'the other panes are not cut');
   // A layer added later, and one rebuilt later, are cut the same way.
   const third = view.addLayer(pane);
   assert.deepEqual(pane.renderer.zhide.get(third.key), { min: 1, max: 2.5 });
@@ -3264,8 +3283,10 @@ test('a Z range is applied to every layer and the annotations of its pane, and k
   assert.deepEqual(pane.zRange, { min: null, max: 4 });
   view.setZRange(pane, '', '');
   assert.equal(pane.zRange, null);
-  for (const layer of pane.layers) assert.deepEqual(pane.renderer.zhide.get(layer.key), {});
-  assert.deepEqual(pane.renderer.zhide.get('A'), {});
+  for (const layer of pane.layers) {
+    assert.deepEqual(pane.renderer.zhide.get(layer.key), {});
+    assert.deepEqual(pane.renderer.zhide.get(`A${layer.id}`), {});
+  }
 });
 
 test('layer wireframes take the layer\'s hue; the yellow keeps the near-black wire', () => {
@@ -3300,7 +3321,8 @@ test('every control of the layer editor and the menus carries a hover explanatio
       walk(child, where);
     }
   };
-  for (const which of ['editor', 'addMenu', 'paneMenu']) walk(pane[which], which);
+  for (const which of ['editor', 'paneMenu']) walk(pane[which], which);
+  assert.ok(pane.annotationsBox, 'the annotations box is among them');
   // The close button is named by its aria-label and its glyph.
   assert.deepEqual(missing, []);
   assert.ok(layerChips(pane)[0].children[0].dataset.help, 'the chip\'s dot');
@@ -3326,17 +3348,18 @@ test('the layer editor follows the layer being edited, and a Difference has its 
   const diff = view.panes[3];
   assert.equal(diff.colorInput, null);
   assert.equal(diff.errorBox, null);
+  assert.equal(diff.annotationsBox, null);
   assert.equal(diff.editor.find((c) => c.tagName === 'select').length, 3);
   assert.equal(diff.editorTitle.textContent, 'Difference');
   assert.equal(diff.removeButton, null);
   // The editor is a popover: one at a time, closed by a click away.
   view._openEditor(pane.layers[1]);
   assert.equal(pane.editor.hidden, false);
-  view._openPop(view.panes[1], 'add');
+  view._openPop(view.panes[1], 'more');
   assert.equal(pane.editor.hidden, true, 'one popover at a time');
-  assert.equal(view.panes[1].addMenu.hidden, false);
+  assert.equal(view.panes[1].paneMenu.hidden, false);
   view._clickAway({ target: new El('div') });
-  assert.equal(view.panes[1].addMenu.hidden, true);
+  assert.equal(view.panes[1].paneMenu.hidden, true);
 });
 
 test('a popover stays open when the click that used it rebuilt the control', () => {
@@ -3377,13 +3400,13 @@ test('a popover closes on Esc (focus back on what opened it), on a click away an
     assert.equal(pane.editor.hidden, false, 'a click on the chip that opened it');
     fire('click', { target: new El('div') });
     assert.equal(pane.editor.hidden, true, 'a click on the page');
-    // The + menu, then a resize.
-    view._togglePop(pane, 'add');
-    assert.equal(pane.addMenu.hidden, false);
-    assert.equal(pane.addButton.attrs.get('aria-expanded'), 'true');
+    // The ⋯ menu, then a resize.
+    view._togglePop(pane, 'more');
+    assert.equal(pane.paneMenu.hidden, false);
+    assert.equal(pane.moreButton.attrs.get('aria-expanded'), 'true');
     fire('window:resize', {});
-    assert.equal(pane.addMenu.hidden, true);
-    assert.equal(pane.addButton.attrs.get('aria-expanded'), 'false');
+    assert.equal(pane.paneMenu.hidden, true);
+    assert.equal(pane.moreButton.attrs.get('aria-expanded'), 'false');
     // Nothing is open: none of it does anything.
     fire('keydown', { key: 'Escape' });
     fire('click', { target: new El('div') });
@@ -3442,7 +3465,7 @@ test('the measurement sends the options that built the mesh, though they were ed
   const pane = view.panes[0];
   const layer = pane.layers[0];
   tick(view, 0);                                     // error on, before anything is built
-  view.setAnnotations(pane, true);                   // the build then waits for the rings' annotations
+  view.setLayerAnnotations(layer, true);             // the build then waits for the rings' annotations
   const run = view.build(record);
   await until(() => server.nodesHits === 1, 'the annotation fetch, after the mesh came in');
   const built = layer.builtKey;
@@ -3693,24 +3716,27 @@ test('a hidden layer\'s error map draws its rim points hidden too, and showing t
 
 // -- the layers' header and popovers: focus, anchors, order, room ----------------------------------------------------
 
-test('toggling the annotations dot updates it in place: the chips and the keyboard stay, and an open editor keeps a live anchor', () => {
+test('ticking a layer\'s annotations box changes it in place: the chips, the editor and the keyboard stay, and an open editor keeps a live anchor', () => {
   const { view } = makeView(1);
   const pane = view.panes[0];
   view.addLayer(pane);
-  view.setAnnotations(pane, true);
-  const dot = pane.annotationsChip.dot;
+  view._openEditor(pane.layers[1]);
+  const box = pane.annotationsBox;
   const names = pane.layers.map((l) => l.chip.name);
-  dot.focus();
-  dot.fire('click');
-  assert.equal(pane.annotationsChip.dot, dot, 'the same button');
+  box.focus();
+  box.checked = true;
+  box.fire('change');
+  assert.equal(pane.layers[1].config.annotations, true);
+  assert.equal(pane.layers[0].config.annotations, false, 'the other layer\'s are its own');
+  assert.equal(pane.annotationsBox, box, 'the same box');
   assert.deepEqual(pane.layers.map((l) => l.chip.name), names, 'and the same layer chips');
-  assert.equal(globalThis.document.activeElement, dot, 'the second Space has something to land on');
-  assert.equal(dot.attrs.get('aria-pressed'), 'false');
-  assert.equal(dot.style.background, 'transparent');
-  dot.fire('click');
-  assert.equal(dot.attrs.get('aria-pressed'), 'true');
-  assert.notEqual(dot.style.background, 'transparent');
-  assert.equal(globalThis.document.activeElement, dot);
+  assert.equal(globalThis.document.activeElement, box, 'the second Space has something to land on');
+  assert.equal(pane.editor.hidden, false, 'the editor stays up');
+  box.checked = false;
+  box.fire('change');
+  assert.equal(pane.layers[1].config.annotations, false);
+  assert.equal(globalThis.document.activeElement, box);
+  view._closePop();
   // With an editor open, whatever rebuilds the chips leaves its anchor pointing at a chip that is in the page.
   view._openEditor(pane.layers[0]);
   view.moveLayer(pane.layers[0], 1);                       // the chips are rebuilt
@@ -3781,16 +3807,11 @@ test('a control that disables itself hands the keyboard to the editor\'s first c
   pane.retryButton.fire('click');
   assert.equal(pane.editor.hidden, true);
   assert.equal(globalThis.document.activeElement, pane.layers[0].chip.name);
-  // The + menu: Render layer puts the keyboard on the new layer's chip; Annotations on the + button.
-  view._togglePop(pane, 'add', { keyboard: true });
-  pane.addLayerItem.focus();
-  pane.addLayerItem.fire('click');
+  // +: the keyboard goes to the new layer's chip.
+  pane.addButton.focus();
+  pane.addButton.fire('click');
   assert.equal(pane.layers.length, 2);
   assert.equal(globalThis.document.activeElement, pane.layers[1].chip.name);
-  view._togglePop(pane, 'add', { keyboard: true });
-  pane.annotationsItem.focus();
-  pane.annotationsItem.fire('click');
-  assert.equal(globalThis.document.activeElement, pane.addButton);
   // The tools menu goes back to its button.
   view._togglePop(pane, 'more', { keyboard: true });
   pane.maximizeItem.focus();
@@ -3801,21 +3822,21 @@ test('a control that disables itself hands the keyboard to the editor\'s first c
 test('Tab goes the way the eye does: one layer\'s chip among the buttons, several on the line under them', () => {
   const { view } = makeView(2);
   const pane = view.panes[0];
-  const order = () => pane.head.children.filter((c) => [pane.chipsEl, pane.addButton, pane.moreButton, pane.addMenu, pane.paneMenu, pane.editor].includes(c));
-  const names = () => order().map((c) => ({ [pane.chipsEl === c ? 'chips' : pane.addButton === c ? 'add' : pane.moreButton === c ? 'more' : pane.addMenu === c ? 'addMenu' : pane.paneMenu === c ? 'paneMenu' : 'editor']: 1 }))
+  const order = () => pane.head.children.filter((c) => [pane.chipsEl, pane.addButton, pane.moreButton, pane.paneMenu, pane.editor].includes(c));
+  const names = () => order().map((c) => ({ [pane.chipsEl === c ? 'chips' : pane.addButton === c ? 'add' : pane.moreButton === c ? 'more' : pane.paneMenu === c ? 'paneMenu' : 'editor']: 1 }))
     .map((o) => Object.keys(o)[0]);
-  assert.deepEqual(names(), ['chips', 'add', 'more', 'addMenu', 'paneMenu', 'editor'], 'one layer: the chip before the buttons');
+  assert.deepEqual(names(), ['chips', 'add', 'more', 'paneMenu', 'editor'], 'one layer: the chip before the buttons');
   view.addLayer(pane);
-  assert.deepEqual(names(), ['add', 'more', 'chips', 'addMenu', 'paneMenu', 'editor'], 'several: the chips after the buttons, before the popovers');
+  assert.deepEqual(names(), ['add', 'more', 'chips', 'paneMenu', 'editor'], 'several: the chips after the buttons, before the popovers');
   view.addLayer(pane);
-  assert.deepEqual(names(), ['add', 'more', 'chips', 'addMenu', 'paneMenu', 'editor']);
+  assert.deepEqual(names(), ['add', 'more', 'chips', 'paneMenu', 'editor']);
   view.removeLayer(pane.layers[2]);
   view.removeLayer(pane.layers[1]);
-  assert.deepEqual(names(), ['chips', 'add', 'more', 'addMenu', 'paneMenu', 'editor'], 'one again: back among the buttons');
+  assert.deepEqual(names(), ['chips', 'add', 'more', 'paneMenu', 'editor'], 'one again: back among the buttons');
   // A pane built with several layers from the start (a header rebuilt) is in the same order.
   view.addLayer(pane);
   view._buildHead(pane);
-  assert.deepEqual(names(), ['add', 'more', 'chips', 'addMenu', 'paneMenu', 'editor']);
+  assert.deepEqual(names(), ['add', 'more', 'chips', 'paneMenu', 'editor']);
 });
 
 test('the pane\'s state chip is the first thing in the chips\' element, whatever rebuilds them: nothing on the header\'s first line changes with the state', () => {
@@ -3838,10 +3859,10 @@ test('the pane\'s state chip is the first thing in the chips\' element, whatever
     assert.equal(pane.chip.hidden, false, word);
     assert.deepEqual(firstLine(), before, `the header's own items do not change when the pane is ${word}`);
   }
-  // Rebuilt by anything (a layer added, moved, the annotations on, the header built again): still first.
+  // Rebuilt by anything (a layer added, moved, the header built again): still first.
   pane.layers[0].task = null; pane.layers[0].mesh = null; pane.layers[0].error = null; pane.layers[0].stopped = false;
   view.addLayer(pane);
-  view.setAnnotations(pane, true);
+  view.setLayerAnnotations(pane.layers[0], true);
   view.moveLayer(pane.layers[0], 1);
   assert.ok(pane.chipsEl.children[0] === pane.chip);
   view._buildHead(pane);
@@ -3854,10 +3875,10 @@ test('a failed build leaves no rings: the pane shows nothing of a load it could 
   resetServer({ nodes: [] });
   const { view } = makeView(1);
   const pane = view.panes[0];
-  view.setAnnotations(pane, true);
+  view.setLayerAnnotations(pane.layers[0], true);
   await view.build(record);
   await until(() => calls(pane.renderer, 'setDiscs').length === 1, 'the rings');
-  assert.equal(pane.annotationsDrawn, 'i:1#1');
+  assert.equal(pane.layers[0].annotationsDrawn, 'i:1#1');
   const before = calls(pane.renderer, 'removeDiscs').length;
   // The cell is loaded again; every build now fails.
   setLoaded('i:1', 2);
@@ -3865,22 +3886,22 @@ test('a failed build leaves no rings: the pane shows nothing of a load it could 
   await view.build({ ...record, loadGen: 2 });
   assert.equal(pane.layers[0].state, 'error-build');
   assert.equal(calls(pane.renderer, 'removeDiscs').length, before + 1, 'the rings of the earlier load were taken away');
-  assert.equal(pane.annotationsDrawn, null);
+  assert.equal(pane.layers[0].annotationsDrawn, null);
   // A build that works draws them again.
   server.failBuild = null;
   pane.card.retryButton.click();
   await idle(view);
   await until(() => calls(pane.renderer, 'setDiscs').length === 2, 'the rings of the new load');
-  assert.equal(pane.annotationsDrawn, 'i:1#2');
-  // Another layer that holds a surface keeps them: only a pane with none is emptied.
+  assert.equal(pane.layers[0].annotationsDrawn, 'i:1#2');
+  // Another layer failing leaves this layer's rings alone.
   view.addLayer(pane);
   pickTech(view, 0, 1, 'original');
   server.failBuild = (o) => o.pathway === 'original';
   const discs = calls(pane.renderer, 'removeDiscs').length;
   await view.build({ ...record, loadGen: 2 });
   assert.equal(pane.layers[1].state, 'error-build');
-  assert.equal(calls(pane.renderer, 'removeDiscs').length, discs, 'the first layer\'s surface is still there');
-  assert.equal(pane.annotationsDrawn, 'i:1#2');
+  assert.equal(calls(pane.renderer, 'removeDiscs').length, discs, 'the first layer\'s rings are its own');
+  assert.equal(pane.layers[0].annotationsDrawn, 'i:1#2');
 });
 
 test('putting the grid back after a Compare that ran with a pane maximized keeps the camera the user arranged', async () => {
@@ -4045,10 +4066,10 @@ test('a narrow pane\'s chips take a line of their own under the buttons, in the 
   pane.chipsEl.scrollWidth = 300;
   view._sized(pane);
   assert.ok(pane.el.classList.contains('tight') && pane.chip.classList.contains('dot'));
-  // So does any rebuild of the chips (a layer added, the annotations on): the line is measured again.
+  // So does any rebuild of the chips (a layer added, say): the line is measured again.
   pane.chipsEl.clientWidth = 400;
   pane.chipsEl.scrollWidth = 400;
-  view.setAnnotations(pane, true);
+  view._buildChips(pane);
   assert.ok(!pane.el.classList.contains('tight') && !pane.chip.classList.contains('dot'), 'room again: both are gone');
 });
 
@@ -4146,8 +4167,8 @@ test('a failed layer\'s banner comes back whenever what covered it goes: work dr
   pickTech(view, 0, 1, 'original');
   await view.build(record);
   assert.ok(pane.bannerLayer === pane.layers[1]);
-  view.setAnnotations(pane, true);
-  await until(() => /annotations could not be loaded/.test(banner(pane).textContent), 'the annotations banner');
+  view.setLayerAnnotations(pane.layers[0], true);
+  await until(() => /Pane 1 layer 1: the annotations could not be loaded/.test(banner(pane).textContent), 'the annotations banner');
   pane.card.dismissButton.click();
   assert.equal(banner(pane).hidden, false, 'the failed layer\'s banner is back');
   assert.match(banner(pane).textContent, /Pane 1 layer 2/);
@@ -4222,7 +4243,7 @@ test('a failed build on the same load keeps the rings that are still true; those
   resetServer({ nodes: [] });
   const { view } = makeView(1);
   const pane = view.panes[0];
-  view.setAnnotations(pane, true);
+  view.setLayerAnnotations(pane.layers[0], true);
   await view.build(record);
   await until(() => calls(pane.renderer, 'setDiscs').length === 1, 'the rings');
   const before = calls(pane.renderer, 'removeDiscs').length;
@@ -4231,12 +4252,12 @@ test('a failed build on the same load keeps the rings that are still true; those
   await view.build(record);                      // the same load
   assert.equal(pane.layers[0].state, 'error-build');
   assert.equal(calls(pane.renderer, 'removeDiscs').length, before, 'the rings of this load stay');
-  assert.equal(pane.annotationsDrawn, 'i:1#1');
+  assert.equal(pane.layers[0].annotationsDrawn, 'i:1#1');
   // The cell is loaded again: its rings of the load before are yesterday's, and go with the failure.
   setLoaded('i:1', 2);
   await view.build({ ...record, loadGen: 2 });
   assert.equal(calls(pane.renderer, 'removeDiscs').length, before + 1);
-  assert.equal(pane.annotationsDrawn, null);
+  assert.equal(pane.layers[0].annotationsDrawn, null);
 });
 
 test('putting the grid back while work runs says a Compare is under way, not that one pane fills the grid', async () => {
@@ -4529,7 +4550,7 @@ test('pivot: without Sync each pane keeps its own; Sync on gives every pane the 
 test('pivot: P over a pane snaps to the annotation of the copy each layer was built from, through the shared helper', async () => {
   resetServer({ nodes: [{ id: 7, xyz_um: [1, 2, 3], radius_um: 1 }] });
   const { view } = makeView(1);
-  view.setAnnotations(view.panes[0], true);
+  view.setLayerAnnotations(view.panes[0].layers[0], true);
   await view.build(record);
   await idle(view);
   const pane = view.panes[0];
@@ -4542,8 +4563,8 @@ test('pivot: P over a pane snaps to the annotation of the copy each layer was bu
   r.togglePivot();
   await until(() => r.pivotPoint(), 'the pivot');
   assert.deepEqual(r.pivotPoint(), [1, 2, 3], 'the middle of the annotation there');
-  assert.deepEqual(r.calls.filter((c) => c[0] === 'nearestAnnotation').at(-1)[1], [[key, 1], ['A', 1]],
-    'the layer and the overlay, each with the copy\'s annotations');
+  assert.deepEqual(r.calls.filter((c) => c[0] === 'nearestAnnotation').at(-1)[1], [[key, 1], [`A${pane.layers[0].id}`, 1]],
+    'the layer and its annotations, each with the copy\'s annotations');
   assert.deepEqual(r.calls.filter((c) => c[0] === 'setPivot').at(-1)[2], null, 'on no layer in particular');
   r.togglePivot();
   assert.equal(r.pivotPoint(), null, 'P again lets go');
@@ -4632,11 +4653,11 @@ test('registration: changing it makes the layer out of date; As loaded goes back
   assert.ok(options.some(([v, t]) => v === 'neighbor.1' && t === 'Current transforms + Residual field'));
 });
 
-test('registration: the error map is measured against the layer\'s own copy, and a pane\'s rings are its first layer\'s', async () => {
+test('registration: the error map is measured against the layer\'s own copy, and so are its rings', async () => {
   resetServer();
   const { view } = makeView(1);
   pickRegistration(view, 0, 0, 'off.1');
-  view.setAnnotations(view.panes[0], true);
+  view.setLayerAnnotations(view.panes[0].layers[0], true);
   tick(view, 0);
   await view.build(regRecord);
   await idle(view);
@@ -4645,7 +4666,7 @@ test('registration: the error map is measured against the layer\'s own copy, and
   assert.equal(measured[0][3].copy, 'off.1', 'measured on the copy it was built from');
   const nodes = server.log.filter(([m, p]) => m === 'GET' && /\/nodes$/.test(p)).map(([, , , q]) => q.copy);
   assert.ok(nodes.length && nodes.every((c) => c === 'off.1'), `the rings are the copy's: ${nodes}`);
-  assert.equal(view.panes[0].annotationsDrawn, 'i:1#1@off.1');
+  assert.equal(view.panes[0].layers[0].annotationsDrawn, 'i:1#1@off.1');
 });
 
 test('registration: a Difference across two copies holds each surface to its own (copy and copy_b)', async () => {
@@ -4724,6 +4745,139 @@ test('registration: the report names each rendering\'s copy and its registration
   const { renderings } = view.reportSources();
   assert.deepEqual(renderings.map((r) => [r.copy, r.registration]),
     [['neighbor.1', 'Current transforms + Residual field'], ['off.0', 'Stored positions, no correction']]);
+});
+
+// -- settings kept between visits (comparesettings.js) ----------------------------------------------------------
+
+/** What every layer of a view is set to, as kept. */
+const keptConfigs = (view) => view.panes.map((p) => p.layers.map((l) => JSON.stringify({ ...l.config, tech: l.config.tech })));
+
+test('settings: every setting goes to a fresh view and comes back the same, nothing built', async () => {
+  resetServer();
+  const { view } = makeView(4);
+  // Pane 1: two layers, the second tuned, on another registration, with annotations and wire; editing it.
+  const second = view.addLayer(view.panes[0]);
+  second.config.options = co.paneOptions({ ...second.config.options, smooth_iterations: 3 });
+  view._deriveTech(second);
+  view.setLayerRegistration(second, { live: true, corrections: 'off' });
+  view.setLayerAnnotations(second, true);
+  second.config.wire = true;
+  view.setLayerOpacity(second, 0.3);
+  view.setLayerColor(second, '#009e73');
+  // Pane 2: Tube, hidden, error ticked; its shift box and a Z range.
+  setTech(view, 1, 'tube');
+  view.setLayerVisible(L(view, 1), false);
+  L(view, 1).config.error = true;
+  view.panes[1].shift = true;
+  view.setZRange(view.panes[1], '1', '4');
+  // Pane 3: Original. Pane 4 is the Difference of panes 3 and 2, pinned at 0.5 µm.
+  setTech(view, 2, 'original');
+  L(view, 3).config.a = 2;
+  L(view, 3).config.b = 1;
+  L(view, 3).config.scale = 0.5;
+  view.setSync(false);
+  view._focusPane(view.panes[2]);
+  view.errorScale = 0.8;
+  view._shiftModel().set({ shiftArrows: false });
+  const settings = JSON.parse(JSON.stringify(view.settings()));
+
+  const fresh = makeView(4).view;
+  assert.equal(fresh.applySettings(settings), true);
+  assert.deepEqual(keptConfigs(fresh), keptConfigs(view), 'every layer as it was set');
+  assert.deepEqual(fresh.panes.map((p) => p.layers[0].config.tech), ['voxel2', 'tube', 'original', 'diff']);
+  assert.equal(fresh.panes[0].editing, 1);
+  assert.equal(L(fresh, 0, 1).config.options.smooth_iterations, 3, 'its tuning');
+  assert.deepEqual(L(fresh, 0, 1).config.registration, { live: true, corrections: 'off' });
+  assert.deepEqual([fresh.panes[1].shift, fresh.panes[1].zRange], [true, { min: 1, max: 4 }]);
+  assert.deepEqual(fresh.panes[1].renderer.zhide.get(L(fresh, 1).key), { min: 1, max: 4 }, 'the cut is applied');
+  assert.deepEqual([L(fresh, 3).config.a, L(fresh, 3).config.b, L(fresh, 3).config.scale], [2, 1, 0.5],
+    'the Difference keeps its own panes, though pane 3 was not a technique pane when it came back');
+  assert.equal(fresh._isDiff(fresh.panes[3]), true);
+  assert.equal(fresh.syncEnabled, false);
+  assert.equal(fresh.focus, 2);
+  assert.equal(fresh.errorScale, 0.8);
+  assert.equal(fresh._shift.display.shiftArrows, false);
+  assert.equal(fresh._shift.touched, true, 'the strip\'s settings are the person\'s: a new cell does not reset them');
+  assert.ok(fresh.panes.every((p) => p.layers.every((l) => !l.mesh && l.state === 'idle')), 'nothing built');
+  assert.equal(server.log.length, 0, 'nothing asked of the server');
+  assert.deepEqual(fresh.settings(), view.settings(), 'and it keeps them as they came');
+  // A pane count that differs is put back too, and a Difference can be anywhere.
+  const two = makeView(4).view;
+  assert.equal(two.applySettings({ ...settings, panes: [settings.panes[3], settings.panes[0]] }), true);
+  assert.equal(two.panes.length, 2);
+  assert.equal(two._isDiff(two.panes[0]), true);
+  assert.ok(two.panes[0].errorBox === null && two.panes[1].errorBox, 'each editor for its kind');
+  assert.equal(two.panes[0].techSelect.value, 'diff');
+  // With the options panel: a pane that comes back a Difference loses its options arrow, and one that
+  // comes back a technique pane gets one.
+  const panel = makeOptionsView(4).view;
+  assert.ok(panel.panes[0].optsButton && panel.panes[3].optsButton === null);
+  panel.applySettings({ ...settings, panes: [settings.panes[3], settings.panes[0], settings.panes[1], settings.panes[2]] });
+  assert.ok(panel.panes[0].optsButton === null, 'a Difference has no options');
+  assert.ok(panel.panes[3].optsButton, 'a technique pane has');
+  // Junk changes nothing.
+  assert.equal(two.applySettings({ v: 99 }), false);
+  assert.equal(two.panes.length, 2);
+});
+
+test('settings: told a moment after a change, once for a burst, never while being put back; flushed at once', async () => {
+  resetServer();
+  const { view } = makeView(2);
+  const told = [];
+  view.onSettings = (settings) => told.push(settings);
+  view.setLayerColor(L(view, 0), '#56b4e9');
+  view.setLayerOpacity(L(view, 0), 0.5);
+  view.setLayerAnnotations(L(view, 1), true);
+  assert.equal(told.length, 0, 'not yet');
+  await until(() => told.length === 1, 'the settings, once');
+  await settle(500);
+  assert.equal(told.length, 1, 'one write for the burst');
+  assert.equal(told[0].panes[0].layers[0].color, '#56b4e9');
+  assert.equal(told[0].panes[1].layers[0].annotations, true);
+  // Nothing changed: nothing written.
+  view.flushSettings();
+  assert.equal(told.length, 1);
+  // The page closes: what changed is written at once.
+  view.setPaneCount(3);
+  view.flushSettings();
+  assert.equal(told.length, 2);
+  assert.equal(told[1].panes.length, 3);
+  // Putting kept settings back is not a change to keep.
+  view.applySettings(told[0]);
+  assert.equal(view._rememberTimer, null);
+  await settle(450);
+  assert.equal(told.length, 2);
+  // Each of the other settings is a change too.
+  const changes = [
+    () => view.setSync(false),
+    () => view._focusPane(view.panes[1]),
+    () => { L(view, 0).config.surface = false; view._styleLayer(L(view, 0)); },
+    () => view.setZRange(view.panes[0], '0', '2'),
+    () => { view.panes[0].shift = true; view._shiftToggled(view.panes[0]); },
+    () => view._shiftModel().set({ shiftRings: true }),
+    () => view.setLayerRegistration(L(view, 0), { live: false, corrections: 'off' }),
+    () => view.addLayer(view.panes[0]),
+  ];
+  for (const change of changes) {
+    const before = told.length;
+    change();
+    view.flushSettings();
+    assert.equal(told.length, before + 1, String(change));
+  }
+});
+
+test('settings: a restored layer with annotations ticked draws them at the first Compare', async () => {
+  resetServer({ nodes: [] });
+  const { view } = makeView(1);
+  view.setLayerAnnotations(L(view, 0), true);
+  const settings = JSON.parse(JSON.stringify(view.settings()));
+  const fresh = makeView(1).view;
+  fresh.applySettings(settings);
+  assert.equal(L(fresh, 0).config.annotations, true);
+  assert.equal(calls(fresh.panes[0].renderer, 'setDiscs').length, 0, 'no cell yet');
+  await fresh.build(record);
+  await until(() => calls(fresh.panes[0].renderer, 'setDiscs').length === 1, 'the rings');
+  assert.equal(calls(fresh.panes[0].renderer, 'setDiscs')[0][2], `A${L(fresh, 0).id}`);
 });
 
 // -- run -------------------------------------------------------------------

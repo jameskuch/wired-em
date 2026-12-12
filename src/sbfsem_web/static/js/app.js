@@ -52,6 +52,7 @@ import { ConflictPanel } from './conflictpanel.js';
 
 import { Renderer3D } from './render3d.js';
 import { CompareView } from './compare.js';
+import { readSettings as readCompareSettings, writeSettings as writeCompareSettings } from './comparesettings.js';
 import { ReportDialog } from './reportdialog.js';
 import { RegistrationDialog } from './registrationdialog.js';
 import { DisplayPanel } from './display.js';
@@ -789,6 +790,7 @@ async function boot() {
     level: { get: () => panelLevel, set: (n) => setPanelLevel(n) },
   });
   compare.setPaneCount(4);
+  keepCompareSettings();
   display = new DisplayPanel({
     renderer, api, state,
     flatParams: (source) => flatParams(source),
@@ -6156,8 +6158,8 @@ function contextMenuFor({
 
 /**
  * A right click in a Render compare pane: the compared cell's menu.  A pane draws
- * the one cell as up to four layers and an annotations overlay, each under a key of
- * its own (`L3`, `A`), so whatever the click found, in any layer, is renamed to the
+ * the one cell as up to four layers, each with its annotations when ticked, under keys
+ * of their own (`L3`, `A3`), so whatever the click found, in any layer, is renamed to the
  * cell's, and the cell is listed once however many layers it was found in; nothing
  * under the pointer, no menu.
  */
@@ -8838,6 +8840,35 @@ const COMPARE_DOUBLE_CLICK_MS = 700;
 
 /** The compare tab's status line, with the red error look reset by every
  * message that is not one (the class used to stay on). */
+/**
+ * Render compare's settings, kept in this browser for each signed-in user (comparesettings.js,
+ * 2.66.0): put back once the server says who is signed in, unless the view was changed
+ * meanwhile, then kept a moment after every change and when the page closes.  Where the
+ * server cannot say who it is, or the browser keeps nothing, they last as long as the page.
+ */
+async function keepCompareSettings() {
+  const view = compare;
+  const untouched = JSON.stringify(view.settings());
+  let user;
+  try {
+    ({ user } = await api.adminWhoami());
+  } catch {
+    return;
+  }
+  const store = browserStore('localStorage');
+  if (!store) return;
+  if (!view.record && JSON.stringify(view.settings()) === untouched) {
+    const saved = readCompareSettings(store, user);
+    if (saved && view.applySettings(saved)) {
+      $('compare-panes').value = String(view.panes.length);
+      $('compare-sync').checked = view.syncEnabled;
+    }
+  }
+  // Refused (full, or a private window): kept as long as the page.
+  view.onSettings = (settings) => writeCompareSettings(store, user, settings);
+  window.addEventListener('pagehide', () => view.flushSettings());
+}
+
 function setCompareStatus(message, kind) {
   const el = $('compare-status');
   el.textContent = message;

@@ -1856,15 +1856,6 @@ table.rep-matrix tbody tr:hover { background: none; }
 /* "Compare" turns into "Stop all", which is 10 px wider: the controls must not change the width the
    text gets, nor move the ones after the button. */
 .compare-tools #compare-build { min-width: 6em; }
-/* Annotations over Error (2.63.0): two checkboxes in the width of one, no taller than the
-   buttons, so the controls end where they did before Annotations joined them and the text
-   still has 760 px beside them in a 1920 px window.  Both labels are the column's width, so
-   either one's right edge is where the controls end. */
-.compare-show {
-  display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 0;
-}
-.compare-show .check { height: 16px; font-size: 12px; line-height: 14px; margin: 0; }
-.compare-show .check input { margin-top: 0; margin-bottom: 0; }
 .compare-texts {
   flex: 1 1 760px; min-width: 0;
   font-size: 12px; height: 1.85em;

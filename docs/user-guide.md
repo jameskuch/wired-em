@@ -2871,7 +2871,7 @@ its surface hidden, opens its menu like any other. What a crop or a *Hide above 
 below* has cut away is not there to be clicked, an orthographic view clicks the
 whole of the picture (also the part an orbit has carried behind the camera), and each
 pane of **Render compare** opens the compared cell's menu, whichever of its layers (or
-its annotations overlay) is under the pointer, the cell listed once however many layers
+its annotations) is under the pointer, the cell listed once however many layers
 meet there (a pane has no selection, so a row of its list only says what the menu is
 about).
 
@@ -3203,8 +3203,9 @@ compares surfaces, not viewpoints. A pane's header starts with its number badge;
 that number is what a Difference pane's dropdowns and legend refer to, and
 double-clicking it makes the pane fill the grid (again, to put the grid back).
 The layers' chips, **+**, the options arrow, the **shift** box and **⋯** follow.
-A one-layer pane is yellow with a near-black wireframe and blue annotations,
-as it always was; a Difference brings its own colors. **Right-click a pane's cell
+A one-layer pane is yellow with a near-black wireframe, as it always was, and
+its annotations, when its layer's box asks for them, are thin black lines; a
+Difference brings its own colors. **Right-click a pane's cell
 for the compared cell's menu** — *Open in Viking* at that point, the analyses, the
 exports — whichever layer is under the pointer; *The right-click menu* under
 3D render says what it holds.
@@ -3233,21 +3234,23 @@ against each other where they overlap. Up to four per pane.
   its dot and a small arrow, as in a narrow pane. The pane's own state (below) is
   the first thing on that line: a word with one layer and room for it, else a dot in
   the state's color (gray, amber or red) whose tooltip says the word.
-- **The + menu** adds a **Render layer** — a copy of the layer you were editing,
-  in the next color and translucent, so changing one thing and pressing Compare
-  is an A/B in one step — or the **Annotations** overlay: the cell's raw
-  annotations (discs as rings at their radius, closed curves as their traced
-  outlines), drawn as black lines one pixel wide at any zoom, almost opaque and
-  through the surface, so they mark every annotation without covering the
-  surface or its error colors. One overlay per pane however many layers it has
-  (it replaces the old *discs* box). The overlay has a chip of its own: its dot
-  hides and shows it, and the **+** menu takes it off again. A Difference takes
-  neither. Black lines show on a surface, not on the dark background around it.
+- **+** adds a render layer — a copy of the layer you were editing, in the next
+  color and translucent, so changing one thing and pressing Compare is an A/B in
+  one step. A Difference, or a pane with four layers, takes no more.
+- **Annotations** are a layer's own (since 2.66.0; before, one overlay per pane
+  from the **+** menu, with a chip of its own): the **annotations** box in the
+  layer's editor draws the cell's raw annotations (discs as rings at their radius,
+  traced outlines as their outlines) as black lines one pixel wide at any zoom,
+  almost opaque and through the surface, so they mark every annotation without
+  covering the surface or its error colors. They are the annotations of the
+  layer's own copy of the cell, so two layers on two registrations draw each
+  theirs; hiding the layer (its dot) hides them, and a Difference has none. Black
+  lines show on a surface, not on the dark background around it.
 - **The editor** (a popover under the chip; Esc or a click away closes it, and a click
   in its color picker is not a click away; on a short window the bottom row's editors
   and menus open above their header, or are cut short and scroll) has
   the layer's technique, **Color**, **α** with a **Ghost** button (0.15: a faint
-  shape to read the other layers through), **show** (the dot's switch), **surface**, **wire**, **error**, ◀ ▶
+  shape to read the other layers through), **show** (the dot's switch), **surface**, **wire**, **annotations**, **error**, ◀ ▶
   to move it earlier or later in the draw order, **Duplicate**, **Remove** (a
   pane keeps at least one layer), **Retry** when the layer failed, and **All
   options…**, which opens the layer's render options (below). Color, α and
@@ -3296,16 +3299,26 @@ against each other where they overlap. Up to four per pane.
   follows), **Save picture** (a PNG of the pane), **Maximize** / **Restore** (the
   other panes keep their layers and wait, with their rendering paused) and a
   **Z µm** range — two boxes, either may be blank — that cuts every layer and
-  the annotations of the pane to the section of the cell between those two Z levels,
+  its annotations to the section of the cell between those two Z levels,
   in the volume's own microns. The boxes' hints show the extent of what is drawn.
 - **The pane count** is 1 to 6. Panes are added and taken away at the end, so
   the panes you keep keep their layers, their settings and their surfaces
   (a taken-away pane stops its work; the others carry on).
-- **The toolbar's Annotations and Error toggles**, one above the other. Annotations
-  puts the annotations overlay in every pane that can draw it (not a Difference),
-  shown, and takes it off every pane again. Error ticks the error box of every solid
-  layer in every pane, and clears them again; Compare measures the layers that need
-  it. Each is half-ticked when only some panes or layers have it.
+- **The toolbar's Error toggle** ticks the error box of every solid layer in every
+  pane, and clears them again; Compare measures the layers that need it. It is
+  half-ticked when only some layers have it. (Its Annotations toggle went with the
+  pane's overlay in 2.66.0: annotations are each layer's box.)
+- **Render compare remembers how you left it**, for each person who signs in on
+  this browser (the last 20), and sets itself up so the next time the page opens:
+  the pane count, every pane's layers with their techniques, every render option,
+  color, α and box (show, surface, wire, annotations, error), their registrations,
+  which layer each pane was editing, a Difference's two panes and its pinned
+  scale, the shift box and Z range of each pane, Sync cameras, the focused pane,
+  a pinned error scale and the Position shift settings. It does not keep the
+  camera, a pivot, a maximized pane or anything built: the layers wait, not built,
+  for the next Compare. An option a later version no longer offers is dropped, and
+  a technique the app no longer offers opens as Voxel remesh. Settings → This
+  browser lists it under *Render compare settings*.
 
 Compare builds every layer that is not current. **Up to three panes work at once;
 the layers of a pane are built one after another**, in the order of their chips,
@@ -3460,8 +3473,8 @@ each does to the surface.
   the stored positions. **Set up and compare** builds them at once.
   The choice is remembered in this browser.
 - **Each layer is measured against its own registration**: its error map holds
-  it to its own copy's annotations, a pane's annotations overlay and Position
-  shift arrows are its first layer's copy, and a Difference between two panes
+  it to its own copy's annotations, its annotations box draws that copy's, a
+  pane's Position shift arrows are its first layer's copy, and a Difference between two panes
   on different registrations holds each surface to its own. A copy whose
   correction the service did not apply (the service down) is drawn without it,
   and the status line and the layer's chip say so.

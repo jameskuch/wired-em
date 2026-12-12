@@ -82,13 +82,17 @@ own, and a slow build is held back by a gate on ``api.mesh`` rather than waited 
   neither marks nothing.
 * ``compare`` -- Render compare's pane header: it keeps its height in every state (idle, waiting,
   building, measuring, out of date, stopped, failed) at 900, 1140, 1440 and 1920 px, 3 and 6 panes, 1 and
-  4 layers, annotations on, and through a real build; Tab walks the buttons and then the chips under
+  4 layers, every layer's annotations on, and through a real build; Tab walks the buttons and then the chips under
   them (several layers), or the chip and then the buttons (one); the popovers of the bottom row end inside a
   window 600 px tall, and are cut short and scroll in one 360 px tall.
-* ``comparekeys`` -- the keyboard in that header, with real keys: Space on the annotations dot keeps the
-  keyboard on it; the layer editor stays open under its color picker (a click in it; Escape closes the
-  picker only); a button that disables itself (Duplicate at four layers, Remove at one) leaves the keyboard
-  in the editor, and the + and tools menus' items leave it on a visible control.
+* ``comparekeys`` -- the keyboard in that header, with real keys: Space on a layer's annotations box keeps
+  the keyboard on it and the editor open; the layer editor stays open under its color picker (a click in it;
+  Escape closes the picker only); a button that disables itself (Duplicate at four layers, Remove at one)
+  leaves the keyboard in the editor, + puts it on the chip it added, and the tools menu's items leave it on a
+  visible control.
+* ``comparememory`` -- Render compare's settings come back after a reload (2.66.0): panes, a second layer's
+  color and annotations box, a pane's technique, Sync cameras, a shift box and a Z range, kept under the
+  signed-in user in ``sbfsem:compare-settings``; the toolbar has no Annotations box, and a layer's editor has one.
 * ``comparestate`` -- failed layers, the status line and the cameras: a layer whose failure another layer's
   progress card covered has its banner back when the work ends, and Dismiss gives it to the next failed
   layer; the status line names a banner only when there is one, says what the Panes box did (new panes wait
@@ -2338,11 +2342,10 @@ def _click_js(c: Chrome, expression: str) -> None:
 
 
 def _layers_to(c: Chrome, pane: int, techs: list[str]) -> None:
-    """Give a pane one layer per technique, through the page's own + menu and the editor's select."""
+    """Give a pane one layer per technique, through the page's own + button and the editor's select."""
     el = _pane_el(pane)
     for _ in range(len(techs) - 1):
         _click_js(c, f'{el}.addButton')
-        _click_js(c, f'{el}.addLayerItem')
     for k, tech in enumerate(techs):
         js(c, """(() => { const v = %s; const p = v.panes[%d]; p.editing = %d; v._fillEditor(p, { keepOpen: true });
             p.techSelect.value = '%s'; p.techSelect.dispatchEvent(new Event('change', { bubbles: true })); })()"""
@@ -2541,7 +2544,7 @@ def compare(c: Chrome, r: Report, ctx):
                 js(c, """(() => { const v = %s; for (const p of v.panes) { if (v._isDiff(p)) continue;
                     while (p.layers.length > %d) v.removeLayer(p.layers[p.layers.length - 1]);
                     while (p.layers.length < %d && v.addLayer(p)) {}
-                    v.setAnnotations(p, true); } })()""" % (COMPARE, layers, layers))
+                    for (const l of p.layers) v.setLayerAnnotations(l, true); } })()""" % (COMPARE, layers, layers))
                 c.settle(3)
                 found = js(c, HEADER_STATES)
                 tried += 1
@@ -2566,7 +2569,7 @@ def compare(c: Chrome, r: Report, ctx):
     _layers_to(c, 0, TECHS)
     r.check('four layers sit in the first pane, one chip each',
             js(c, f'{pane}.layers.length') == 4
-            and js(c, f'{pane}.chipsEl.querySelectorAll(".layer-chip:not(.overlay)").length') == 4)
+            and js(c, f'{pane}.chipsEl.querySelectorAll(".layer-chip").length') == 4)
 
     def head() -> list:
         return js(c, f"""[{pane}.head.getBoundingClientRect().height, {pane}.viewport.getBoundingClientRect().height,
@@ -2627,11 +2630,11 @@ def compare(c: Chrome, r: Report, ctx):
     c.settle(3)
     rooms = {}
     for index in (3, 4, 5):
-        for which, expression in (('editor', f'{_pane_el(index)}.layers[0].chip.name'), ('add', f'{_pane_el(index)}.addButton'),
+        for which, expression in (('editor', f'{_pane_el(index)}.layers[0].chip.name'),
                                   ('more', f'{_pane_el(index)}.moreButton')):
             _click_js(c, expression)
             c.settle(2)
-            node = {'editor': 'editor', 'add': 'addMenu', 'more': 'paneMenu'}[which]
+            node = {'editor': 'editor', 'more': 'paneMenu'}[which]
             rooms[f'{which} {index + 1}'] = js(c, f"""(() => {{ const e = {_pane_el(index)}.{node}; const b = e.getBoundingClientRect();
                 return [Math.round(b.top), Math.round(b.bottom), window.innerHeight, e.hidden]; }})()""")
             js(c, f'{COMPARE}._closePop()')
@@ -2663,17 +2666,19 @@ def comparekeys(c: Chrome, r: Report, ctx):
     pane = _pane_el(0)
     _layers_to(c, 0, TECHS[:3])
 
-    # -- the annotations dot keeps the keyboard -------------------------------------------------------------
-    js(c, f'{COMPARE}.setAnnotations({pane}, true)')
-    c.settle(3)
-    js(c, f'{pane}.annotationsChip.dot.focus()')
+    # -- a layer's annotations box keeps the keyboard and the editor ------------------------------------------
+    _click_js(c, f'{pane}.layers[1].chip.name')
+    c.settle(2)
+    js(c, f'{pane}.annotationsBox.focus()')
     c.key(' ')
-    r.check('Space on the annotations dot toggles it and the keyboard stays on it',
-            js(c, f'{pane}.annotationsVisible') is False and js(c, f'document.activeElement === {pane}.annotationsChip.dot'),
+    r.check('Space on a layer\'s annotations box ticks it, only that layer\'s, and the keyboard and the editor stay',
+            js(c, f'{pane}.layers[1].config.annotations') is True and js(c, f'{pane}.layers[0].config.annotations') is False
+            and js(c, f'document.activeElement === {pane}.annotationsBox') and js(c, f'!{pane}.editor.hidden'),
             _focus_at(c))
     c.key(' ')
-    r.check('and the second Space toggles it back', js(c, f'{pane}.annotationsVisible') is True
-            and js(c, f'document.activeElement === {pane}.annotationsChip.dot'), _focus_at(c))
+    r.check('and the second Space clears it', js(c, f'{pane}.layers[1].config.annotations') is False
+            and js(c, f'document.activeElement === {pane}.annotationsBox'), _focus_at(c))
+    js(c, f'{COMPARE}._closePop()')
 
     # -- the color picker the editor opens does not close it ------------------------------------------------
     _click_js(c, f'{pane}.layers[0].chip.name')
@@ -2712,21 +2717,12 @@ def comparekeys(c: Chrome, r: Report, ctx):
             js(c, f'{one}.layers.length') == 1 and js(c, f'{one}.removeButton.disabled') is True
             and js(c, f'{one}.editor.contains(document.activeElement)'), _focus_at(c))
     js(c, f'{COMPARE}._closePop()')
-    # The + menu, opened and used from the keyboard: Render layer puts the keyboard on the chip it added,
-    # Annotations on the + button; the tools menu's items on the button that opened it.
+    # + from the keyboard puts the keyboard on the chip it added; the tools menu's items on the button that opened it.
     js(c, f'{one}.addButton.focus()')
     c.key('Enter')
-    in_menu = js(c, f'{one}.addMenu.hidden === false && {one}.addMenu.contains(document.activeElement)')
-    c.key('Enter')
-    r.check('+ then Enter on Render layer: the menu took the keyboard, a second layer was added, and the keyboard is on its chip',
-            in_menu and js(c, f'{one}.layers.length') == 2 and js(c, f'document.activeElement === {one}.layers[1].chip.name'),
+    r.check('Enter on +: a second layer was added, and the keyboard is on its chip',
+            js(c, f'{one}.layers.length') == 2 and js(c, f'document.activeElement === {one}.layers[1].chip.name'),
             _focus_at(c))
-    js(c, f'{one}.addButton.focus()')
-    c.key('Enter')
-    js(c, f'{one}.annotationsItem.focus()')
-    c.key('Enter')
-    r.check('+ then Enter on Annotations: the overlay is on, and the keyboard is back on the + button',
-            js(c, f'{one}.annotations') is True and js(c, f'document.activeElement === {one}.addButton'), _focus_at(c))
     js(c, f'{one}.moreButton.focus()')
     c.key('Enter')
     js(c, f'{one}.paneMenu.querySelector("button").focus()')
@@ -2765,7 +2761,6 @@ def comparestate(c: Chrome, r: Report, ctx):
     # banner is the last one's, and Dismiss gives it to the other.
     js(c, "window.__fail.add('original/closedcurve')")
     _click_js(c, f'{pane}.addButton')
-    _click_js(c, f'{pane}.addLayerItem')
     js(c, """(() => { const v = %s; const p = v.panes[0]; p.editing = 3; v._fillEditor(p, { keepOpen: true });
         p.techSelect.value = 'closedcurve'; p.techSelect.dispatchEvent(new Event('change', { bubbles: true })); })()""" % COMPARE)
     js(c, f'{COMPARE}._closePop()')
@@ -2928,6 +2923,55 @@ def _beside_from(c: Chrome, narrow: int = 1440, wide: int = 1920) -> int:
         else:
             wide = middle
     return wide
+
+
+def comparememory(c: Chrome, r: Report, ctx):
+    r.start('compare: every setting comes back after a reload, for the signed-in user')
+    boot(c, ctx.url)
+    c.emulate('mac', 1440, 900)
+    r.check('the toolbar has no Annotations box', js(c, "document.getElementById('compare-annotations') === null"))
+    _compare_tab(c, 3)
+    pane = _pane_el(0)
+    # Through the page's own controls: + adds a layer, its editor's color, annotations and opacity; the second
+    # pane's technique; Sync cameras off; the third pane's shift box and a Z range.
+    _click_js(c, f'{pane}.addButton')
+    c.settle(2)
+    _click_js(c, f'{pane}.layers[1].chip.name')
+    c.settle(2)
+    r.check('a layer\'s editor has an annotations box', js(c, f'!!{pane}.annotationsBox && !{pane}.editor.hidden'))
+    _click_js(c, f'{pane}.annotationsBox')
+    js(c, f"""(() => {{ const p = {pane}; p.opacityInput.value = '0.3';
+        p.opacityInput.dispatchEvent(new Event('change', {{ bubbles: true }})); }})()""")
+    js(c, f'{COMPARE}.setLayerColor({pane}.layers[1], "#009e73")')
+    js(c, f'{COMPARE}._closePop()')
+    js(c, """(() => { const v = %s; const p = v.panes[1]; v._fillEditor(p, { keepOpen: true });
+        p.techSelect.value = 'tube'; p.techSelect.dispatchEvent(new Event('change', { bubbles: true })); })()""" % COMPARE)
+    js(c, """(() => { const s = document.getElementById('compare-sync'); s.checked = false;
+        s.dispatchEvent(new Event('change', { bubbles: true })); })()""")
+    _click_js(c, f'{_pane_el(2)}.shiftBox')
+    js(c, f'{COMPARE}.setZRange({_pane_el(2)}, "1", "4")')
+    user = js(c, "fetch('/api/admin/whoami').then((r) => r.json()).then((j) => j.user ?? '')", wait=True)
+    kept = c.wait_for(f"""(() => {{ try {{ const all = JSON.parse(localStorage.getItem('sbfsem:compare-settings'));
+        const s = all[{json.dumps(user)}]; return !!s && s.panes.length === 3 && s.panes[0].layers.length === 2
+        && s.panes[2].zRange?.max === 4; }} catch (e) {{ return false; }} }})()""", 10)
+    r.check(f'kept in this browser under the signed-in user ({user or "nobody"})', kept,
+            js(c, "localStorage.getItem('sbfsem:compare-settings')"))
+
+    boot(c, ctx.url, keep=True)
+    c.emulate('mac', 1440, 900)
+    back = c.wait_for(f'{COMPARE}.panes.length === 3 && {COMPARE}.panes[0].layers.length === 2', 20)
+    got = js(c, f"""(() => {{ const v = {COMPARE}; const a = v.panes[0].layers[1].config; return {{
+        panes: v.panes.length, select: document.getElementById('compare-panes').value,
+        sync: document.getElementById('compare-sync').checked, synced: v.syncEnabled,
+        color: a.color, opacity: a.opacity, annotations: a.annotations,
+        first: v.panes[0].layers[0].config.annotations, tube: v.panes[1].layers[0].config.tech,
+        shift: v.panes[2].shift, z: v.panes[2].zRange, built: v.panes.some((p) => p.layers.some((l) => l.mesh)) }}; }})()""")
+    r.check('after a reload Render compare is as it was left: 3 panes, the second layer green at 0.3 with its '
+            'annotations, Tube in pane 2, Sync cameras off, pane 3\'s shift and Z range; nothing built',
+            back and got == {'panes': 3, 'select': '3', 'sync': False, 'synced': False, 'color': '#009e73',
+                             'opacity': 0.3, 'annotations': True, 'first': False, 'tube': 'tube', 'shift': True,
+                             'z': {'min': 1, 'max': 4}, 'built': False}, got)
+    boot(c, ctx.url)            # a clean page for the next section
 
 
 def comparetoolbar(c: Chrome, r: Report, ctx):
@@ -3643,15 +3687,16 @@ def annodepth(c: Chrome, r: Report, ctx):
         # Render compare's panes draw the annotations with their own renderers.
         # Render compare's panes draw the annotations with their own renderers, once Compare names the cell.
         _compare_tab(c, 2)
-        js(c, f"(() => {{ const v = {COMPARE}; v.setAnnotations(v.panes[0], true); return true; }})()")
+        js(c, f"(() => {{ const v = {COMPARE}; v.setLayerAnnotations(v.panes[0].layers[0], true); return true; }})()")
         _click_js(c, "document.getElementById('compare-build')")
-        drawn = c.wait_for(f"{COMPARE}.panes[0].renderer.discs.has('A')", 120)
+        ring_key = js(c, f"'A' + {COMPARE}.panes[0].layers[0].id")
+        drawn = c.wait_for(f"{COMPARE}.panes[0].renderer.discs.has('{ring_key}')", 120)
         pane = None
         if drawn:
             js(c, f"""(() => {{ const p = {COMPARE}.panes[0].renderer; p.setOrthographic(true);
                 p.setViewpoint('xz1'); return true; }})()""")
             c.settle(2)
-            pane = js(c, f"{RING_PIXELS}({COMPARE}.panes[0].renderer, 'A')")
+            pane = js(c, f"{RING_PIXELS}({COMPARE}.panes[0].renderer, '{ring_key}')")
         r.check('a Render compare pane\'s annotations edge-on are drawn, from the least height',
                 bool(pane and pane['lifted'] and pane['pixels'] > 0), pane)
 
@@ -5623,7 +5668,7 @@ SECTIONS = {
     'fine': fine,
     'conflicts': conflicts,
     'compareconflicts': compareconflicts,
-    'compare': compare, 'comparekeys': comparekeys, 'comparestate': comparestate,
+    'compare': compare, 'comparekeys': comparekeys, 'comparestate': comparestate, 'comparememory': comparememory,
     'comparetoolbar': comparetoolbar,
     'helpmovie': helpmovie,
     'settings': settings,

@@ -619,20 +619,10 @@ Opening the editor changes nothing on screen; each edit previews on the depth-co
                   data-help="The same rendering of the cell under several registrations, side by side: Viking's current section transforms on or off, and Viking's section correction, its residual field, off or on. Copies the layer being edited (its technique and every option) once per registration you tick, into one pane each or as the layers of one pane; Compare builds them, each from its own copy of the cell, and measures each against its own annotations. A layer's own Registration is in its editor.">Registrations…</button>
           <button id="compare-report" data-help-delay="2000"
                   data-help="A color PDF of what the panes hold: each rendering you choose held to the annotations, and every pair you choose measured against each other both ways, whether or not a Difference pane shows it, with a summary table of the error between every pair, pictures from the viewpoints you choose, and an addendum that defines every number with its formula and a figure. Made on the server; the dialog says how long it will take.">Report…</button>
-          <!-- What every pane shows over its layers, one above the other so the two take the
-               width of one (app.css .compare-show): the cell's annotations, as thin black rings
-               and outlines, and the error paint (compare.js); each half-ticked when only some
-               panes or layers have it. -->
-          <div class="compare-show">
           <label class="check" data-help-delay="2000"
-                 data-help="Draw the cell's annotations in every pane: each disc as a ring at its radius and each traced outline, in black lines one pixel wide at any zoom, almost opaque, drawn through the surface. Ticks or clears the annotations of every pane (a pane's + menu does one pane); half-ticked when only some panes have them. A Difference pane draws none.">
-            <input type="checkbox" id="compare-annotations"> Annotations
-          </label>
-          <label class="check" data-help-delay="2000"
-                 data-help="Show the error every solid render layer is scored by, by side: the surface red where it is too big (outside the annotations) and blue where it is too small (inside them, short of their rims), gray where they agree; and points along each annotation's rim, red where the render encloses the rim and blue where it stops short, by their distance from the surface. Ticks or clears the error box of every layer in every pane; half-ticked when only some have it. Measured on the surface each layer holds; Compare measures the ones that need it.">
+                 data-help="Show the error every solid render layer is scored by, by side: the surface red where it is too big (outside the annotations) and blue where it is too small (inside them, short of their rims), gray where they agree; and points along each annotation's rim, red where the render encloses the rim and blue where it stops short, by their distance from the surface. Ticks or clears the error box of every layer in every pane; half-ticked when only some have it. Measured on the surface each layer holds; Compare measures the ones that need it. A layer's annotations are a box in its editor (click its name).">
             <input type="checkbox" id="compare-error"> Error
           </label>
-          </div>
           <!-- Every pane at a glance while work runs: "3 of 6 panes ready,
                pane 4 measuring, 41 s" (compare.js), then the status line.  One line
                high whatever they say (app.css), so that the words never resize the
