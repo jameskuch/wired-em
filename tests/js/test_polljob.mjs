@@ -460,6 +460,8 @@ test('stageText: a count needs both numbers (done or total may be null)', () => 
   assert.equal(at({ stage: 'contouring', done: undefined, total: 5 }), 'contouring');
   assert.equal(at({ stage: 'contouring', done: 5, total: null }), 'contouring');
   assert.equal(stageText({ status: 'queued', waiting: 'memory' }), 'waiting for server memory');
+  assert.equal(stageText({ status: 'queued', waiting: 'machine' }),
+    'waiting for the server machine to have memory free');
 });
 
 // -- polls that wait on the server (2026-10-20) ----------------------------------------------

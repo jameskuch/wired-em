@@ -24,7 +24,7 @@ export const TAB_HEAP_MB = 512;
 
 /** What each limit is called in a sentence. */
 const LIMIT_WORDS = {
-  voxels: 'raster voxels', faces: 'voxel faces', memory: 'server memory', page: 'page text',
+  voxels: 'raster voxels', faces: 'voxel faces', memory: 'server memory', page: 'tab memory',
 };
 
 // -- numbers in words ---------------------------------------------------------------
@@ -93,7 +93,7 @@ export function overReasons(e) {
     voxels: `≈ ${countText(e.voxels)} raster voxels against the limit of ${countText(l.voxels)}`,
     faces: `≈ ${countText(e.faces)} voxel faces against the limit of ${countText(l.faces)}`,
     memory: `≈ ${mbText(e.server_mb)} of server memory against the ${mbText(l.memory_mb)} it gives a build`,
-    page: `≈ ${mbText(e.json_mb)} of text for the page, more than a tab can read (${mbText(l.json_mb)})`,
+    page: `≈ ${mbText(e.tab_mb)} more in this tab, past the ${mbText(l.tab_mb)} a cell may add`,
   };
   return (e.over || []).map((k) => words[k] || k);
 }
@@ -147,7 +147,7 @@ export function cellLine(name, e) {
     `the build peaks at ≈ ${mbText(e.peak_mb)} and sending it adds ≈ ${mbText(e.serve_mb)}:`
       + ` ${mbText(e.server_mb)} of the ${mbText(l.memory_mb)} this server gives a build`,
     `≈ ${secondsText(e.seconds)} on the server`,
-    `the page receives ≈ ${mbText(e.json_mb)} of text and its tab grows by ≈ ${mbText(e.tab_mb)}`,
+    `the page downloads ≈ ${mbText(e.download_mb)} and its tab grows by ≈ ${mbText(e.tab_mb)}`,
   ];
   let line = `${parts.join('; ')}.`;
   if (e.over?.length) {
@@ -207,6 +207,56 @@ export function estimateChip(entries, { cells = '' } = {}) {
       + ' raster of the cell at 0.1 µm (one at a time); asked again in a moment.';
   }
   return { text, level, help };
+}
+
+// -- asking before a heavy build ----------------------------------------------------
+
+/**
+ * The builds Apply asks about first: those whose estimate is more than
+ * SERVER_SHARE (half) of the memory the server gives builds and past no limit
+ * (one past a limit is built at the finest size that fits, and a notice says so).
+ * `entries` are `[{ name, estimate }]`.
+ */
+export function heavyEntries(entries) {
+  return entries.filter(({ estimate: e }) => usable(e) && !e.over?.length
+    && e.limits?.memory_mb > 0 && e.server_mb > SERVER_SHARE * e.limits.memory_mb);
+}
+
+/** "1 build running (2.1 GB), 2 waiting; the machine has 11 GB free" from /api/health's `builds`. */
+export function serverLoadText(load) {
+  if (!load) return 'The server did not say what it is building now.';
+  const running = Number(load.running) || 0;
+  const queued = Number(load.queued) || 0;
+  let text = running
+    ? `The server is building ${running} render${running > 1 ? 's' : ''} now`
+      + ` (≈ ${mbText(load.running_mb)} of the ${mbText(load.memory_mb)} it gives builds)`
+    : 'The server is building nothing now';
+  if (queued) text += `, and ${queued} wait${queued > 1 ? '' : 's'}`;
+  if (Number.isFinite(Number(load.machine_free_mb)) && load.machine_free_mb !== null) {
+    text += `; its machine has ${mbText(load.machine_free_mb)} free`;
+  }
+  return `${text}.`;
+}
+
+/**
+ * What Apply asks before building heavy renders (`heavyEntries`), with what the
+ * server is building now (`load`, /api/health's `builds`, null when it could
+ * not say); null when there is nothing to ask.  Such a build waits until the
+ * server's builds and its machine have its memory free (jobs.py), and the
+ * renders asked meanwhile wait while it runs.
+ */
+export function heavyBuildQuestion(entries, load) {
+  const heavy = heavyEntries(entries);
+  if (!heavy.length) return null;
+  const lines = heavy.map(({ name, estimate: e }) => `${name} at ${e.pixel_size_um} µm: `
+    + `≈ ${countText(e.triangles)} triangles, ≈ ${mbText(e.server_mb)} of the`
+    + ` ${mbText(e.limits.memory_mb)} the server gives builds, about ${secondsText(e.seconds)}.`);
+  const one = heavy.length === 1;
+  return `${one ? 'A heavy build' : `${heavy.length} heavy builds`}:\n\n${lines.join('\n')}\n\n`
+    + `${serverLoadText(load)}\n\n`
+    + `${one ? 'It waits' : 'Each waits'} until the server and its machine have the memory free,`
+    + ' and renders asked for meanwhile, other people\'s too, wait while it runs.'
+    + ' Build when the server is quiet.\n\nBuild now?';
 }
 
 /** The notice for cells built coarser than asked: `{ headline, detail }`; `fits` is `[{ name, from, to, why }]`. */

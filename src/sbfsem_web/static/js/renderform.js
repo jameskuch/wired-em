@@ -64,12 +64,23 @@ export function choiceFor(field, value) {
 }
 
 /**
+ * The panel level (an index into RENDER_LEVELS) from which the list names `value`:
+ * 0 for most, Expert's for Outline detail's 0.0125 µm (the schema's choice_levels).
+ */
+export function choiceLevel(field, value) {
+  const hit = (field.choiceLevels || []).find(([v]) => Math.abs(Number(v) - Number(value)) < 1e-9);
+  return hit ? Number(hit[1]) : 0;
+}
+
+/**
  * The named size one step from `value`: `dir` +1 the next larger one, -1 the
  * next smaller, from a size the list does not name too; `value` itself past
- * either end.  What ArrowUp and ArrowDown do in the box.
+ * either end.  What ArrowUp and ArrowDown do in the box.  Only the sizes the
+ * list names at `level` (every one when it is not given).
  */
-export function stepChoice(field, value, dir) {
-  const sizes = field.choices.map(([v]) => Number(v)).sort((a, b) => a - b);
+export function stepChoice(field, value, dir, level = Infinity) {
+  const sizes = field.choices.filter(([v]) => choiceLevel(field, v) <= level)
+    .map(([v]) => Number(v)).sort((a, b) => a - b);
   const v = Number(value);
   const next = dir > 0 ? sizes.find((s) => s > v + 1e-9) : [...sizes].reverse().find((s) => s < v - 1e-9);
   return next ?? v;
@@ -85,6 +96,7 @@ export function describeControls(field) {
   const appDefault = field.hasAppDefault ? field.appDefault : field.default;
   const optionsOf = (choices, selected) => choices.map(([value, label]) => ({
     value: String(value), label, selected: String(value) === String(selected),
+    ...(choiceLevel(field, value) ? { level: choiceLevel(field, value) } : {}),
   }));
   const number = (type = 'number') => {
     const spec = { role: 'control', tag: 'input', type };
@@ -181,6 +193,11 @@ function makeElement(spec, field, legacy) {
     for (const o of spec.options) {
       const option = new Option(o.label, o.value, false, o.selected);
       if (o.hidden) option.hidden = true;
+      // Listed from a panel level up (form.setLevel shows it): hidden until then.
+      if (o.level) {
+        option.dataset.level = String(o.level);
+        option.hidden = true;
+      }
       element.add(option);
     }
   } else if (spec.tag === 'output') {
@@ -251,7 +268,7 @@ function wireChoice(b) {
         && !event.altKey && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
       const from = parseChoice(field, box.value) ?? b.committed;
-      box.value = numberText(stepChoice(field, from, event.key === 'ArrowUp' ? 1 : -1));
+      box.value = numberText(stepChoice(field, from, event.key === 'ArrowUp' ? 1 : -1, b.level ?? 0));
       settle();
     }
   });
@@ -424,6 +441,20 @@ export function buildRenderForm({
         if (b.field.requires) {
           b.control.disabled = plan.disabled;
           b.control.title = plan.title;
+        }
+      }
+    },
+
+    /**
+     * The panel's level (an index into RENDER_LEVELS): the lists name the sizes
+     * listed from it down, and the arrow keys step through those.
+     */
+    setLevel(level) {
+      for (const b of fields.values()) {
+        if (!b.menu) continue;
+        b.level = Number(level) || 0;
+        for (const option of b.menu.options) {
+          if (option.dataset.level) option.hidden = Number(option.dataset.level) > b.level;
         }
       }
     },

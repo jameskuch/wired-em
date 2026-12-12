@@ -42,7 +42,10 @@ export function stageText(job) {
       ? `no answer from the server for ${silent} s, retrying` : 'no answer from the server, retrying';
   }
   if (job.status === 'queued') {
-    return job.waiting === 'memory' ? 'waiting for server memory' : 'queued on the server';
+    if (job.waiting === 'memory') return 'waiting for server memory';
+    // A heavy build waits for the machine to have its price free (jobs.py, 2.71.0).
+    if (job.waiting === 'machine') return 'waiting for the server machine to have memory free';
+    return 'queued on the server';
   }
   if (job.status === 'running') {
     // The build's own stage when it has reported one (sbfsem.progress):

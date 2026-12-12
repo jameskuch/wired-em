@@ -49,8 +49,8 @@ from ..core.frames import TYPECODE_CLOSED_CURVE, TYPECODE_POLYGON
 from .rasterize import rasterize_rings
 from .spline import close_spline
 
-__all__ = ["BRIDGE_UM", "LINK_BRIDGE_UM", "MAX_SURFACE", "TILE", "ClosedCurveAnnotation",
-           "CurveVolume", "annotations_from_discs", "annotations_from_geometries",
+__all__ = ["BRIDGE_UM", "LINK_BRIDGE_UM", "MAX_SURFACE", "MAX_SURFACE_BUDGETED", "TILE",
+           "ClosedCurveAnnotation", "CurveVolume", "annotations_from_discs", "annotations_from_geometries",
            "build_curve_volume", "curve_grid_voxels", "curve_voxel_counter", "decode_labels",
            "finest_fitting_pixel", "interpolate_masks", "label_code", "link_run_masks",
            "repair_leading_nan", "surface_fitting_pixel"]
@@ -89,6 +89,15 @@ LINK_BRIDGE_UM = 5.0
 #: um, the menu's fine choice, is 6.8 million).  The whole-box raster's 300
 #: million voxels used to bound the mesh too; tiles do not.
 MAX_SURFACE = 10_000_000
+
+#: The most exposed voxel faces a Closed curve build on a server may have, when
+#: the memory the server gives builds holds them (2.71.0, the user's request for
+#: 0.0125 um on RC1 c9025: 13.4 million faces, 19.5 million triangles, 6.1 GB):
+#: :func:`sbfsem.service.estimate.surface_limit` prices a build of so many faces
+#: and lets it pass ``MAX_SURFACE`` only as far as that budget holds, never
+#: below ``MAX_SURFACE``.  The library, Screened Poisson's lids and every other
+#: raster keep ``MAX_SURFACE``.
+MAX_SURFACE_BUDGETED = 20_000_000
 
 #: Points on a disc's circle where it stands in for a traced outline.  A
 #: 5 um soma disc's polygon then strays 6 nm from the circle, under any pixel.

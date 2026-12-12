@@ -23,15 +23,15 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const estimate = (over = {}) => ({
   applies: true, method: 'closedcurve', pixel_size_um: 0.025,
   voxels: 115_759_104, faces: 6_780_000, triangles: 9_580_000,
-  peak_mb: 3227, serve_mb: 2874, server_mb: 6101, json_mb: 344.8, tab_mb: 575, seconds: 104.2,
+  peak_mb: 3227, serve_mb: 2874, server_mb: 6101, download_mb: 172.4, tab_mb: 575, seconds: 104.2,
   over: [], finest_um: 0.021, binding: 'faces',
-  limits: { voxels: 300_000_000, faces: 10_000_000, memory_mb: 9000, json_mb: 500 },
+  limits: { voxels: 300_000_000, faces: 10_000_000, memory_mb: 9000, tab_mb: 2400 },
   basis: { kind: 'reference', pixel_um: 0.1 },
   ...over,
 });
 const small = (over = {}) => estimate({
   pixel_size_um: 0.05, voxels: 587_000, faces: 49_000, triangles: 91_000, peak_mb: 477,
-  serve_mb: 27, server_mb: 504, json_mb: 3, tab_mb: 5, seconds: 3, finest_um: 0.005, binding: null,
+  serve_mb: 27, server_mb: 504, download_mb: 1.5, tab_mb: 5, seconds: 3, finest_um: 0.005, binding: null,
   ...over,
 });
 
@@ -82,8 +82,8 @@ test('why, in one phrase: the limit that sets the size, and how many more', () =
   assert.equal(est.mainReason(estimate({ over: ['memory'], binding: 'faces', server_mb: 9500 })),
     '≈ 9.5 GB of server memory against the 9.0 GB it gives a build');
   assert.equal(est.mainReason(estimate()), '');
-  assert.equal(est.overReasons(estimate({ over: ['page'], json_mb: 577 }))[0],
-    '≈ 577 MB of text for the page, more than a tab can read (500 MB)');
+  assert.equal(est.overReasons(estimate({ over: ['page'], tab_mb: 2600 }))[0],
+    '≈ 2.6 GB more in this tab, past the 2.4 GB a cell may add');
 });
 
 test('the chip: one cell, several, past a limit', () => {
@@ -271,6 +271,41 @@ test('more cells selected than the cache keeps are asked once each, not for ever
   assert.equal(answers.length, 500);
   assert.equal(asked, 500);
   assert.ok(many.every((r) => cache.peek(r, opts) !== undefined), 'every answer still held');
+});
+
+// -- asking before a heavy build (2.71.0) ------------------------------------------
+
+test('Apply asks first only about builds over half the server memory and past no limit', () => {
+  // RC1 c9025 at 0.0125 µm, from production's estimate (2026-12-12).
+  const heavy = estimate({ pixel_size_um: 0.0125, triangles: 19.5e6, server_mb: 6704, seconds: 145,
+    over: [], limits: { voxels: 3e8, faces: 18.4e6, memory_mb: 9000, tab_mb: 2400 } });
+  const light = estimate({ pixel_size_um: 0.025, triangles: 2e6, server_mb: 900, seconds: 20,
+    over: [], limits: { voxels: 3e8, faces: 18.4e6, memory_mb: 9000, tab_mb: 2400 } });
+  const past = estimate({ pixel_size_um: 0.005, server_mb: 20000, over: ['memory'],
+    limits: { voxels: 3e8, faces: 18.4e6, memory_mb: 9000, tab_mb: 2400 } });
+  const entries = [{ name: 'c9025', estimate: heavy }, { name: 'c1', estimate: light },
+    { name: 'c2', estimate: past }, { name: 'c3', estimate: null },
+    { name: 'c4', estimate: { pending: true } }];
+  assert.deepEqual(est.heavyEntries(entries).map((e) => e.name), ['c9025']);
+  // Exactly half is not over half.
+  assert.deepEqual(est.heavyEntries([{ name: 'h', estimate: { ...heavy, server_mb: 4500 } }]), []);
+  assert.equal(est.heavyBuildQuestion([{ name: 'c1', estimate: light }], null), null);
+
+  const load = { running: 1, running_mb: 2100, memory_mb: 9000, queued: 2, machine_free_mb: 8200 };
+  const asked = est.heavyBuildQuestion(entries, load);
+  assert.ok(asked.startsWith('A heavy build:\n\nc9025 at 0.0125 µm: ≈ 20 M triangles, ≈ 6.7 GB'
+    + ' of the 9.0 GB the server gives builds, about 2 min 25 s.'), asked);
+  assert.ok(asked.includes('The server is building 1 render now (≈ 2.1 GB of the 9.0 GB it gives'
+    + ' builds), and 2 wait; its machine has 8.2 GB free.'), asked);
+  assert.ok(asked.includes('It waits until the server and its machine have the memory free'));
+  assert.ok(asked.endsWith('Build now?'));
+  // Two, and a server that could not say.
+  const two = est.heavyBuildQuestion([{ name: 'a', estimate: heavy }, { name: 'b', estimate: heavy }], null);
+  assert.ok(two.startsWith('2 heavy builds:'));
+  assert.ok(two.includes('The server did not say what it is building now.'));
+  assert.ok(two.includes('Each waits'));
+  assert.equal(est.serverLoadText({ running: 0, queued: 0, memory_mb: 9000, machine_free_mb: null }),
+    'The server is building nothing now.');
 });
 
 let failed = 0;

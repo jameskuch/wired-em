@@ -408,9 +408,11 @@ test('describeControls: what each of the 27 fields is made of', () => {
     value: '0.05', label: 'Outline detail, µm' });
   assert.equal(menu.role, 'menu');
   assert.equal(menu.label, 'Outline detail sizes');
-  assert.deepEqual(menu.options.map((o) => [o.value, o.selected, !!o.hidden]),
-    [['', false, true], ['1', false, false], ['0.25', false, false], ['0.1', false, false],
-      ['0.05', true, false], ['0.025', false, false]]);
+  assert.deepEqual(menu.options.map((o) => [o.value, o.selected, !!o.hidden, o.level ?? 0]),
+    [['', false, true, 0], ['1', false, false, 0], ['0.25', false, false, 0], ['0.1', false, false, 0],
+      ['0.05', true, false, 0], ['0.025', false, false, 0], ['0.0125', false, false, 3]]);
+  // 0.0125 µm is listed from Expert up (2.71.0): the form hides it below (form.setLevel).
+  assert.equal(menu.options.at(-1).label, '0.0125 µm (expert)');
   // Finish: MeshLab's two remeshes; its Poisson finish is retired (2.57.0).
   assert.deepEqual(spec('meshlab')[0].options.map((o) => [o.value, o.label, o.selected]),
     [['none', 'none', true], ['isotropic', 'MeshLab isotropic remesh', false],
@@ -493,6 +495,17 @@ test('a Voxel size typed into its box: what reads, what reverts, what shows', ()
   assert.equal(form.stepChoice(voxel, 0.063, -1), 0.05);
   assert.equal(form.stepChoice(voxel, 1, 1), 1);
   assert.equal(form.stepChoice(voxel, 0.01, -1), 0.01);
+  // Expert's 0.0125 µm (2.71.0): the arrows reach it only at the level that lists it.
+  assert.equal(form.choiceLevel(voxel, 0.0125), 3);
+  assert.equal(form.choiceLevel(voxel, 0.025), 0);
+  assert.equal(form.stepChoice(voxel, 0.025, -1), 0.0125);
+  assert.equal(form.stepChoice(voxel, 0.025, -1, 3), 0.0125);
+  assert.equal(form.stepChoice(voxel, 0.025, -1, 2), 0.025);
+  assert.equal(form.stepChoice(voxel, 0.02, -1, 0), 0.02);
+  assert.equal(form.stepChoice(voxel, 0.02, -1, 3), 0.0125);
+  // A typed 0.0125 is a size at any level: the list only names it from Expert up.
+  assert.equal(form.parseChoice(voxel, '0.0125'), 0.0125);
+  assert.equal(form.choiceFor(voxel, 0.0125), '0.0125');
 });
 
 // -- the named techniques ----------------------------------------------------------

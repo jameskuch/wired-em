@@ -125,6 +125,7 @@ def test_the_finest_size_is_the_one_the_servers_refusal_names(service, monkeypat
     _mesh, count = _built(service, 0.02)
     limit = count.faces // 2
     monkeypatch.setattr(estimate, "MAX_SURFACE", limit)
+    monkeypatch.setattr(estimate, "MAX_SURFACE_BUDGETED", limit)
     answer = _estimate(service, 0.02)
     assert answer["over"] == ["faces"]
     assert answer["limits"]["faces"] == limit
@@ -147,12 +148,18 @@ def test_the_server_memory_limit_is_the_builds_budget_and_coarsens_too(service):
     assert _estimate(service, 0.005)["over"] == []
 
 
-def test_the_page_limit_is_the_longest_string_a_tab_parses(service, monkeypatch):
-    monkeypatch.setattr(estimate, "PAGE_JSON_LIMIT_MB", 1.0)
+def test_the_page_limit_is_the_tabs_memory_not_a_string(service, monkeypatch):
+    """The page has collected the binary reply since 2.15.0: what bounds a cell is what
+    its tab grows by (2.71.0), not the 500 MB of JSON text V8 parses."""
+    assert not hasattr(estimate, "PAGE_JSON_LIMIT_MB")
+    monkeypatch.setattr(estimate, "PAGE_TAB_LIMIT_MB", 1.0)
     answer = _estimate(service, 0.01)
     assert "page" in answer["over"]
-    assert answer["json_mb"] > 1.0
-    assert _estimate(service, answer["finest_um"])["json_mb"] <= 0.95
+    assert answer["tab_mb"] > 1.0
+    assert answer["limits"]["tab_mb"] == 1.0
+    assert answer["download_mb"] == pytest.approx(
+        estimate.DOWNLOAD_BYTES_PER_TRIANGLE * answer["triangles"] / 1e6, abs=0.06)
+    assert _estimate(service, answer["finest_um"])["tab_mb"] <= 0.95 + 0.5  # rounded to MB
 
 
 def test_averaging_costs_memory_and_time(service):
@@ -724,6 +731,106 @@ def test_a_one_field_hybrids_estimate_waits_for_no_other_raster(mixed):
     assert again["peak_mb"] > held["peak_mb"]
 
 
+# -- the face limit follows the memory builds are given (2.71.0) -------------------------------
+
+
+def test_the_face_limit_is_what_the_budget_holds_between_ten_and_twenty_million():
+    from sbfsem.geometry.closed_curve import MAX_SURFACE, MAX_SURFACE_BUDGETED
+
+    assert (MAX_SURFACE, MAX_SURFACE_BUDGETED) == (10_000_000, 20_000_000)
+    # No budget (the library), a nonsense one, or one that holds no more: the limit before.
+    assert estimate.surface_limit(None, 1.6) == MAX_SURFACE
+    assert estimate.surface_limit(float("nan"), 1.6) == MAX_SURFACE
+    assert estimate.surface_limit(3000, 1.6) == MAX_SURFACE
+    assert estimate.surface_limit(9000, 0.0) == MAX_SURFACE
+    # Production's 9,000 MB: as many faces as a build of them peaks within.
+    for per_face in (1.461, 1.6, 1.95):
+        faces = estimate.surface_limit(9000, per_face)
+        assert MAX_SURFACE < faces <= MAX_SURFACE_BUDGETED
+        if faces < MAX_SURFACE_BUDGETED:
+            assert estimate._curve_build_mb(per_face * faces, False, False) <= 9000
+            assert estimate._curve_build_mb(per_face * (faces + 2000), False, False) > 9000
+    assert estimate.surface_limit(9000, 1.461) == MAX_SURFACE_BUDGETED
+    assert estimate.surface_limit(9000, 1.6) == pytest.approx(18.43e6, rel=0.01)
+    assert estimate.surface_limit(9000, 1.95) == pytest.approx(15.12e6, rel=0.01)
+    # RC1 c9025 at 0.0125 um has 13.4 million: it fits a traced cell's limit.
+    assert estimate.surface_limit(9000, 1.6) > 13.4e6
+    # Averaging costs memory; joining bodies costs more, and keeps the limit of before.
+    assert MAX_SURFACE < estimate.surface_limit(9000, 1.6, averaging=True) < estimate.surface_limit(
+        9000, 1.6)
+    assert estimate.surface_limit(9000, 1.6, joins=True) == MAX_SURFACE
+    assert estimate.surface_limit(20_000, 1.95) == MAX_SURFACE_BUDGETED
+    # A cell's triangles a face before a build says: by its traced share.
+    assert estimate.default_triangles_per_face(1.0) == estimate.TRIANGLES_PER_FACE_TRACED
+    assert estimate.default_triangles_per_face(0.0) == estimate.TRIANGLES_PER_FACE_DISCS
+    assert estimate.default_triangles_per_face(7.0) == estimate.TRIANGLES_PER_FACE_TRACED
+
+
+def test_closed_curve_passes_the_face_limit_as_far_as_the_budget_holds_and_hybrid_does_not(
+        service, monkeypatch):
+    """The limit of before set under this little cell's faces: Closed curve passes it on a
+    server whose budget holds the surface, not on one whose budget does not, and a Hybrid's
+    outline half never does."""
+    _mesh, count = _built(service, 0.02)
+    limit = count.faces // 2
+    monkeypatch.setattr(estimate, "MAX_SURFACE", limit)
+    roomy = _estimate(service, 0.02)
+    assert roomy["over"] == []
+    assert count.faces < roomy["limits"]["faces"] <= estimate.MAX_SURFACE_BUDGETED
+    tight = _estimate(service, 0.02, memory=400)
+    assert "faces" in tight["over"] and tight["limits"]["faces"] == limit
+    hybrid = _estimate(service, 0.02, method="hybrid")
+    assert "faces" in hybrid["over"] and hybrid["limits"]["faces"] == limit
+
+
+def test_the_build_is_held_to_the_limit_its_estimate_names(service, monkeypatch):
+    """The facade passes ``build_curve_volume`` the limit the estimate holds it to: the
+    library (no budget) refuses past the limit of before, naming the finest size; a server
+    whose builds are given 9,000 MB builds it, with fewer faces when its bodies are joined;
+    a Hybrid keeps the limit."""
+    from sbfsem.service import facade
+
+    _mesh, count = _built(service, 0.02)
+    limit = count.faces // 2
+    monkeypatch.setattr(estimate, "MAX_SURFACE", limit)
+    seen = []
+    real = facade.build_curve_volume
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs.get("max_surface"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(facade, "build_curve_volume", spy)
+    neuron = service.neuron(CELL, SOURCE)
+    monkeypatch.setattr(facade, "BUILD_BUDGET_MB", None)
+    with pytest.raises(ValueError, match="finest pixel that fits"):
+        service.mesh_for(neuron, {"method": "closedcurve", "pixel_size_um": 0.021})
+    assert seen[-1] == limit
+    monkeypatch.setattr(facade, "BUILD_BUDGET_MB", 9000.0)
+    mesh = service.mesh_for(neuron, {"method": "closedcurve", "pixel_size_um": 0.0205})
+    assert len(mesh.faces) > 0 and seen[-1] > count.faces
+    outlines = _curve_outlines(neuron, discs=True)[0]
+    assert seen[-1] == estimate.outline_surface_limit(outlines, 9000.0)
+    # Joining bodies costs more, so fewer faces fit (with the real limit, it keeps 10 million).
+    service.mesh_for(neuron, {"method": "closedcurve", "pixel_size_um": 0.0215, "curve_tie_um": 5.0})
+    assert seen[-1] == estimate.outline_surface_limit(outlines, 9000.0, joins=True)
+    assert seen[-1] < seen[-2]
+    # A Hybrid passes no limit: build_curve_volume's own MAX_SURFACE, which the library keeps.
+    service.mesh_for(neuron, {"method": "hybrid", "pixel_size_um": 0.022})
+    assert seen[-1] is None
+
+
+def test_the_build_budget_is_read_from_the_gates_variable(monkeypatch):
+    from sbfsem.service import facade
+
+    for text, want in (("9000", 9000.0), ("3000.5", 3000.5), ("", None), ("lots", None),
+                       ("-5", None), ("nan", None)):
+        monkeypatch.setenv("SBFSEM_MESH_MEMORY_MB", text)
+        assert facade._build_budget_mb() == want, text
+    monkeypatch.delenv("SBFSEM_MESH_MEMORY_MB")
+    assert facade._build_budget_mb() is None
+
+
 # -- the route ----------------------------------------------------------------------
 
 
@@ -747,7 +854,7 @@ def test_the_route_answers_for_the_cell_and_its_options(client):
     assert body["cell"] == CELL and body["copy"]
     assert body["limits"]["memory_mb"] == app.state.mesh_jobs.memory_mb
     assert {"voxels", "faces", "triangles", "peak_mb", "serve_mb", "server_mb", "seconds",
-            "json_mb", "tab_mb", "over", "finest_um", "binding", "basis"} <= set(body)
+            "download_mb", "tab_mb", "over", "finest_um", "binding", "basis"} <= set(body)
     # It is not a build: nothing was queued.
     assert app.state.mesh_jobs.load()["running"] == 0
     assert app.state.mesh_jobs.load()["by_kind"] == {}

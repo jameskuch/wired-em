@@ -71,7 +71,8 @@ function curveConflicts(entries, options, { expert = false } = {}) {
       best: true,
     });
   }
-  // Join bodies and the smoothing only add memory: with them off a finer size fits.
+  // Join bodies and the smoothing only add memory: with them off a finer size fits
+  // (past Closed curve's faces too since 2.71.0, whose limit is what the memory holds).
   for (const kind of ['joins', 'averaging', 'both']) {
     const alts = over.map((x) => (x.estimate.alternatives || []).find((a) => a.off === kind));
     if (alts.some((a) => !a)) continue;

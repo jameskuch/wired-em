@@ -178,6 +178,10 @@ class Field:
     help_by: Mapping[str, str] = field(default_factory=dict)
     #: A drawing for the hover help (``helpfigures.js``), for an option no movie shows.
     figure: str | None = None
+    #: A choice listed only from a level of the 3D render's panel up (an index into
+    #: ``LEVELS``): ``((value, level), ...)``; every other choice is listed at every
+    #: level.  Outline detail's 0.0125 um is Expert's (2.71.0).
+    choice_levels: tuple[tuple[Any, int], ...] = ()
 
     def app_value(self) -> Any:
         return self.default if self.app_default is SAME else self.app_default
@@ -206,6 +210,7 @@ class Field:
             "server": [list(b) for b in self.server_bounds()],
             "choices": [list(c) for c in self.choices if c[0] not in self.retired_choices],
             "retiredChoices": list(self.retired_choices),
+            "choiceLevels": [list(c) for c in self.choice_levels],
             "carried": self.carried,
             "slot": self.slot,
             "show": {k: list(v) for k, v in self.show.items()},
@@ -265,7 +270,9 @@ _HELP: dict[str, str] = {
     "pixel_size_um": (
         "The voxel the traced outlines are rasterized at, in microns: pick a size from the list beside the box or type one from 0.005 to 1 µm (Enter or leaving the box sets it; anything else goes back to what was there). Halving it doubles the voxel faces in the sections' planes and quadruples those between sections: for a cone pedicle, 0.10 µm takes under a second where 0.025 µm takes ten.\n"
         "\n"
-        "The chip at the end of the row estimates the build for the selected cells as you choose: triangles, the server's memory and seconds (hover it for the reasoning). Amber is a long wait or a large share of the server's memory; red is a size past a limit, with the finest size that fits. A size too fine for a cell (more than 300 million raster voxels or 10 million voxel faces, more memory than the server gives a build, or a mesh too large for the page to read) is built at the finest size that fits that cell, and a notice says which cell got which size."
+        "The chip at the end of the row estimates the build for the selected cells as you choose: triangles, the server's memory and seconds (hover it for the reasoning). Amber is a long wait or a large share of the server's memory; red is a size past a limit, with the finest size that fits. A size too fine for a cell (more than 300 million raster voxels, more voxel faces than the server's memory for builds holds, more memory than the server gives a build, or a mesh too large for a tab) is built at the finest size that fits that cell, and a notice says which cell got which size. Closed curve may have up to 20 million voxel faces where the server's memory holds them (Hybrid 10 million); joining bodies keeps it at 10 million.\n"
+        "\n"
+        "Expert lists 0.0125 µm: under Closed curve with Join gaps off, for a whole traced cell, minutes of the server and most of its memory (RC1 c9025, estimated: 19.5 million triangles, 6.7 GB, about 2.5 minutes). Apply asks first for a build that needs more than half the server's memory, and says what the server is building; such a build waits until the server and its machine have the memory free, and other renders wait while it runs. Build them when the server is quiet."
     ),
     "voxel_smooth_um": (
         "Strength of the smoothing that turns the literal stack of annotated discs into a smooth outer envelope, in microns at a 5 µm body; larger bodies scale it up proportionally (a 10.9 µm soma gets about 1.1 µm at the default 0.5), because annotators' radius steps grow with the body. 0 shows the literal annotations, terraces and all; past about 1 genuine small features start to soften; 2 is deliberately too far."
@@ -878,7 +885,8 @@ FIELDS: tuple[Field, ...] = (
         min=0.005, max=1, server=(("gt", 0), ("le", 1)), slot="strip", tune=True,
         wire=_GEOMETRY_ARGS,
         choices=((1, "1 µm (vessels)"), (0.25, "0.25 µm (whole cells)"), (0.1, "0.10 µm (coarse)"),
-                 (0.05, "0.05 µm"), (0.025, "0.025 µm (fine)")),
+                 (0.05, "0.05 µm"), (0.025, "0.025 µm (fine)"), (0.0125, "0.0125 µm (expert)")),
+        choice_levels=((0.0125, 3),),
         show={"method": ("closedcurve", "hybrid")},
         ids=_ids("pixel-field", "pixel-size", menu="pixel-size-menu"),
     ),

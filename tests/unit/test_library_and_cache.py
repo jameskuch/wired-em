@@ -409,26 +409,31 @@ def test_estimate_peak_mb_scales_with_the_cell(service):
 
 
 def test_the_worst_closed_curve_build_is_estimated_within_the_memory_gate(service, monkeypatch):
-    """A raster may have 10 million exposed voxel faces (``MAX_SURFACE``), which is up
-    to 19 million triangles and 6.8 GB of build (measured: 120 MB plus 350 bytes a
-    triangle; RPC1 c2628 at 0.025 um, 10.1 million triangles, 3.4 GB).  The estimate
-    the build gate reads is capped at that, follows the limit when it moves, and the
-    production unit's budget can hold it, so such a build runs alone and does not wait
-    for ever behind the budget it can never fit."""
+    """A raster may have 20 million exposed voxel faces on a server whose budget holds
+    them (``MAX_SURFACE_BUDGETED``, 2.71.0; 10 million before), up to 38 million
+    triangles at the gate's 350 bytes a triangle.  The estimate the build gate reads is
+    capped at that and follows the limit when it moves; a build priced past the budget
+    runs alone (``MeshJobStore._fits``), and the faces the production unit's budget lets
+    a build have peak within it."""
     import re
     from pathlib import Path
 
     import sbfsem.service.facade as facade
-    from sbfsem.geometry.closed_curve import MAX_SURFACE
+    from sbfsem.geometry.closed_curve import MAX_SURFACE, MAX_SURFACE_BUDGETED
+    from sbfsem.service.estimate import _curve_build_mb, surface_limit
 
-    assert pytest.approx(120.0 + 350e-6 * 1.9 * MAX_SURFACE) == facade.CURVE_MAX_BUILD_MB
-    unit = (Path(__file__).resolve().parents[2] / "deploy" / "sbfsem-web.service").read_text()
+    assert pytest.approx(120.0 + 350e-6 * 1.9 * MAX_SURFACE_BUDGETED) == facade.CURVE_MAX_BUILD_MB
+    unit = (Path(__file__).resolve().parents[2] / "deploy" / "sbfsem-web.service").read_text(
+        encoding="utf-8")
     budget = float(re.search(r"SBFSEM_MESH_MEMORY_MB=(\d+)", unit).group(1))
-    assert budget > 150.0 + facade.CURVE_MAX_BUILD_MB
+    for per_face in (1.6, 1.95):
+        faces = surface_limit(budget, per_face)
+        assert MAX_SURFACE < faces <= MAX_SURFACE_BUDGETED
+        assert _curve_build_mb(per_face * faces, False, False) <= budget
 
-    # A raster whose tiles say 250 million voxels would be 12.5 GB at the per-voxel
+    # A raster whose tiles say 290 million voxels would be 14.5 GB at the per-voxel
     # figure: the surface limit is what bounds the mesh, and the estimate stops there.
-    monkeypatch.setattr(facade, "curve_grid_voxels", lambda *a, **k: 250_000_000)
+    monkeypatch.setattr(facade, "curve_grid_voxels", lambda *a, **k: 290_000_000)
     capped = service.estimate_peak_mb(943, "i", method="closedcurve", pixel_size_um=0.05)
     assert capped == round(150.0 + facade.CURVE_MAX_BUILD_MB)
     # Below it the estimate is still the tiles' own.
@@ -582,6 +587,70 @@ def test_a_heavy_job_waits_for_the_room_and_then_runs_alone():
     assert load["gate_blocked"] == 0 and load["gate_waits"] == 1
     assert load["gate_wait_max_s"] >= 0.1
     store.close()
+
+
+def test_a_heavy_job_waits_for_the_machine_to_have_its_price_free():
+    """The gate counts only this service's builds; another program on the machine (a
+    defaults sweep) can leave less free than it believes.  A build priced at
+    ``BOX_CHECK_FROM_MB`` or more waits until the machine has its price (at most the
+    budget) and ``BOX_RESERVE_MB`` free; a smaller one never asks (2.71.0)."""
+    from sbfsem_web import jobs
+
+    free = [3000.0]
+    store = MeshJobStore(workers=2, memory_mb=9000, available_mb=lambda: free[0])
+    assert store.load()["machine_free_mb"] == 3000
+    small = store.submit(("s",), lambda: "small", weight_mb=jobs.BOX_CHECK_FROM_MB - 1)
+    heavy = store.submit(("h",), lambda: "heavy", weight_mb=6000)
+    time.sleep(0.3)
+    assert small.status == "done"
+    assert heavy.status == "queued" and heavy.waiting == "machine"
+    assert store.load()["machine_blocked"] == 1 and store.load()["gate_blocked"] == 0
+    free[0] = 6000 + jobs.BOX_RESERVE_MB - 1
+    time.sleep(0.8)
+    assert heavy.status == "queued"
+    free[0] = 6000 + jobs.BOX_RESERVE_MB
+    for _ in range(100):
+        if heavy.status == "done":
+            break
+        time.sleep(0.02)
+    assert heavy.status == "done" and heavy.result == "heavy"
+    assert store.load()["machine_blocked"] == 0
+    store.close()
+
+
+def test_a_build_priced_past_the_budget_waits_for_the_budget_free_not_its_price():
+    from sbfsem_web import jobs
+
+    store = MeshJobStore(workers=1, memory_mb=9000,
+                         available_mb=lambda: 9000 + jobs.BOX_RESERVE_MB)
+    job = store.submit(("x",), lambda: "ran", weight_mb=13_570)
+    for _ in range(100):
+        if job.status == "done":
+            break
+        time.sleep(0.02)
+    assert job.status == "done"
+    store.close()
+    # Where the machine cannot say (macOS), nothing waits for it.
+    blind = MeshJobStore(workers=1, memory_mb=9000, available_mb=lambda: None)
+    job = blind.submit(("y",), lambda: "ran", weight_mb=8000)
+    for _ in range(100):
+        if job.status == "done":
+            break
+        time.sleep(0.02)
+    assert job.status == "done" and blind.load()["machine_free_mb"] is None
+    blind.close()
+
+
+def test_the_machine_says_what_it_has_free_where_it_can():
+    import sys
+
+    from sbfsem_web.jobs import box_available_mb
+
+    free = box_available_mb()
+    if sys.platform.startswith("linux"):
+        assert free is not None and free > 0
+    else:
+        assert free is None
 
 
 def test_a_job_waiting_for_a_thread_is_not_counted_at_the_gate():

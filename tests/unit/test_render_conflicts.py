@@ -166,6 +166,7 @@ def test_nothing_is_named_when_neither_is_on_or_the_limit_is_not_memory(traced, 
     assert fits["over"] == [] and fits["alternatives"] == []
     # Past the faces alone, turning either off changes nothing.
     monkeypatch.setattr(estimate, "MAX_SURFACE", 1000)
+    monkeypatch.setattr(estimate, "MAX_SURFACE_BUDGETED", 1000)
     faces = _curve(traced, 0.01, 90_000, curve_tie_um=5.0)
     assert faces["over"] == ["faces"] and faces["alternatives"] == []
 

@@ -41,7 +41,7 @@ import {
 } from './renderoptions.js';
 import {
   EstimateCache, estimateChip, estimateQuery, fittedPixel, fitStillWanted, interim, mainReason,
-  coarsenedNotice,
+  coarsenedNotice, heavyEntries, heavyBuildQuestion,
   fineVoxelNotice, LONG_WAIT_S,
 } from './renderestimate.js';
 import { renderConflicts, buildsField, fieldNotes } from './renderconflicts.js';
@@ -1508,10 +1508,11 @@ function bindEvents() {
   $('rp-remember').addEventListener('click', () => rememberRenders(selectedRecords()));
   $('rp-reset').addEventListener('click', () => resetRenders(selectedRecords()));
   $('rp-accurate').addEventListener('click', () => setMostAccurate());
+  // The button's own window asks before a heavy build: the panel may be in a window of its own.
   $('apply-selected').addEventListener('click',
-    () => applyRenderTo(selectedRecords()));
+    (event) => applyRenderTo(selectedRecords(), { askIn: event.currentTarget }));
   $('apply-all').addEventListener('click',
-    () => applyRenderTo([...state.neurons.values()]));
+    (event) => applyRenderTo([...state.neurons.values()], { askIn: event.currentTarget }));
   $('defaults-selected').addEventListener('click',
     () => applyDefaultsTo(selectedRecords()));
   $('defaults-all').addEventListener('click',
@@ -2677,6 +2678,8 @@ function setPanelLevel(level) {
  * what the levels above would add.
  */
 function applyPanelLevel(options) {
+  // The sizes a list names from a level up (Outline detail's 0.0125 µm at Expert).
+  renderForm.setLevel(panelLevel);
   const plan = levelPlan(options, panelLevel,
     techniqueDefaults(options.method, options.pathway), renderCtx());
   for (const [key, field] of Object.entries(plan.fields)) {
@@ -3037,7 +3040,7 @@ async function applyDefaultsTo(records) {
  * panel, so applying the mesh settings must not silently switch it off for
  * every cell that had it on.
  */
-async function applyRenderTo(records, { fitPixel = false } = {}) {
+async function applyRenderTo(records, { fitPixel = false, askIn = null } = {}) {
   if (!records.length) {
     statusEl.textContent = 'Select one or more cells first';
     statusEl.className = 'status error';
@@ -3047,6 +3050,11 @@ async function applyRenderTo(records, { fitPixel = false } = {}) {
   // readControls clamps out-of-range typed values to what the server accepts;
   // write the result back so the boxes show what is actually being rendered.
   writeControls(options);
+  if (!fitPixel && !(await heavyBuildsAgreed(records, options, askIn))) {
+    statusEl.textContent = 'Not built: nothing was changed';
+    statusEl.className = 'status';
+    return;
+  }
   const fitted = new Map();
   const changed = records.filter((r) => {
     const seeded = fitPixel ? curvePixelSeed(r, options) : null;
@@ -3103,6 +3111,33 @@ async function applyRenderTo(records, { fitPixel = false } = {}) {
     return;
   }
   statusEl.textContent = `Rebuilt ${changed.length} cell(s)`;
+}
+
+/**
+ * Whether Apply may build `records` under the panel's `options`: true unless an
+ * outline build among those it would change needs more than half the server's
+ * memory for builds (renderestimate.js heavyEntries) and the person, asked in the
+ * window `askIn` sits in with what the server is building now (/api/health),
+ * says no (2.71.0, for Outline detail's 0.0125 µm at Expert).
+ */
+async function heavyBuildsAgreed(records, options, askIn) {
+  const planned = records.map((r) => ({
+    r, o: normalizeRender({ ...keptHybrid(options, r.summary), color_by_strata: r.render.color_by_strata }),
+  })).filter(({ r, o }) => CURVE_METHODS.has(o.method)
+    && (effectiveSignature(r.render) !== effectiveSignature(o) || !!r.drawFailed));
+  if (!planned.length) return true;
+  statusEl.textContent = `Estimating ${planned.length} outline build(s)…`;
+  const answers = await Promise.all(planned.map(({ r, o }) => estimates.settled(r, o)));
+  const entries = planned.map(({ r }, i) => ({ name: `c${r.id}`, estimate: answers[i] }));
+  if (!heavyEntries(entries).length) return true;
+  let load = null;
+  try {
+    load = (await api.health())?.builds ?? null;
+  } catch {
+    // The question says the server did not say.
+  }
+  const view = askIn?.ownerDocument?.defaultView ?? window;
+  return view.confirm(heavyBuildQuestion(entries, load));
 }
 
 // -- scene -----------------------------------------------------------------

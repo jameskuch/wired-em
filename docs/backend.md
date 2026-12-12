@@ -499,7 +499,7 @@ stored before it existed was built with), so `GEOMETRY_VERSION` did not change;
 2.5.1's raw-triangle budget token sits beside them in the key and never applies
 to Closed curve. `estimate_peak_mb(..., curve_options=...)` counts the raster with
 the bridges asked for, and adds 35 bytes a raster voxel (`CURVE_TIE_BYTES_PER_VOXEL`,
-at most `CURVE_TIE_MAX_MB`, which follows `MAX_SURFACE`) for joined bodies, which keep every block's contour for
+at most `CURVE_TIE_MAX_MB`, which follows `MAX_SURFACE_BUDGETED`) for joined bodies, which keep every block's contour for
 the second pass and hold the first surface meanwhile. Measured peaks, off and with
 Join bodies 2 µm: c1178 at 0.1 µm 520 and 912 MB, at 0.05 µm 1,074 and 1,704; c2628 at
 0.05 µm 1,352 and 2,260, at 0.025 µm (11 million triangles) 3,231 and 5,835. The ties'

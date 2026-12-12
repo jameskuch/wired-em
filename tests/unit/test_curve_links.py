@@ -541,7 +541,7 @@ def test_the_estimate_prices_joined_bodies_by_the_surface(c943, monkeypatch):
         assert estimate("closedcurve", curve_tie_um=2.0) - estimate("closedcurve") == pytest.approx(
             CURVE_TIE_MAX_MB)
         assert CURVE_TIE_MAX_MB > 4000
-        assert abs(CURVE_TIE_MAX_MB - 260e-6 * 1.9 * facade.MAX_SURFACE) < 1e-6
+        assert abs(CURVE_TIE_MAX_MB - 260e-6 * 1.9 * facade.MAX_SURFACE_BUDGETED) < 1e-6
         weight = service.measure_weight_mb(c943, {"method": "closedcurve", "pixel_size_um": 0.1,
                                                   "curve_tie_um": 2.0})
     finally:

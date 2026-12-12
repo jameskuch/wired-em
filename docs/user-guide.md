@@ -1182,13 +1182,29 @@ and 0.025 µm is rarely worth the payload. Loading a whole cell traced with
 outlines, or picking Hybrid or Closed curve for it from the technique picker or
 a Defaults button, uses 0.25 µm (1 µm for vessels). The server holds the raster
 only where the outlines are (up to 300 million voxels) and refuses a surface of
-more than 10 million voxel faces (up to 19 million triangles, about 6.8 GB of
-mesh being built, and some 35 bytes of JSON for each triangle to download); a
-pixel too fine for either is coarsened to the finest one that fits (RPC1 c2628
-has 2.3 million faces at 0.05 µm and 6.8 million at 0.025 µm, which builds in
-half a minute, is 350 MB to download and 0.6 GB in the tab; 0.021 µm is its
-finest. The limit was 3 million until 2026-10-16, and 0.044 µm its finest).
-Either change is announced in the viewport's upper right.
+more voxel faces than it can build in the memory it gives builds: Closed curve
+may have up to 20 million where that memory holds them (production's 9,000 MB
+holds 18.4 million for a cell traced with outlines, 15.1 million for one of
+discs, 10 million with Join gaps on), Hybrid and the library 10 million (up to
+19 million triangles, about 6.8 GB of mesh being built). A pixel too fine is
+coarsened to the finest one that fits (RPC1 c2628 has 2.3 million faces at
+0.05 µm and 6.8 million at 0.025 µm, which builds in half a minute, is 170 MB to
+download and 0.6 GB in the tab). The limit was 3 million until 2026-10-16 and 10
+million until 2.71.0. Either change is announced in the viewport's upper right.
+
+**Expert** lists one more size, **0.0125 µm (expert)**, for the finest a whole
+traced cell is worth (2.71.0, at the request of a user who found RC1 c9025 most
+faithful at the finest size the list had). It is minutes of the server and most of
+its memory: c9025 at 0.0125 µm is 13.4 million voxel faces, about 19.5 million
+triangles, 6.1 GB to build and 6.7 GB with sending it, about two and a half
+minutes on production, with **Join gaps** off (at the app's 5 µm, joining its bodies keeps the 10 million faces and needs more memory than the server gives; the row under the controls offers *Join gaps off*). Apply asks first for any outline build estimated at more
+than half the memory the server gives builds, saying what each needs and what the
+server is building now; such a build waits until the server's other builds and the
+machine itself have its memory free (a heavy build also waits for the machine, as
+the progress card says, since other programs can run there), and renders asked for
+while it runs wait for it. Build them when the server is quiet: late in the day, or
+after asking the lab. A typed size below 0.0125 µm builds at any level wherever it
+fits.
 
 Since 2026-10-16 a size is typed into the box as well as picked from the list
 beside it (the arrow): anything from 0.005 µm (the native pixel of the Temporal
@@ -1202,9 +1218,10 @@ server's seconds; the reasoning, cell by cell, is in its hover. It turns amber
 past a minute, past half the memory the server gives builds (such a build waits
 for the others and runs alone) or past 512 MB in the tab, and red past a limit,
 naming the finest size that fits. Besides the voxels and the faces, the page has
-a limit of its own: a tab cannot read a mesh of more than about 537 MB of text
-(V8's longest string; Chrome 148 parsed 536 MB and failed at 537), which Inferior
-c16137 would pass at 0.011 µm with fewer faces than the server allows. Apply,
+a limit of its own: a cell may add at most 2.4 GB to its tab (about 40 million
+triangles). Until 2.71.0 it was 500 MB of JSON text, the longest string Chrome
+parses, which the page has not read since it began collecting meshes as binary
+(2.15.0). Apply,
 loading a cell and Render compare build each cell at the finest size that fits
 *that* cell, so a small cell keeps a size a large one cannot, and a notice names
 each cell and its size; when every selected cell ends at one size the box shows
@@ -1241,7 +1258,7 @@ row's last line). The server answers it from the selected cells' estimates
 without building:
 
 - **Closed curve and Hybrid: an Outline detail past a limit** (the raster's voxels, its
-  voxel faces, the server's memory, the page's text). **Outline detail** is marked; the first
+  voxel faces, the server's memory, the tab's memory). **Outline detail** is marked; the first
   fix is the finest size that fits every selected cell (each cell's own is named).
   When the limit is the server's memory and **Join gaps** or the smoothing (Smooth
   discs, Smooth outlines) is on, each of which only adds memory, it is marked too, and

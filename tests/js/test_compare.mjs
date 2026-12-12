@@ -4492,16 +4492,16 @@ const fitsField = () => ({ applies: false, field: { applies: true, typed: true, 
 /** A Closed curve estimate past the server's memory at 0.006 um, Join gaps included. */
 const overCurve = () => ({
   applies: true, method: 'closedcurve', pixel_size_um: 0.006, voxels: 1e7, faces: 8e6, triangles: 1.5e7,
-  peak_mb: 9000, serve_mb: 4500, server_mb: 13500, json_mb: 540, tab_mb: 900, seconds: 240,
+  peak_mb: 9000, serve_mb: 4500, server_mb: 13500, download_mb: 270, tab_mb: 900, seconds: 240,
   over: ['memory', 'page'], finest_um: 0.011, binding: 'memory',
   alternatives: [{ off: 'joins', set: { curve_tie_um: 0 }, finest_um: 0.009, fits: false }],
-  limits: { voxels: 3e8, faces: 1e7, memory_mb: 9000, json_mb: 500 },
+  limits: { voxels: 3e8, faces: 1e7, memory_mb: 9000, tab_mb: 2400 },
   basis: { kind: 'built', pixel_um: 0.1 }, approximate: false,
 });
 const fitsCurve = (options) => ({
   applies: true, method: 'closedcurve', pixel_size_um: options.pixel_size_um, voxels: 1e5, faces: 1e5,
-  triangles: 2e5, peak_mb: 200, serve_mb: 100, server_mb: 300, json_mb: 10, tab_mb: 20, seconds: 4, over: [],
-  limits: { voxels: 3e8, faces: 1e7, memory_mb: 9000, json_mb: 500 }, basis: { kind: 'built', pixel_um: 0.1 },
+  triangles: 2e5, peak_mb: 200, serve_mb: 100, server_mb: 300, download_mb: 5, tab_mb: 20, seconds: 4, over: [],
+  limits: { voxels: 3e8, faces: 1e7, memory_mb: 9000, tab_mb: 2400 }, basis: { kind: 'built', pixel_um: 0.1 },
   approximate: false,
 });
 /** The pane options panel's row and the fields it marks. */

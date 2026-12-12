@@ -23,9 +23,9 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: 
 const curve = (over = {}) => ({
   applies: true, method: 'closedcurve', pixel_size_um: 0.008,
   voxels: 40_000_000, faces: 14_000_000, triangles: 27_000_000,
-  peak_mb: 12000, serve_mb: 8000, server_mb: 21000, json_mb: 977, tab_mb: 1600, seconds: 200,
+  peak_mb: 12000, serve_mb: 8000, server_mb: 21000, download_mb: 488, tab_mb: 1600, seconds: 200,
   over: ['faces', 'memory', 'page'], finest_um: 0.027, binding: 'memory',
-  limits: { voxels: 300_000_000, faces: 10_000_000, memory_mb: 3000, json_mb: 500 },
+  limits: { voxels: 300_000_000, faces: 10_000_000, memory_mb: 3000, tab_mb: 2400 },
   basis: { kind: 'built', pixel_um: 0.1 }, alternatives: [],
   ...over,
 });

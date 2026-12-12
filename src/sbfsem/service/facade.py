@@ -18,6 +18,7 @@ import functools
 import hashlib
 import itertools
 import logging
+import math
 import multiprocessing
 import os
 import tempfile
@@ -71,7 +72,7 @@ from ..geometry import meshlab
 from ..geometry.closed_curve import (
     BRIDGE_UM,
     LINK_BRIDGE_UM,
-    MAX_SURFACE,
+    MAX_SURFACE_BUDGETED,
     CurveVolume,
     annotations_from_discs,
     annotations_from_geometries,
@@ -207,7 +208,14 @@ from .dto import (
     VolumeFactsDTO,
     VolumeInfoDTO,
 )
-from .estimate import CURVE_RASTER_META, CostEstimator, FieldPlanner, OneField, raster_record
+from .estimate import (
+    CURVE_RASTER_META,
+    CostEstimator,
+    FieldPlanner,
+    OneField,
+    outline_surface_limit,
+    raster_record,
+)
 from .meshcache import MeshDiskCache
 from .volume_settings import VolumeSettingsStore
 
@@ -570,12 +578,13 @@ CURVE_BYTES_PER_VOXEL = 50.0
 #: ``build_curve_volume``'s own ceiling on the raster's tiles.
 CURVE_MAX_VOXELS = 300_000_000
 #: The most a closed-curve build reaches under ``build_curve_volume``'s
-#: limit on the raster's surface (``closed_curve.MAX_SURFACE``), MB above
-#: the 150 MB start: 120 MB plus 350 bytes for each of the up to 1.9
-#: triangles of a voxel face (the measurements are with ``MAX_SURFACE``).
-#: It was 2100 for the 3 million faces it was written for; it follows the
-#: limit, so raising one cannot leave the other behind.
-CURVE_MAX_BUILD_MB = 120.0 + 350e-6 * 1.9 * MAX_SURFACE
+#: limit on the raster's surface, MB above the 150 MB start: 120 MB plus 350
+#: bytes for each of the up to 1.9 triangles of a voxel face, at the most faces
+#: a build may have (``closed_curve.MAX_SURFACE_BUDGETED`` since 2.71.0,
+#: ``MAX_SURFACE`` before).  It was 2100 for the 3 million faces it was written
+#: for; it follows the limit, so raising one cannot leave the other behind.  A
+#: build priced past the memory builds are given runs alone.
+CURVE_MAX_BUILD_MB = 120.0 + 350e-6 * 1.9 * MAX_SURFACE_BUDGETED
 #: What averaging a closed-curve surface (``curve_avg_discs``, ``curve_avg_paths``)
 #: adds to a build's peak: up to this multiple of it, and never more than
 #: ``CURVE_AVERAGING_MAX_MB``.  Measured (2026-10-16, sbfsem-measure's peak):
@@ -597,10 +606,28 @@ CURVE_AVERAGING_MAX_MB = 900.0
 #: raster voxel), at 0.05 um 1,074 -> 1,704 (3.4 million, 17); RPC1 c2628 at 0.05 um
 #: 1,352 -> 2,260 (3.8 million, 25), at 0.025 um 3,231 -> 5,835 (11.0 million, 24;
 #: 196 to 355 bytes a triangle).  The cap was 900 MB, which a surface of 12
-#: million triangles passed by 1.6 GB.  It now follows ``MAX_SURFACE`` as
+#: million triangles passed by 1.6 GB.  It now follows the surface limit as
 #: ``CURVE_MAX_BUILD_MB`` does: 260 bytes for each of up to 1.9 triangles a face.
 CURVE_TIE_BYTES_PER_VOXEL = 35.0
-CURVE_TIE_MAX_MB = 260e-6 * 1.9 * MAX_SURFACE
+CURVE_TIE_MAX_MB = 260e-6 * 1.9 * MAX_SURFACE_BUDGETED
+
+
+def _build_budget_mb() -> float | None:
+    """The memory the server gives builds (``SBFSEM_MESH_MEMORY_MB``, what the web
+    app's build gate holds them to), or ``None`` where it is not set: the library,
+    a test.  Read by every process a build runs in, from the environment they share."""
+    try:
+        value = float(os.environ.get("SBFSEM_MESH_MEMORY_MB", "") or "nan")
+    except ValueError:
+        return None
+    return value if math.isfinite(value) and value > 0 else None
+
+
+#: The memory a Closed curve build may peak at: its raster may have more voxel
+#: faces than ``MAX_SURFACE`` as far as this holds them
+#: (:func:`~sbfsem.service.estimate.outline_surface_limit`); ``None`` keeps
+#: ``MAX_SURFACE``, as the library always has.
+BUILD_BUDGET_MB: float | None = _build_budget_mb()
 #: Peak bytes for each raw triangle a Voxel remesh build (voxel2, convolution,
 #: ultraliser) marches beyond ``RAW_FACES_KEYED_ABOVE``, the 3 million its
 #: per-annotation figures (``estimate_peak_mb``) were measured at.  Measured
@@ -3275,7 +3302,8 @@ class SbfsemService:
                       bridge_um: float = BRIDGE_UM,
                       link_bridge_um: float = LINK_BRIDGE_UM,
                       depth_um: float = 0.0,
-                      limits: Mapping[str, int] | None = None) -> CurveVolume | None:
+                      limits: Mapping[str, int] | None = None,
+                      budgeted: bool = False, joins: bool = False) -> CurveVolume | None:
         """The rasterized closed-curve outlines, or ``None`` without any.
 
         ``discs``: a cell with no traced outlines is rasterized from its discs
@@ -3285,20 +3313,28 @@ class SbfsemService:
         after the contour); ``curve_um``, ``bridge_um``, ``link_bridge_um`` and
         ``depth_um`` are :func:`_curve_outlines`'.  ``limits`` (``max_voxels``,
         ``max_surface``) are :func:`build_curve_volume`'s, which refuses past
-        them with a ``ValueError``."""
+        them with a ``ValueError``.  ``budgeted`` (Closed curve's own build) lets
+        the raster's voxel faces pass ``MAX_SURFACE`` as far as the memory builds
+        are given holds the surface (``BUILD_BUDGET_MB``; ``joins``: its bodies
+        will be joined, which costs more), as its estimate says
+        (:func:`~sbfsem.service.estimate.outline_surface_limit`)."""
         annotations, how = _curve_outlines(
             neuron, discs=discs, avg_discs=avg_discs, avg_paths=avg_paths,
             pixel_size_um=pixel_size_um, curve_um=curve_um, bridge_um=bridge_um,
             link_bridge_um=link_bridge_um, depth_um=depth_um)
         if not annotations:
             return None
+        averaging = bool(avg_discs > 0 or avg_paths > 0)
+        if budgeted and limits is None:
+            limits = {"max_surface": outline_surface_limit(
+                annotations, BUILD_BUDGET_MB, averaging=averaging, joins=joins)}
         progress.check_stop()
         progress.report("rasterizing outlines")
         return build_curve_volume(
             annotations,
             volume_scale=neuron.volume_scale,
             pixel_size_um=pixel_size_um,
-            keep_labels=bool(avg_discs > 0 or avg_paths > 0),
+            keep_labels=averaging,
             **how,
             **(limits or {}),
         )
@@ -3362,7 +3398,8 @@ class SbfsemService:
         # stands a disc-traced cell's circles in for outlines.
         volume = self._curve_volume(neuron, pixel_size_um, discs=True, avg_discs=avg_discs,
                                     avg_paths=avg_paths, curve_um=curve_um, bridge_um=bridge_um,
-                                    link_bridge_um=link_bridge_um, depth_um=depth_um)
+                                    link_bridge_um=link_bridge_um, depth_um=depth_um,
+                                    budgeted=True, joins=tie_um > 0)
         if volume is None:
             return EMPTY_MESH
         progress.check_stop()

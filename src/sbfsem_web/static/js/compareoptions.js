@@ -502,6 +502,8 @@ export class OptionsPanel {
    */
   _applyLevel(options) {
     const level = clampLevel(this.level.get());
+    // The sizes a list names from a level up (Outline detail's 0.0125 µm at Expert).
+    this.form.setLevel(level);
     const plan = levelPlan(options, level, techniqueDefaults(options.method, options.pathway),
       this.caps(), new Set(PANE_KEYS));
     for (const [key, field] of Object.entries(plan.fields)) {

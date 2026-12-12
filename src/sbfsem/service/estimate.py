@@ -57,16 +57,16 @@ How each number is made:
   0.025 um: 109 s from job start to the finished JSON, 2.5 times this Mac's
   quiet 29.6 s build and 14 s serialization); serving since 2.19.6 0.29 to 0.31 s
   a million triangles there.
-* **The page**: ``JSON_BYTES_PER_TRIANGLE`` of text (31.0 to 35.6 measured,
-  rising with the mesh) and ``TAB_BYTES_PER_TRIANGLE`` of the tab's heap (c2628
-  at 0.025 um: 37 -> 620 MB).  The text must fit in one JavaScript string to
-  be parsed, which V8 caps at 536,870,888 characters (512 MiB less 24): in
-  Chrome 148 ``fetch(...).json()`` parsed a 536,000,003-byte response and
-  failed on 537,000,003 bytes with "Unexpected end of JSON input", the text cut
-  at that length (2026-10-16).  ``PAGE_JSON_LIMIT_MB`` keeps 7 % below it.  The face limit does
-  not keep a mesh under it: c16137 at 0.012 um is 7.0 M faces and 486 MB of
-  text, and at 0.011 it would be about 8.3 M faces and 577 MB, which a tab
-  cannot read.
+* **The page**: ``DOWNLOAD_BYTES_PER_TRIANGLE`` of the binary reply it collects
+  (``sbfsem_web.mesh_binary``, since 2.15.0) and ``TAB_BYTES_PER_TRIANGLE`` of
+  the tab's memory (c2628 at 0.025 um: 37 -> 620 MB), held to
+  ``PAGE_TAB_LIMIT_MB``.  Until 2.71.0 the page was held to 500 MB of JSON
+  text, the longest string V8 parses (536,870,888 characters, 2026-10-16), which
+  the page has not read since it collects the binary.
+* **The voxel faces**: ``closed_curve.MAX_SURFACE`` (10 million), and for Closed
+  curve on a server, as many more as the memory it gives builds holds at the
+  build's price (:func:`surface_limit`, up to ``MAX_SURFACE_BUDGETED``, 20
+  million), which is what the build itself refuses past (the facade passes it).
 
 The finest pixel that fits every limit, to the thousandth of a micron, is
 worked out from the same laws with 5 % to spare, as the server's own refusal
@@ -90,6 +90,7 @@ import numpy as np
 
 from ..geometry.closed_curve import (
     MAX_SURFACE,
+    MAX_SURFACE_BUDGETED,
     build_curve_volume,
     curve_voxel_counter,
     finest_fitting_pixel,
@@ -110,7 +111,10 @@ __all__ = [
     "HybridSheet",
     "OneField",
     "RasterCount",
+    "default_triangles_per_face",
+    "outline_surface_limit",
     "raster_record",
+    "surface_limit",
 ]
 
 log = logging.getLogger(__name__)
@@ -154,20 +158,24 @@ AVERAGING_MAX_MB = 900.0
 #: of c2628's at 0.1 um (about a third of it), nothing measurable of c1178's at
 #: 0.1 um.
 JOIN_BYTES_PER_TRIANGLE = 260.0
-JOIN_MAX_MB = 260e-6 * 1.9 * MAX_SURFACE
+JOIN_MAX_MB = 260e-6 * 1.9 * MAX_SURFACE_BUDGETED
 JOIN_TIME = 0.3
 #: What the web process holds while it turns a finished mesh into the binary the
 #: page collects, the reply's data included (2.19.6; 300 bytes a triangle before).
 SERVE_BASE_MB = 65.0
 SERVE_BYTES_PER_TRIANGLE = 28.0
 
-#: The page: the text it receives and the heap its tab grows by.
-JSON_BYTES_PER_TRIANGLE = 36.0
+#: The page: the binary reply it collects and the memory its tab grows by.  The
+#: reply is a vertex's three int32 steps and a triangle's three uint32 indices
+#: (``sbfsem_web.mesh_binary``), with about half a vertex a triangle: 18 bytes.
+DOWNLOAD_BYTES_PER_TRIANGLE = 18.0
 TAB_BYTES_PER_TRIANGLE = 60.0
-#: The longest JSON a tab can parse: V8's longest string (536,870,888
-#: characters; Chrome 148 parsed 536 MB and failed at 537), less 7 % for the
-#: estimate's own error.
-PAGE_JSON_LIMIT_MB = 500.0
+#: The most a cell may add to its tab: about 40 million triangles, more than the
+#: most voxel faces a build may have makes of traced outlines (20 million at 1.4
+#: to 1.6 triangles a face).  The page has read the binary reply since 2.15.0, so
+#: no string bounds it; what bounds it is the tab's memory (a 64-bit tab keeps
+#: typed arrays outside its JavaScript heap).
+PAGE_TAB_LIMIT_MB = 2400.0
 
 #: Production's seconds: a fixed start, each outline, each million triangles
 #: built (this Mac's quiet build of c2628 is 2.8 s a million triangles;
@@ -283,6 +291,55 @@ def _curve_build_mb(triangles: float, averaging: bool, joins: bool = False) -> f
     return peak
 
 
+def default_triangles_per_face(traced: float) -> float:
+    """Triangles per voxel face for a cell whose outlines are ``traced`` (a share,
+    by length) traced and the rest discs' circles and links, before any build of
+    it says (``TRIANGLES_PER_FACE_TRACED`` and ``_DISCS``)."""
+    share = min(1.0, max(0.0, float(traced)))
+    return TRIANGLES_PER_FACE_TRACED * share + TRIANGLES_PER_FACE_DISCS * (1.0 - share)
+
+
+def surface_limit(budget_mb: float | None, per_face: float, *, averaging: bool = False,
+                  joins: bool = False) -> int:
+    """The most exposed voxel faces a Closed curve build may have when the server
+    gives builds ``budget_mb``: as many as a build of ``per_face`` triangles a face
+    can have and peak within it (:func:`_curve_build_mb`, the averaging and the
+    joining of bodies counted when on), up to ``MAX_SURFACE_BUDGETED`` and never
+    fewer than ``MAX_SURFACE``, the limit before 2.71.0.  ``MAX_SURFACE`` with no
+    budget (the library), or one that holds no more.
+
+    Production gives builds 9,000 MB: a cell of traced outlines (1.6 a face) may
+    have 18.4 million faces, of discs (1.95) 15.1 million; joining bodies keeps
+    both at 10 million.  RC1 c9025 at 0.0125 um needs 13.4 million."""
+    if budget_mb is None or not math.isfinite(float(budget_mb)) or not per_face > 0:
+        return MAX_SURFACE
+
+    def fits(faces: int) -> bool:
+        return _curve_build_mb(per_face * faces, averaging, joins) <= float(budget_mb)
+
+    if fits(MAX_SURFACE_BUDGETED):
+        return MAX_SURFACE_BUDGETED
+    if not fits(MAX_SURFACE):
+        return MAX_SURFACE
+    lo, hi = MAX_SURFACE, MAX_SURFACE_BUDGETED
+    while hi - lo > 1000:
+        mid = (lo + hi) // 2
+        if fits(mid):
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def outline_surface_limit(outlines, budget_mb: float | None, *, averaging: bool = False,
+                          joins: bool = False) -> int:
+    """:func:`surface_limit` for the outlines a Closed curve build rasterizes, at
+    their kind's triangles a face: what the build refuses past and what its
+    estimate holds it to."""
+    return surface_limit(budget_mb, default_triangles_per_face(_traced_share(outlines)),
+                         averaging=averaging, joins=joins)
+
+
 def _thousandths(pixel_um: float) -> int:
     return int(math.ceil(round(float(pixel_um) * 1e3, 6)))
 
@@ -355,8 +412,7 @@ class _Cell:
         if built:
             near = min(built, key=lambda c: (abs(math.log(c.pixel_um / pixel_um)), c.pixel_um))
             return near.triangles / near.faces
-        return (TRIANGLES_PER_FACE_TRACED * self.traced
-                + TRIANGLES_PER_FACE_DISCS * (1.0 - self.traced))
+        return default_triangles_per_face(self.traced)
 
 
 class CostEstimator:
@@ -639,7 +695,7 @@ class CostEstimator:
             raise ValueError(f"pixel_size_um must be between {FINEST_UM} and 1 um for an estimate, "
                              f"not {pixel!r}")
         limits = {"voxels": MAX_VOXELS, "faces": MAX_SURFACE,
-                  "memory_mb": float(memory_limit_mb), "json_mb": PAGE_JSON_LIMIT_MB}
+                  "memory_mb": float(memory_limit_mb), "tab_mb": PAGE_TAB_LIMIT_MB}
         base: dict[str, Any] = {"method": method, "pixel_size_um": pixel, "limits": limits}
         if method not in CURVE_METHODS:
             return {**base, "applies": False}
@@ -648,7 +704,7 @@ class CostEstimator:
         if not cell.n_outlines:
             return {**base, "applies": True, "empty": True, "voxels": 0, "faces": 0,
                     "triangles": 0, "peak_mb": 0.0, "serve_mb": 0.0, "server_mb": 0.0,
-                    "seconds": 0.0, "json_mb": 0.0, "tab_mb": 0.0, "over": [],
+                    "seconds": 0.0, "download_mb": 0.0, "tab_mb": 0.0, "over": [],
                     "finest_um": None, "binding": None}
         ref, basis, approximate = self._reference(neuron, cell, pixel)
         if ref is None:
@@ -674,6 +730,17 @@ class CostEstimator:
         averaging = avg_discs > 0 or avg_paths > 0
         joins = method == "closedcurve" and float(options.get("curve_tie_um", 0.0) or 0.0) > 0
         voxels = self._voxels(cell, pixel)
+
+        def face_limit(averaging: bool = averaging, joins: bool = joins) -> int:
+            # The limit the build itself refuses past (the facade's ``_curve_volume``):
+            # Closed curve's follows the memory builds are given, at its kind's
+            # triangles a face; a Hybrid's outline half keeps ``MAX_SURFACE``.
+            if method != "closedcurve":
+                return MAX_SURFACE
+            return surface_limit(memory_limit_mb, default_triangles_per_face(cell.traced),
+                                 averaging=averaging, joins=joins)
+
+        limits["faces"] = face_limit()
 
         def outline_at(px: float) -> float:
             return per_face * ref.faces_at(px)
@@ -704,18 +771,18 @@ class CostEstimator:
             serve = SERVE_BASE_MB + SERVE_BYTES_PER_TRIANGLE * tri / 1e6
             return {"faces": ref.faces_at(px), "triangles": tri, "peak_mb": peak,
                     "serve_mb": serve, "server_mb": peak + serve,
-                    "json_mb": JSON_BYTES_PER_TRIANGLE * tri / 1e6,
+                    "download_mb": DOWNLOAD_BYTES_PER_TRIANGLE * tri / 1e6,
                     "tab_mb": TAB_BYTES_PER_TRIANGLE * tri / 1e6}
 
         def over_at(px: float, share: float = 1.0, averaging: bool = averaging,
                     joins: bool = joins) -> list[str]:
             c = costs(px, averaging, joins)
             over = []
-            if c["faces"] > share * MAX_SURFACE:
+            if c["faces"] > share * face_limit(averaging, joins):
                 over.append("faces")
             if c["server_mb"] > share * memory_limit_mb:
                 over.append("memory")
-            if c["json_mb"] > share * PAGE_JSON_LIMIT_MB:
+            if c["tab_mb"] > share * PAGE_TAB_LIMIT_MB:
                 over.append("page")
             return over
 
@@ -738,10 +805,11 @@ class CostEstimator:
         if finest is not None and over and self._voxels(cell, finest) > MAX_VOXELS:
             finest = finest_fitting_pixel(lambda px: self._voxels(cell, px), finest, MAX_VOXELS)
             binding = "voxels"
-        # Past the memory with the averaging or the joining of bodies on, both of
-        # which only add memory: the finest Voxel size with each of them off, when
-        # it is finer than with them on (the faces, the voxels and the page do
-        # not change with either).
+        # Past a limit with the averaging or the joining of bodies on, both of which
+        # only add memory: the finest Voxel size with each of them off, when it is
+        # finer than with them on.  The voxels and the page do not change with
+        # either; Closed curve's face limit does (2.71.0: it is what the memory
+        # holds), so joining bodies off can let a finer size pass the faces too.
         alternatives: list[dict[str, Any]] = []
         if over and finest is not None:
             turned = []
@@ -792,7 +860,7 @@ class CostEstimator:
             "peak_mb": round(now["peak_mb"]),
             "serve_mb": round(now["serve_mb"]),
             "server_mb": round(now["server_mb"]),
-            "json_mb": round(now["json_mb"], 1),
+            "download_mb": round(now["download_mb"], 1),
             "tab_mb": round(now["tab_mb"]),
             "seconds": round(seconds, 1),
             "outlines": cell.n_outlines,

@@ -16,9 +16,12 @@ batch of small bipolar cells builds in parallel while a 2 GB closed-curve
 volume runs alone.  Identical requests share a single job, so two tabs
 asking for the same render cost one build.
 
-A queued job is waiting for one of two things, and ``MeshJob.waiting`` says
-which: ``"worker"`` (no pool thread yet) or ``"memory"`` (it holds a thread
-but does not fit under the gate).  Every gate wait is logged when it starts
+A queued job is waiting for one of three things, and ``MeshJob.waiting`` says
+which: ``"worker"`` (no pool thread yet), ``"memory"`` (it holds a thread
+but does not fit under the gate) or ``"machine"`` (it fits under the gate, but
+the machine has too little memory free for it: a heavy build, ``BOX_CHECK_FROM_MB``
+or more, waits until the machine has its price free, ``BOX_RESERVE_MB`` to spare,
+whatever else runs there; 2.71.0).  Every gate wait is logged when it starts
 and when it ends, and ``load()`` carries the running totals, so whether the
 gate ever limits production is a measured fact rather than arithmetic.
 
@@ -87,6 +90,30 @@ DEFAULT_WORKERS = _env_int("SBFSEM_MESH_WORKERS", 1)
 #: The kinds of job a cancel stops while it runs (between its steps, see the
 #: module docstring): every kind, since 2.56.4 (only ``report`` before).
 STOPPABLE_KINDS = frozenset({"mesh", "grid", "deviation", "diff", "report"})
+
+#: A build priced at this much (MB) or more also waits for the machine to have its
+#: price free (``box_available_mb``): the gate counts only this service's builds,
+#: and another program on the machine (a defaults sweep, 2026-12-12: up to 7 GB
+#: of its own, outside the service) can leave less free than the gate believes.
+#: Smaller builds never wait for it.
+BOX_CHECK_FROM_MB = 2000.0
+#: What a heavy build leaves free on the machine beyond its price: the web process
+#: sends what it built (``estimate.SERVE_*``: 610 MB for 19.5 million triangles).
+BOX_RESERVE_MB = 500.0
+
+
+def box_available_mb() -> float | None:
+    """The memory the machine can give without swapping, MB (``MemAvailable`` in
+    ``/proc/meminfo``), or ``None`` where there is no such file (macOS)."""
+    try:
+        with open("/proc/meminfo", encoding="ascii") as fh:
+            for line in fh:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / 1024.0
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
 
 #: Peak resident memory the running builds may add up to, in MB.  The default is
 #: for a small machine (a 3.8 GB box with MemoryHigh 2600 MB and ~600 MB idle
@@ -168,8 +195,11 @@ def _wake(job: MeshJob) -> None:
 class MeshJobStore:
     """One-at-a-time mesh builds with pollable status."""
 
-    def __init__(self, workers: int | None = None, memory_mb: float | None = None) -> None:
+    def __init__(self, workers: int | None = None, memory_mb: float | None = None,
+                 available_mb: Callable[[], float | None] = box_available_mb) -> None:
         self._jobs: dict[str, MeshJob] = {}
+        # What the machine has free (MB, None where it cannot say).
+        self._available_mb = available_mb
         self._by_key: dict[Hashable, str] = {}
         self._lock = threading.Lock()
         self.workers = max(1, int(workers or DEFAULT_WORKERS))
@@ -220,18 +250,45 @@ class MeshJobStore:
         # forever, and running it alone is exactly the old single-worker rule.
         return self._running == 0 or self._running_mb + job.weight_mb <= self.memory_mb
 
+    def _machine_short(self, job: MeshJob) -> bool:
+        """Whether a heavy build must wait for the machine: its price (at most the
+        whole budget, which is what a build priced past it can use running alone)
+        and ``BOX_RESERVE_MB`` are more than the machine has free."""
+        if job.weight_mb < BOX_CHECK_FROM_MB:
+            return False
+        free = self._available_mb()
+        if free is None:
+            return False
+        return free < min(job.weight_mb, self.memory_mb) + BOX_RESERVE_MB
+
+    def _admits(self, job: MeshJob) -> str:
+        """'' when ``job`` may start now, else what it waits for: 'memory' or 'machine'."""
+        if not self._fits(job):
+            return "memory"
+        return "machine" if self._machine_short(job) else ""
+
     def _run(self, job: MeshJob, fn: Callable[[], Any]) -> None:
         with self._gate:
             blocked_at = None
-            if job.status == "queued" and not self._fits(job):
+            why = self._admits(job) if job.status == "queued" else ""
+            if why:
                 blocked_at = time.time()
-                job.waiting = "memory"
+                job.waiting = why
                 self._gate_waits += 1
-                log.info("mesh job %s waits at the memory gate: needs %.0f MB, "
-                         "%d running use %.0f of %.0f MB",
-                         job.id, job.weight_mb, self._running, self._running_mb, self.memory_mb)
-            while job.status == "queued" and not self._fits(job):
+                if why == "memory":
+                    log.info("mesh job %s waits at the memory gate: needs %.0f MB, "
+                             "%d running use %.0f of %.0f MB", job.id, job.weight_mb,
+                             self._running, self._running_mb, self.memory_mb)
+                else:
+                    log.info("mesh job %s waits for the machine: needs %.0f MB and %.0f "
+                             "to spare, %.0f MB free", job.id,
+                             min(job.weight_mb, self.memory_mb), BOX_RESERVE_MB,
+                             self._available_mb() or 0.0)
+            while job.status == "queued" and why:
                 self._gate.wait(timeout=0.5)
+                why = self._admits(job) if job.status == "queued" else ""
+                if why:
+                    job.waiting = why
             if blocked_at is not None:
                 job.gate_seconds = time.time() - blocked_at
                 self._gate_wait_s += job.gate_seconds
@@ -302,7 +359,9 @@ class MeshJobStore:
                 self._gate.notify_all()
 
     def load(self) -> dict:
-        """What is building and waiting right now, for the health report."""
+        """What is building and waiting right now, for the health report, and what
+        the machine has free (``machine_free_mb``, None where it cannot say)."""
+        free = self._available_mb()
         with self._lock:
             self._sweep()
             queued = [j for j in self._jobs.values() if j.status == "queued"]
@@ -317,6 +376,8 @@ class MeshJobStore:
                 "running_mb": round(self._running_mb),
                 "queued": len(queued),
                 "gate_blocked": sum(1 for j in queued if j.waiting == "memory"),
+                "machine_blocked": sum(1 for j in queued if j.waiting == "machine"),
+                "machine_free_mb": None if free is None else round(free),
                 "gate_waits": self._gate_waits,
                 "gate_wait_s": round(self._gate_wait_s, 1),
                 "gate_wait_max_s": round(self._gate_wait_max_s, 1),
