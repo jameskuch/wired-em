@@ -2163,6 +2163,9 @@ function onStateChange(event) {
       renderer.setStyle(record.key, {
         color: record.color, opacity: record.opacity, visible: record.visible,
       });
+      // The points standing in for a surface still building are under a key of
+      // their own: a cell hidden mid-build left them on screen (2026-12-12).
+      renderer.setStyle(waitingKey(record), { visible: record.visible });
       // Features whose color follows the cell's follow it here; explicit
       // overrides keep their own color.
       const d = normalizeDisplay(record.display);
@@ -3447,6 +3450,8 @@ function showWaitingPoints(record, current, framing = null) {
         colors.push(rgb[0], rgb[1], rgb[2]);
       }
       renderer.setPoints(key, xyz, colors, { size: 2 });
+      // Hidden while its annotations were on their way: drawn, but not shown.
+      if (!record.visible) renderer.setStyle(key, { visible: false });
       // A first load frames only at its end; its first cloud is framed now,
       // with whatever has landed, so it is on screen.  Once per load, so the
       // camera does not swing per cell.

@@ -1753,6 +1753,12 @@ the pieces the surface came out in):
 On Inferior c1178 (discs and outlines) it is one body at 0.071 µm (Voxel
 remesh 0.593), on c943 (discs only) 0.119 µm in 2.5 s.
 
+Cells built with Screened Poisson at the same time take turns at the
+solver: it uses every core it can, and two solves sharing the cores took
+twenty times as long as one after the other (Inferior c8232, 65 s alone,
+1,207 s beside c4555). While another cell's solve has the cores, a build's
+card says *waiting for the cores*.
+
 | Control | Default | What it does |
 |---|---|---|
 | **Detail µm** | 0, automatic | The finest feature kept: the size of the solver's finest cell. Automatic is half the radius of the cell's thinnest annotations, at most 0.1 µm, made coarser if the surface would run past three times the Face cap (c262: 0.042 µm). Halving it draws about four times the triangles: c262 at 0.088 µm is 0.5 M triangles, 0.041 µm, 7 s. |

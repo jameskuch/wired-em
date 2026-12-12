@@ -65,7 +65,7 @@ def run(vertices: np.ndarray, faces: np.ndarray, job: dict) -> tuple[np.ndarray,
     elif mode == "poisson":
         ms.compute_normal_per_vertex()
         ms.generate_surface_reconstruction_screened_poisson(
-            depth=int(job["depth"]), preclean=True)
+            depth=int(job["depth"]), preclean=True, threads=int(job.get("threads", 4)))
         # The reconstruction is a new mesh in the set, and the current one.
     else:
         raise ValueError(f"unknown MeshLab mode {mode!r}")

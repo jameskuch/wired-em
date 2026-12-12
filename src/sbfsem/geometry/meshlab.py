@@ -19,15 +19,20 @@ mesh on stdin and returns it on stdout.  Without the extra installed,
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import io
 import json
 import os
 import subprocess
 import sys
+import tempfile
+import time
+from collections.abc import Iterator
 
 import numpy as np
 
+from ..progress import report
 from .mesh import Mesh
 
 __all__ = ["MODES", "MeshlabError", "MeshlabUnavailable", "available", "poisson_points", "remesh"]
@@ -86,6 +91,92 @@ def _threads() -> int:
     return value if value > 0 else max(1, min(4, os.cpu_count() or 1))
 
 
+#: How often a solve waiting for a core looks again, in seconds.
+CORE_POLL_S = 0.25
+
+#: What a build waiting for a core says it is doing.
+WAITING_STAGE = "waiting for the cores: another cell's Screened Poisson solve is using them"
+
+
+def _core_paths() -> list[str]:
+    """One lock file per core of the machine, in ``SBFSEM_CORE_LOCK_DIR`` or
+    the temporary directory (the service's own, under ``PrivateTmp``, which its
+    build processes share)."""
+    directory = os.environ.get("SBFSEM_CORE_LOCK_DIR") or tempfile.gettempdir()
+    return [os.path.join(directory, f"sbfsem-core-{i}.lock") for i in range(os.cpu_count() or 1)]
+
+
+def _grab(paths: list[str], wanted: int, flock) -> list | None:
+    """Lock as many of ``paths`` as are free, up to ``wanted``: their open files
+    (closing one lets it go), or ``None`` when the files cannot be opened."""
+    held: list = []
+    for path in paths:
+        if len(held) >= wanted:
+            break
+        try:
+            handle = open(path, "a", encoding="utf-8")  # noqa: SIM115 - held past this call
+        except OSError:
+            for h in held:
+                h.close()
+            return None
+        try:
+            flock(handle.fileno())
+        except OSError:
+            handle.close()
+        else:
+            held.append(handle)
+    return held
+
+
+@contextlib.contextmanager
+def _cores(wanted: int, stage: str) -> Iterator[int]:
+    """Hold up to ``wanted`` of the machine's cores for a threaded MeshLab run and
+    yield how many it got: at least one, waiting until one is free.
+
+    MeshLab's Poisson solver runs on OpenMP, whose waiting threads spin.  Solves
+    whose threads together outnumber the cores spend most of their CPU spinning:
+    on the server (4 vCPUs, libgomp) Inferior c8232 built in 65 s alone and in
+    1,207 s beside c4555, each build using 36 CPU-minutes (2026-12-12); on a
+    16-core Mac its solve took 17 s on 4 threads, 61 s on 16, and four solves on
+    16 threads each had not finished after 10 minutes, where four on 4 took 42 s.
+    A core is a lock file (``flock``) every process on the machine draws on, the
+    service's build processes included, and the system lets it go when its
+    process ends, however it ends.  While none is free the build says so
+    (:data:`WAITING_STAGE`), then ``stage`` again once it has one.  Where the
+    files cannot be locked (no ``fcntl``, as on Windows, or no writable
+    directory) nothing is held and ``wanted`` is yielded."""
+    wanted = max(1, min(int(wanted), os.cpu_count() or 1))
+    try:
+        import fcntl
+    except ImportError:
+        yield wanted
+        return
+
+    def flock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    paths = _core_paths()
+    waited = False
+    while True:
+        held = _grab(paths, wanted, flock)
+        if held is None:
+            yield wanted
+            return
+        if held:
+            break
+        if not waited:
+            report(WAITING_STAGE)
+            waited = True
+        time.sleep(CORE_POLL_S)
+    try:
+        if waited:
+            report(stage)
+        yield len(held)
+    finally:
+        for handle in held:
+            handle.close()
+
+
 def _run(payload: dict, what: str, timeout_s: float) -> Mesh:
     """Send ``payload`` (arrays and a ``job`` dict) to the worker; its mesh back."""
     if not available():
@@ -133,12 +224,13 @@ def poisson_points(points: np.ndarray, normals: np.ndarray, *, depth: int,
         raise MeshlabError("Screened Poisson needs at least 4 points")
     if not 1 <= int(depth) <= 16:
         raise ValueError(f"octree depth must be 1 to 16; got {depth}")
-    job = {"mode": "points", "depth": int(depth), "point_weight": float(point_weight),
-           "samples_per_node": float(samples_per_node), "scale": float(scale),
-           "threads": _threads()}
-    return _run({"vertices": points, "normals": normals,
-                 "faces": np.zeros((0, 3), dtype=np.int64), "job": job},
-                "screened Poisson", timeout_s)
+    with _cores(_threads(), "solving the screened Poisson equation") as threads:
+        job = {"mode": "points", "depth": int(depth), "point_weight": float(point_weight),
+               "samples_per_node": float(samples_per_node), "scale": float(scale),
+               "threads": threads}
+        return _run({"vertices": points, "normals": normals,
+                     "faces": np.zeros((0, 3), dtype=np.int64), "job": job},
+                    "screened Poisson", timeout_s)
 
 
 def remesh(
@@ -171,5 +263,11 @@ def remesh(
         raise ValueError("fraction must be in (0, 1]")
     job = {"mode": mode, "edge_um": float(edge_um), "fraction": float(fraction),
            "depth": int(depth)}
-    return _run({"vertices": np.asarray(mesh.vertices, dtype=np.float64),
-                 "faces": np.asarray(mesh.faces, dtype=np.int64), "job": job}, mode, timeout_s)
+    payload = {"vertices": np.asarray(mesh.vertices, dtype=np.float64),
+               "faces": np.asarray(mesh.faces, dtype=np.int64), "job": job}
+    if mode != "poisson":
+        return _run(payload, mode, timeout_s)
+    # MeshLab's own default is 16 threads, whatever the machine.
+    with _cores(_threads(), "MeshLab remesh") as threads:
+        job["threads"] = threads
+        return _run(payload, mode, timeout_s)

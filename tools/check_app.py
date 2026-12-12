@@ -384,6 +384,17 @@ def waiting(c: Chrome, r: Report, ctx):
     c.wait_for(f'{STATE}.neurons.size === 1', 60)
     key = js(c, f'[...{STATE}.neurons.keys()][0]')
     c.wait_for("window.sbfsem.renderer.points.has(%s)" % json.dumps(key + '|waiting'), 20)
+    # Its eye hides the points with the cell, and shows them again (2026-12-12: a
+    # restore's cells hidden mid-build left two clouds of points on screen).
+    def points_shown():
+        return js(c, "window.sbfsem.renderer.points.get(%s)?.visible" % json.dumps(key + '|waiting'))
+    js(c, f"{row(key, '.vis')}.click()")
+    c.settle(1)
+    r.check('a cell hidden during its first build hides its points', points_shown() is False,
+            points_shown())
+    js(c, f"{row(key, '.vis')}.click()")
+    c.settle(1)
+    r.check('and shows them again with the cell', points_shown() is True, points_shown())
     js(c, f"{row(key, '.unload')}.click()")
     c.wait_for(f'{STATE}.neurons.size === 0', 10)
     c.settle(2)

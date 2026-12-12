@@ -132,7 +132,7 @@ The build queue is sized by three environment variables in the unit file (the sa
 | `SBFSEM_MESH_MEMORY_MB` | estimated peak memory the running builds may share; a build waits until it fits, and one heavier than the whole budget runs alone | 9000 | 1700 (`MemoryHigh` minus the ~600 MB idle footprint) |
 | `SBFSEM_MESH_PROCESSES` | run the geometry step in this many child processes instead of the calling thread | 4 | 0 (threads still give the 1.9x at two) |
 
-Not in the unit file, optional: `SBFSEM_MESHLAB_TIMEOUT_S` (default 1800) is how long a MeshLab remesh may run before its child process is killed and the job ends in an error. `SBFSEM_POISSON_THREADS` (default: the cores, at most 4) is how many threads the Screened Poisson solver uses; on more than one the surface is the same to within 3e-14 µm from run to run rather than bit for bit, which is why the test suite sets it to 1. No HTTP request waits on it, because renders, error maps and mesh differences are jobs.
+Not in the unit file, optional: `SBFSEM_MESHLAB_TIMEOUT_S` (default 1800) is how long a MeshLab remesh may run before its child process is killed and the job ends in an error. `SBFSEM_POISSON_THREADS` (default: the cores, at most 4) is how many threads the Screened Poisson solver uses; on more than one the surface is the same to within 3e-14 µm from run to run rather than bit for bit, which is why the test suite sets it to 1. A solve holds one core per thread, from lock files every build process shares, and waits while none is free (2.56.2: solves whose threads outnumbered the cores took twenty times as long); `SBFSEM_CORE_LOCK_DIR` (default: the temporary directory, the service's own under `PrivateTmp`) is where those files are kept. No HTTP request waits on it, because renders, error maps and mesh differences are jobs.
 
 Viking's section correction (`sbfsem.io.corrections`) is applied to every
 loaded cell in the mode `SBFSEM_SECTION_CORRECTIONS` names, unless its panel
@@ -762,6 +762,7 @@ these (CLAUDE.md ground rule 10).
 | `SBFSEM_MESH_CACHE_SIZE` | 12 | built renders kept in memory (a blank, zero or invalid value is the default) |
 | `SBFSEM_GRID_CACHE_MB` | 512 | MB of whole-cell grids kept in memory for the manual moves' Apply, only for cells move mode was started on or that have moves (21 MB for Inferior c1178 under Voxel remesh, 45 MB under Hybrid; the least recently used goes first; 0 keeps none, and every Apply builds the whole cell) |
 | `SBFSEM_MESHLAB_TIMEOUT_S` | 1800 | a MeshLab remesh not back by then is killed |
+| `SBFSEM_CORE_LOCK_DIR` | the temporary directory | where the lock files Screened Poisson solves take their cores from are kept |
 
 **Behavior**
 
