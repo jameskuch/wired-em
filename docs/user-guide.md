@@ -1942,7 +1942,10 @@ card says *waiting for the cores*.
 
 Smooth discs ×r, Smooth outlines µm, Curve links µm, Tube depth µm, Bridge
 skips and Follow links apply as under Closed curve, and
-Smooth surface µm as under every technique. Tube depth's slices lie over the
+Smooth surface µm as under every technique. Bridge skips decides only where
+the lids go: each point's lean is read from the same surface up to 1 µm above
+or below, whatever it is set to, so 3 µm builds the same surface as 1 on RPC2
+c774, RPC1 c262 and c2628, and Inferior c1178. Tube depth's slices lie over the
 outlines of the sections a link reaches, so the detail is planned without them
 (2.64.0): before, they were counted in the surface the Face cap prices, and
 Tube depth 0.66 µm coarsened c1178's detail from 0.078 to 0.133 µm and left it

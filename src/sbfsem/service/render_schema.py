@@ -563,7 +563,9 @@ _HELP_BY: dict[str, dict[str, str]] = {
     },
     "curve_bridge_um": {
         "poisson": (
-            "Under Screened Poisson it decides where the lids go: a section with nothing above or below it is closed by points facing up or down, and a bridged gap gets none, so the solve carries the surface across it. The discs count as annotated sections, as under Closed curve. RPC2 c774 at 0: the surface moves up to 0.13 µm at its one skipped section; Inferior c1178, whose traced soma skips no section, does not change."
+            "Under Screened Poisson it decides where the lids go: a section with nothing above or below it is closed by points facing up or down, and a bridged gap gets none, so the solve carries the surface across it. The discs count as annotated sections, as under Closed curve. RPC2 c774 at 0: the surface moves up to 0.13 µm at its one skipped section; Inferior c1178, whose traced soma skips no section, does not change.\n"
+            "\n"
+            "The slopes are not this setting's: whatever it is set to, an outline's slope is read from the same surface up to 1 µm above or below, across sections other branches fill, so only the lids follow it. At 3 µm, c774, RPC1 c262 and c2628, and c1178 build the same surface as at 1, since none of them has a section the whole cell skips for more than 0.35 µm. With Follow links 0, c1178's 1.89 µm gap at sections 916 to 935 is bridged at 3 µm and loses its lids: the surface moves up to 0.47 µm and stays in 7 pieces."
         ),
         "closedcurve": (
             "Under Closed curve the cell's discs count as annotated sections too, so a gap is bridged only where neither an outline nor a disc was drawn. RPC2 c774: one section skipped between a thin traced process and the body above it is filled at 1 µm and left as a slit at 0."
