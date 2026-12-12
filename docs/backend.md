@@ -253,7 +253,11 @@ mesh.surface_area(), mesh.volume(), mesh.bounding_box
 mesh.decimate(0.25)     # a quarter of the faces
 ```
 
-Closed-curve structures go through the volume path:
+Closed-curve structures go through the volume path. `c.geometries` holds every
+traced outline, one row each: Viking's closed curves (`TypeCode` 6, smoothed by
+its curve fit) and polygons (`TypeCode` 4, straight edges, never splined); its
+`TypeCode` column says which, and `sbfsem.core.frames.OUTLINE_TYPECODES` is the
+pair (MATLAB read 6 alone, DEVIATIONS.md §5.19).
 
 ```python
 from sbfsem.geometry.closed_curve import annotations_from_geometries, build_curve_volume

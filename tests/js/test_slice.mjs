@@ -235,6 +235,19 @@ test('a closed-curve node with an outline is the outline; one without is a dashe
   assert.equal(S.buildAnnotationIndex([], []).bounds, null);
 });
 
+test('a polygon (TypeCode 4) with an outline is the outline, not also a disc', () => {
+  const square = [[0, 0], [4, 0], [4, 4], [0, 4]];
+  const nodes = [
+    node(1, 10, 2, 2, { r: 1.09, type: 4 }),          // RC1 c9025's 1475124: its outline
+    node(2, 11, 9, 9, { r: 1, type: 4 }),             // no outline: a dashed disc
+    node(3, 12, 5, 5, { r: 1 }),
+  ];
+  const outlines = [{ location_id: 1, z_section: 10, z_um: 0.7, outline_um: square }];
+  const index = S.buildAnnotationIndex(nodes, outlines);
+  assert.deepEqual(index.outlines.map((o) => o.id), [1]);
+  assert.deepEqual(index.discs.map((d) => [d.id, d.closedCurve]), [[2, true], [3, false]]);
+});
+
 test('neighbor sections are the nearest annotated ones on each side', () => {
   const sections = Int32Array.from([10, 20, 30, 40, 50]);
   assert.deepEqual(S.neighborSections(sections, 30, 1), { below: [20], above: [40] });

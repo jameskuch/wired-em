@@ -40,7 +40,7 @@
 
 import { buildSliceIndex, contourLoops, sectionContour } from './levelset.js';
 import { divergingColorAt, errorColorAt } from './errorpaint.js';
-import { stagePositions } from './shifts.js';
+import { isOutlineType, stagePositions } from './shifts.js';
 
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -99,7 +99,8 @@ export function zToSection(map, z) {
 
 // -- the annotations of a section --------------------------------------------------
 
-/** TypeCode of a traced closed curve (Viking's `CLOSED_CURVE`). */
+/** TypeCode of a traced closed curve (Viking's `CURVEPOLYGON`); a polygon (4) is
+ * a traced outline too (`isOutlineType`). */
 export const CLOSED_CURVE = 6;
 
 const flatPoints = (rows) => {
@@ -112,9 +113,9 @@ const flatPoints = (rows) => {
  * The annotations of one cell, binned by section number: `nodes` are `/nodes` rows
  * (`id`, `xyz_um`, `radius_um`, `z_section`, `type_code`), `outlines` the closed-curve
  * outlines (`location_id`, `z_section`, `z_um`, `outline_um` [[x, y], ...], optional
- * `cutouts_um`).  A node of the closed-curve type that has an outline is that outline
- * (drawn as a polygon, not as the circle of its equivalent radius); one without is
- * drawn as a disc.  A row that is not finite, or a disc of no radius, is left out.
+ * `cutouts_um`).  A node of a traced-outline type (a closed curve or a polygon) that
+ * has an outline is that outline (drawn as a polygon, not as the circle of its
+ * equivalent radius); one without is drawn as a disc.  A row that is not finite, or a disc of no radius, is left out.
  *
  * Returns `{ discs, outlines, sections, bySection, bounds }`: every annotation in a
  * flat list (`kind` 'disc' or 'outline', with `id`, `section`, `x`, `y`, `z`, `r`; an
@@ -152,11 +153,11 @@ export function buildAnnotationIndex(nodes = [], outlines = []) {
   for (const n of nodes) {
     const p = n && n.xyz_um;
     if (!p || !isNumber(p[0]) || !isNumber(p[1]) || !isNumber(p[2]) || !isNumber(n.z_section)) continue;
-    if (n.type_code === CLOSED_CURVE && drawn.has(n.id)) continue;
+    if (isOutlineType(n.type_code) && drawn.has(n.id)) continue;
     if (!(n.radius_um > 0)) continue;
     discList.push({
       kind: 'disc', id: n.id, section: n.z_section, x: p[0], y: p[1], z: p[2], r: n.radius_um,
-      closedCurve: n.type_code === CLOSED_CURVE,
+      closedCurve: isOutlineType(n.type_code),
     });
   }
   const bySection = new Map();

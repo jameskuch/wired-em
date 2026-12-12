@@ -33,9 +33,9 @@ import numpy as np
 import pandas as pd
 
 from .frames import (
-    TYPECODE_CLOSED_CURVE,
     empty_edges,
     empty_nodes,
+    is_outline,
     normalize_nodes,
     xyz_um,
 )
@@ -222,9 +222,11 @@ class Structure:
 
     @property
     def has_closed_curves(self) -> bool:
+        """Whether any annotation is a traced outline: a closed curve
+        (``TypeCode`` 6) or a polygon (4), :data:`~sbfsem.core.frames.OUTLINE_TYPECODES`."""
         if self.nodes.empty:
             return False
-        return bool((self.nodes["TypeCode"] == TYPECODE_CLOSED_CURVE).any())
+        return bool(is_outline(self.nodes["TypeCode"]).any())
 
     # -- coordinate transform ---------------------------------------------
     def apply_transform(self) -> None:

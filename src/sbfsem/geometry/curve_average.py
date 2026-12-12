@@ -220,7 +220,7 @@ def average_outlines(annotations, links, sigma_um: float, *, spacing_um: float =
             if used <= 1e-9:
                 continue                                   # a chain's end: as traced
             original = by_id[member.location_id]
-            cutouts = [np.asarray(c, dtype=float) if original.registered
+            cutouts = [np.asarray(c, dtype=float) if original.as_traced
                        else close_spline(np.asarray(c, dtype=float), spline_points)
                        for c in original.cutouts]
             replaced[member.location_id] = ClosedCurveAnnotation(

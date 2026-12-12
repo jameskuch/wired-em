@@ -883,6 +883,39 @@ Cost on Inferior c16137 (222,112 vertices, cached surface): 332 ms for the
 flattened mesh along the normals and 220 ms along Z, against 209 ms unflattened;
 no vertex had no depth.
 
+### 5.19 Polygons are traced outlines, as closed curves are
+
+Viking's `LocationType` (`AnnotationInterfaces/LocationType.cs`,
+github.com/jamesra/Viking `dev`) numbers two traced shapes: 4, a POLYGON (its
+vertices joined by straight lines) and 6, a CURVEPOLYGON (its vertices smoothed
+with a curve fit), the "closed curve" of the toolbox. MATLAB read 6 alone:
+`StructureAPI.pull` asks for geometries only when `nnz(obj.nodes.Geometry == 6)`,
+and `GeometryOData` asks `Structures(ID)/Locations?$filter=TypeCode eq 6`. A
+polygon was therefore drawn by no technique that draws outlines: Closed curve
+and Hybrid left it out, and the measurement took its stored radius for a disc.
+Viking's `$count` of polygons, every structure (2026-12-12): RC1 881, Cped 293,
+RPC1 158, Temporal 85, RPC2 17, RC2 5, Nasal 1, Inferior 0. Some cells are
+mostly polygons: RC1 c9027 has 753 beside 505 closed curves and 15 discs, Cped
+c934 59 beside one closed curve, and under Closed curve and Hybrid c934 built
+nothing at all.
+
+Here a polygon is a traced outline wherever a closed curve is
+(`core.frames.OUTLINE_TYPECODES`): the loader reads both into `geometries`,
+whose `TypeCode` column says which; Closed curve, Hybrid and Screened Poisson
+draw both from their outlines; the measurement holds the surface to the
+outline; the annotation layers, the Section view, the annotation wireframe and
+the Position shift layer draw it as an outline; the cell panel counts it with
+the traced outlines; the live registration moves it by its X/Y, which is its
+centroid as a closed curve's is. A polygon's outline is never splined, whether
+it is Viking's registered `VolumeShape` or the `MosaicShape` translated
+(`ClosedCurveAnnotation.polygon`, `ConeOutline.polygon`): Viking draws its
+edges straight. When the loader must ask Viking for the outlines (a list without
+their shapes), the closed curves are asked exactly as MATLAB asked, and the
+polygons, `TypeCode eq 4`, only when the cell's list has one or says nothing.
+`ConeMosaic` keeps MATLAB's closed-curve query. The disc-built techniques (Voxel
+remesh, Tube, Original) are unchanged: they read every annotation, a polygon
+included, as a disc of its stored radius. `GEOMETRY_VERSION` is 8.
+
 ---
 
 ## 6. Changes that need a decision

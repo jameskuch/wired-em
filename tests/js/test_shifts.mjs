@@ -206,6 +206,17 @@ function c1178Like() {
   return { nodes, mags };
 }
 
+test('a polygon (TypeCode 4) is a traced outline, as a closed curve (6) is', () => {
+  assert.equal(S.POLYGON, 4);
+  assert.equal(S.CLOSED_CURVE, 6);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(S.isOutlineType),
+    [false, false, false, false, true, false, true, false]);
+  const rows = [1, 4, 6, 5].map((type, k) => node(10 + k, k, k * 3, 0, { shift: [1, 0], type }));
+  const f = S.prepareField(rows, 'correction');
+  assert.equal(f.n, 4);
+  assert.deepEqual(Array.from(f.curve.slice(0, 4)), [0, 1, 1, 0]);
+});
+
 test('c1178: the statistics are numpy\'s and Auto is 13.5', () => {
   const { nodes } = c1178Like();
   const f = S.prepareField(nodes, 'correction');

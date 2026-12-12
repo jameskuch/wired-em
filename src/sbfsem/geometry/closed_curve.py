@@ -45,6 +45,7 @@ import pandas as pd
 from scipy.ndimage import distance_transform_edt
 from scipy.spatial import ConvexHull
 
+from ..core.frames import TYPECODE_CLOSED_CURVE, TYPECODE_POLYGON
 from .rasterize import rasterize_rings
 from .spline import close_spline
 
@@ -140,6 +141,9 @@ class ClosedCurveAnnotation:
     #: ``VolumeShape``), not control points: use it as it is.  Splining it
     #: again would only multiply its points (about nine per control interval).
     registered: bool = False
+    #: A polygon (Viking ``TypeCode`` 4): straight edges Viking draws as they
+    #: are, so its vertices are never splined into a curve, registered or not.
+    polygon: bool = False
     #: A traced outline (``True``) or a disc's circle, or a stretch of a link
     #: between discs (``False``), and the radius of the process it draws in
     #: microns (0: the outline's own, ``sqrt(area / pi)``).  Only read when a
@@ -185,9 +189,15 @@ class ClosedCurveAnnotation:
             ]
         )
 
+    @property
+    def as_traced(self) -> bool:
+        """Whether the rings are drawn as they are: Viking's evaluated curve
+        (``registered``) or a polygon's straight edges (``polygon``)."""
+        return self.registered or self.polygon
+
     def spline(self, n: int = 100) -> np.ndarray:
-        """The outline, splined and closed (as it is when ``registered``)."""
-        if self.registered:
+        """The outline, splined and closed (as it is when :attr:`as_traced`)."""
+        if self.as_traced:
             return self.outline
         return close_spline(self.outline, n)
 
@@ -196,7 +206,7 @@ class ClosedCurveAnnotation:
         out = [self.spline(n)]
         for cut in self.cutouts:
             cut = repair_leading_nan(cut)
-            out.append(cut if self.registered else close_spline(cut, n))
+            out.append(cut if self.as_traced else close_spline(cut, n))
         return out
 
 
@@ -210,7 +220,9 @@ def repair_leading_nan(points: np.ndarray) -> np.ndarray:
 
 
 def annotations_from_geometries(geometries: pd.DataFrame) -> list[ClosedCurveAnnotation]:
-    """Convert the ``geometries`` table into annotation objects."""
+    """Convert the ``geometries`` table into annotation objects: closed curves
+    and polygons (``TypeCode`` 6 and 4; a table without the column is closed
+    curves, as MATLAB's was)."""
     out: list[ClosedCurveAnnotation] = []
     if geometries is None or len(geometries) == 0:
         return out
@@ -227,9 +239,19 @@ def annotations_from_geometries(geometries: pd.DataFrame) -> list[ClosedCurveAnn
                 parent_id=int(getattr(row, "ParentID", 0)),
                 location_id=int(getattr(row, "ID", 0)),
                 registered=bool(getattr(row, "Registered", False)),
+                polygon=_is_polygon(row),
             )
         )
     return out
+
+
+def _is_polygon(row) -> bool:
+    """Whether a ``geometries`` row is a polygon (``TypeCode`` 4)."""
+    code = getattr(row, "TypeCode", TYPECODE_CLOSED_CURVE)
+    try:
+        return int(code) == TYPECODE_POLYGON
+    except (TypeError, ValueError):
+        return False
 
 
 def annotations_from_discs(

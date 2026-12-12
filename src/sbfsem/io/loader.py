@@ -23,7 +23,10 @@ import numpy as np
 import pandas as pd
 
 from ..core.frames import (
+    OUTLINE_TYPECODES,
     SYNAPSE_COLUMNS,
+    TYPECODE_CLOSED_CURVE,
+    TYPECODE_POLYGON,
     edges_from_odata,
     empty_edges,
     nodes_from_odata,
@@ -112,7 +115,11 @@ class NeuronLoader:
 
     def fetch_geometries(self, structure_id: int, volume_scale,
                          locations: list[dict] | None = None) -> pd.DataFrame | None:
-        """Closed-curve control points, one row per annotation.
+        """Traced-outline control points, one row per annotation.
+
+        A traced outline is a closed curve (``TypeCode`` 6) or a polygon (4),
+        :data:`~sbfsem.core.frames.OUTLINE_TYPECODES`; ``TypeCode`` says which.
+        A polygon's straight edges are drawn as they are, never splined.
 
         The rings are in microns in the registered volume frame -- the frame
         the disc centres use -- not the section mosaic Viking traces them in;
@@ -120,21 +127,21 @@ class NeuronLoader:
         the ring is Viking's own registered curve, to be drawn as it is.
 
         ``locations`` are the structure's rows as :meth:`load` already holds
-        them.  Viking's full list carries each closed curve's shape columns,
-        and the closed curves among its rows are then the rows the closed-curve
-        query would return, in the same order (identical on c1178, c192 and
-        c2542, 2026-10-16), so Viking is not asked a second time.  A list whose
-        closed curves lack their shapes (the thinned rows of a test cassette, or
-        a server that stops sending them) is not trusted: the query is made.
+        them.  Viking's full list carries each outline's shape columns, and the
+        outlines among its rows are then the rows the outline queries would
+        return, in the same order (identical on c1178, c192 and c2542,
+        2026-10-16), so Viking is not asked a second time.  A list whose
+        outlines lack their shapes (the thinned rows of a test cassette, or a
+        server that stops sending them) is not trusted: the queries are made.
         """
         rows = None
         if locations is not None:
-            closed = [row for row in locations if row.get("TypeCode") == 6]
-            if closed and all(row.get("VolumeShape") or row.get("MosaicShape")
-                              for row in closed):
-                rows = closed
+            traced = [row for row in locations if row.get("TypeCode") in OUTLINE_TYPECODES]
+            if traced and all(row.get("VolumeShape") or row.get("MosaicShape")
+                              for row in traced):
+                rows = traced
         if rows is None:
-            rows = self.client.fetch_closed_curves(structure_id)
+            rows = self._query_outlines(structure_id, locations)
         if not rows:
             return None
         scale_um = np.asarray(volume_scale, dtype=float) / 1e3
@@ -149,10 +156,33 @@ class NeuronLoader:
                     "Zum": float(row["Z"]) * float(scale_um[2]),
                     "Curve": curves,
                     "Registered": bool(registered),
+                    "TypeCode": int(row.get("TypeCode", TYPECODE_CLOSED_CURVE)),
                 }
             )
         frame = pd.DataFrame(records)
         return frame.sort_values("Z", ascending=False).reset_index(drop=True)
+
+    def _query_outlines(self, structure_id: int, locations: list[dict] | None) -> list[dict]:
+        """The structure's traced outlines asked of Viking, by ``TypeCode``.
+
+        The closed curves always (the query MATLAB made); the polygons too
+        unless ``locations`` shows the structure has outlines and none of them
+        is a polygon, so a cell traced in closed curves alone asks what it asked
+        before.  Both kinds come back in ``ID`` order, as Viking's own list has
+        them; a row is kept once, and only by the query for its own type."""
+        rows = list(self.client.fetch_closed_curves(structure_id) or ())
+        listed = {row.get("TypeCode") for row in locations or ()}
+        if locations is None or TYPECODE_POLYGON in listed \
+                or not listed & set(OUTLINE_TYPECODES):
+            seen = {int(row["ID"]) for row in rows}
+            polygons = [
+                row for row in self.client.fetch_closed_curves(structure_id, TYPECODE_POLYGON) or ()
+                if row.get("TypeCode", TYPECODE_POLYGON) == TYPECODE_POLYGON
+                and int(row["ID"]) not in seen
+            ]
+            if polygons:
+                rows = sorted(rows + polygons, key=lambda row: int(row["ID"]))
+        return rows
 
     def fetch_synapses(self, structure_id: int) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         """Child structures with their annotations and links.

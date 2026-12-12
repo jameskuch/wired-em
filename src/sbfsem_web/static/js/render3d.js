@@ -26,6 +26,7 @@ import { ContextGesture, SURFACE_REACH_PX, listCandidates, pickOf } from './cont
 import { behindSurface, nearestAnnotation as nearestOnRay, ringUnder } from './hoverpick.js';
 import { DAMAGED_COLOR, damagedRingSegments } from './damaged.js';
 import { pivotEnds, staleDepth } from './pivot.js';
+import { isOutlineType } from './shifts.js';
 import {
   FAT_FRAGMENT_SHADER, FAT_VERTEX_SHADER, TAIL_ALPHA, WIDTH_DEFAULT, fatArrows, fatColors, fatRange,
   fatSegments, headSize, ringWidth, arrowReach, shaftRange, shaftSegments,
@@ -338,8 +339,6 @@ const Z_HIDE_SLACK_UM = 0.02;
  */
 const LAYER_ORDER_BASE = 100;
 
-/** Viking TypeCode of a closed-curve annotation (a disc is 1). */
-const CLOSED_CURVE = 6;
 
 /**
  * A polygon's distinct vertices: the closing point Viking repeats (and any
@@ -1218,7 +1217,7 @@ export class Renderer3D {
     // Kept with their place in `nodes`, which a color array is indexed by.
     const ringAt = [];
     const rings = nodes.filter((n, i) => {
-      const ok = Number.isFinite(n.radius_um) && n.radius_um > 0 && n.type_code !== CLOSED_CURVE;
+      const ok = Number.isFinite(n.radius_um) && n.radius_um > 0 && !isOutlineType(n.type_code);
       if (ok) ringAt.push(i);
       return ok;
     });

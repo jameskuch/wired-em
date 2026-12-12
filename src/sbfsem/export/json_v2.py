@@ -151,6 +151,9 @@ def _from_dict(payload: dict) -> Neuron:
         )
         if "Registered" not in frame.columns:
             frame["Registered"] = False
+        if "TypeCode" not in frame.columns:
+            # Written before polygons (TypeCode 4) were read: closed curves alone.
+            frame["TypeCode"] = 6
         if payload.get("curveFrame") != "volume":
             frame = _curves_into_volume_frame(frame, neuron.nodes, neuron.volume_scale)
         neuron.geometries = frame

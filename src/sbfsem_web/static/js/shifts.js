@@ -107,7 +107,11 @@ export const BARB_ANGLE = (25 * Math.PI) / 180;
 export const RING_SEGMENTS = 16;
 /** Vertices per arrow (LineSegments: shaft, two barbs). */
 export const ARROW_VERTS = 6;
+/** Viking TypeCodes of a traced outline: a closed curve (6) and a polygon (4). */
 export const CLOSED_CURVE = 6;
+export const POLYGON = 4;
+/** Whether a node's `type_code` is a traced outline (drawn from its outline). */
+export const isOutlineType = (code) => code === CLOSED_CURVE || code === POLYGON;
 /** The most sections either side a slice takes in (the panel's slider stops at SPAN_SLIDER). */
 export const SPAN_MAX = 100;
 export const SPAN_SLIDER = 20;
@@ -383,7 +387,7 @@ export function prepareField(nodes, pair = 'correction') {
     f.dy[r] = sy;
     f.mag[r] = m;
     f.radius[r] = isNumber(node.radius_um) ? node.radius_um : 0;
-    f.curve[r] = node.type_code === CLOSED_CURVE ? 1 : 0;
+    f.curve[r] = isOutlineType(node.type_code) ? 1 : 0;
     r += 1;
   }
   const have = Number.isFinite(min[0]);

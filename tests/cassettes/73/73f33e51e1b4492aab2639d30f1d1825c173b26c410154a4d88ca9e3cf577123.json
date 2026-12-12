@@ -1,0 +1,1 @@
+{"url": "https://websvc.codepharm.net/NeitzInferiorMonkey/OData/Structures(2542)/Locations?$filter=TypeCode eq 4", "data": {"@odata.context": "https://websvc.codepharm.net/NeitzInferiorMonkey/OData/$metadata#Locations", "value": []}}

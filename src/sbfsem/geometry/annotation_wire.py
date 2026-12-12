@@ -61,6 +61,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+from ..core.frames import OUTLINE_TYPECODES
+
 __all__ = [
     "DEFAULT_BREAK_RATIO",
     "DEFAULT_GAIN",
@@ -93,7 +95,8 @@ RING_ARC_UM = 0.3
 MIN_RING_POINTS = 8
 MAX_RING_POINTS = 128
 
-CLOSED_CURVE = 6
+#: The TypeCodes drawn from their outlines: closed curves and polygons.
+OUTLINE_TYPES = OUTLINE_TYPECODES
 
 
 @dataclass
@@ -215,7 +218,7 @@ class AnnotationWire:
 def annotation_wire_from_neuron(neuron, **kwargs) -> AnnotationWire:
     """:func:`annotation_wire` over a loaded neuron's own annotations.
 
-    Closed curves take their outlines from the ``geometries`` table, which
+    Traced outlines take their shapes from the ``geometries`` table, which
     the loader, live registration and corrections keep in the frame the
     disc centers use.
     """
@@ -248,9 +251,10 @@ def annotation_wire(
     """Rings, chains and ties for one cell, every ring averaged along its chain.
 
     ``nodes`` needs ``ID``, ``Xum``, ``Yum``, ``Zum``, ``Rum`` and ``Z`` (the
-    section), and ``TypeCode`` to tell closed curves (6) from discs.
-    ``outlines`` maps a closed curve's Location ID to its outline in microns;
-    a closed curve without one is drawn as the circle its radius makes.
+    section), and ``TypeCode`` to tell traced outlines (6 closed curves, 4
+    polygons) from discs.
+    ``outlines`` maps a traced outline's Location ID to its outline in microns;
+    one without is drawn as the circle its radius makes.
     Links to annotations not in ``nodes`` are ignored.  ``gain`` 0 draws the
     annotations exactly as traced.  ``fit`` is a key of :data:`FITS`.
     """
@@ -341,7 +345,7 @@ def _shapes(nodes: pd.DataFrame, outlines: Mapping[int, np.ndarray]) -> list[_Sh
             continue
         loc = int(ids[k])
         polygon = None
-        if types[k] == CLOSED_CURVE and loc in outlines:
+        if types[k] in OUTLINE_TYPES and loc in outlines:
             polygon = _clean_polygon(outlines[loc])
         if polygon is not None:
             area, centroid = _area_centroid(polygon)

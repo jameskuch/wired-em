@@ -143,8 +143,9 @@ def served():
 LINE_900 = np.array([[12490.0, 20340.0], [12500.0, 20360.0]])
 
 
-def make_neuron(source: str = "i") -> Neuron:
-    """Three annotations on 936, 900 and 850, a synapse line on 900, and an outline on 850.
+def make_neuron(source: str = "i", outline_type: int = 6) -> Neuron:
+    """Three annotations on 936, 900 and 850, a synapse line on 900, and an outline on 850
+    (a closed curve, or the ``outline_type`` given: 4 is a polygon).
 
     The line's stored position is what Viking derives from it: the envelope
     center of the line mapped through 900's (2017) stos.
@@ -163,7 +164,7 @@ def make_neuron(source: str = "i") -> Neuron:
         "Z": z,
         "Radius": [40.0] * 5,
         "OffEdge": [False] * 5, "Terminal": [False] * 5,
-        "TypeCode": [1, 1, 1, 5, 6],
+        "TypeCode": [1, 1, 1, 5, outline_type],
         "MosaicShape": [None, None, None,
                         {"Geometry": {"WellKnownText": "LINESTRING (12490 20340, 12500 20360)"}},
                         None],
@@ -173,7 +174,8 @@ def make_neuron(source: str = "i") -> Neuron:
                     omitted_ids=[], data_stamp=datetime(2026, 9, 1, tzinfo=UTC))
     ring = np.array([[106.0, 152.0], [107.0, 152.0], [107.0, 153.0]])
     neuron.geometries = pd.DataFrame([{"ID": 5, "ParentID": 9, "Z": 850, "Zum": 76.5,
-                                       "Curve": [ring], "Registered": True}])
+                                       "Curve": [ring], "Registered": True,
+                                       "TypeCode": outline_type}])
     return neuron
 
 
@@ -233,14 +235,18 @@ def test_an_edited_stos_moves_its_section_only(served, tmp_path):
         reg.apply_registration(neuron, result)
 
 
-def test_a_closed_curve_outline_moves_with_its_annotation(served):
+@pytest.mark.parametrize("outline_type", [6, 4], ids=["closed curve", "polygon"])
+def test_a_closed_curve_outline_moves_with_its_annotation(served, outline_type):
+    """A traced outline's X/Y is its centroid, so the registration moves it by that:
+    a closed curve's, and a polygon's (TypeCode 4), which until 2.65.0 was moved
+    only through its MosaicShape, and not at all without one."""
     server, client = served
     server.files["/Test/SEM/SliceToVolume1/850-914.stos"] = (
         STOS_850.replace("-150.451 -225.087", "-50.451 -225.087")
         .replace("35625.9 -225.087", "35725.9 -225.087")
         .replace("-150.451 35582.4", "-50.451 35582.4")
         .replace("35625.9 35582.4", "35725.9 35582.4"), NEW)
-    neuron = make_neuron()
+    neuron = make_neuron(outline_type=outline_type)
     ring = neuron.geometries.iloc[0]["Curve"][0].copy()
     r = reg.VolumeRegistration("http://vol.test/Test/volume.xml", client=client)
     reg.apply_registration(neuron, reg.live_offsets(neuron, r))

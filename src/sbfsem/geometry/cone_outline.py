@@ -28,7 +28,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .closed_curve import repair_leading_nan
+from .closed_curve import _is_polygon, repair_leading_nan
 from .mesh import EMPTY_MESH, Mesh
 from .rasterize import rasterize_rings
 from .spline import DEFAULT_POINT_BUDGET, close_spline
@@ -51,6 +51,9 @@ class ConeOutline:
     #: Viking's registered, already-evaluated curve: drawn as it is, not
     #: splined again (see ``ClosedCurveAnnotation.registered``).
     registered: bool = False
+    #: A polygon (``TypeCode`` 4): its straight edges are never splined
+    #: (``ClosedCurveAnnotation.polygon``).
+    polygon: bool = False
 
     def __post_init__(self) -> None:
         # Viking occasionally emits a NaN first control point; repair it here so
@@ -64,7 +67,7 @@ class ConeOutline:
         ``n`` is samples per control-point interval; leave it ``None`` to spend a
         total ``budget`` across the outline.
         """
-        if self.registered or len(self.outline) < 3:
+        if self.registered or self.polygon or len(self.outline) < 3:
             # F158: MATLAB indexed x0(1:3) unconditionally.
             return self.outline
         return close_spline(self.outline, n, budget=budget)
@@ -72,7 +75,7 @@ class ConeOutline:
     def rings(self, n: int | None = None, *, budget: int = DEFAULT_POINT_BUDGET) -> list[np.ndarray]:
         out = [self.spline(n, budget=budget)]
         for cut in self.cutouts:
-            spline_it = not self.registered and len(cut) >= 3
+            spline_it = not (self.registered or self.polygon) and len(cut) >= 3
             out.append(close_spline(cut, n, budget=budget) if spline_it else cut)
         return out
 
@@ -115,8 +118,9 @@ class ConeOutline:
 def cone_outlines_from_neuron(neuron, *, z_section: int | None = None) -> list[ConeOutline]:
     """Build cone outlines from a neuron's ``geometries`` table.
 
-    ``z_section`` selects a single section; without it every closed-curve
-    annotation is returned, rather than the MATLAB warning-and-give-up path.
+    ``z_section`` selects a single section; without it every traced outline
+    (closed curve or polygon) is returned, rather than the MATLAB
+    warning-and-give-up path.
     """
     geometries = getattr(neuron, "geometries", None)
     if geometries is None or len(geometries) == 0:
@@ -139,6 +143,7 @@ def cone_outlines_from_neuron(neuron, *, z_section: int | None = None) -> list[C
                 label=getattr(neuron, "label", ""),
                 location_id=int(getattr(row, "ID", 0)),
                 registered=bool(getattr(row, "Registered", False)),
+                polygon=_is_polygon(row),
             )
         )
     return out

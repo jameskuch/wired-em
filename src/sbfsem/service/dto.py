@@ -213,8 +213,8 @@ class NeuronSummaryDTO(BaseModel):
     n_synapses: int = 0
     has_geometry: bool = False
     #: The cell's own annotations by kind: discs (TypeCode 1) and traced
-    #: closed-curve outlines (TypeCode 6).  Both non-zero means a mixed
-    #: structure, which only the hybrid technique renders in full.
+    #: outlines (closed curves, TypeCode 6, and polygons, 4).  Both non-zero
+    #: means a mixed structure, which only the hybrid technique renders in full.
     n_disc_annotations: int = 0
     n_curve_annotations: int = 0
     soma_radius_um: float | None = None

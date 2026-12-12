@@ -19,7 +19,10 @@ __all__ = [
     "EDGE_COLUMNS",
     "SYNAPSE_COLUMNS",
     "TYPECODE_DISC",
+    "TYPECODE_POLYGON",
     "TYPECODE_CLOSED_CURVE",
+    "OUTLINE_TYPECODES",
+    "is_outline",
     "empty_nodes",
     "empty_edges",
     "nodes_from_odata",
@@ -28,9 +31,24 @@ __all__ = [
     "xyz_um",
 ]
 
-#: Viking ``TypeCode`` values the toolbox understands.
+#: Viking ``TypeCode`` values the toolbox understands: Viking's ``LocationType``
+#: (``AnnotationInterfaces/LocationType.cs``, github.com/jamesra/Viking ``dev``).
+#: 1 is a CIRCLE, the disc.  4 is a POLYGON, a traced outline with straight
+#: edges.  6 is a CURVEPOLYGON, a traced outline Viking smooths with a curve
+#: fit: the "closed curve" of the MATLAB toolbox and of this port.  The others
+#: (0 POINT, 2 ELLIPSE, 3 POLYLINE, 5 OPENCURVE, 7 CLOSEDCURVE, a ring of line
+#: segments with a width) are not drawn as a cell's body.
 TYPECODE_DISC = 1
+TYPECODE_POLYGON = 4
 TYPECODE_CLOSED_CURVE = 6
+#: The TypeCodes read as traced outlines.  MATLAB read 6 alone, and a polygon
+#: was drawn by no technique that draws outlines (DEVIATIONS.md §5.19).
+OUTLINE_TYPECODES = (TYPECODE_POLYGON, TYPECODE_CLOSED_CURVE)
+
+
+def is_outline(typecodes) -> np.ndarray:
+    """Which of ``typecodes`` (one value or many) are traced outlines."""
+    return np.isin(np.asarray(typecodes), OUTLINE_TYPECODES)
 
 NODE_COLUMNS: dict[str, str] = {
     "ID": "int64",

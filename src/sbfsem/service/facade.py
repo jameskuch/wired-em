@@ -60,6 +60,7 @@ from ..analysis.stratification import (
     ipl_depth,
     synapse_stratification,
 )
+from ..core.frames import TYPECODE_DISC, is_outline
 from ..core.moves import ManualMove, moved_copy, moves_token, normalize_moves
 from ..core.structure import Neuron
 from ..core.transforms import Transforms, viking2micron
@@ -2337,8 +2338,9 @@ class SbfsemService:
         geometries = getattr(neuron, "geometries", None)
         cell_nodes = neuron.get_cell_nodes()
         if "TypeCode" in cell_nodes.columns:
-            n_discs = int((cell_nodes["TypeCode"] == 1).sum())
-            n_curves = int((cell_nodes["TypeCode"] == 6).sum())
+            n_discs = int((cell_nodes["TypeCode"] == TYPECODE_DISC).sum())
+            # Traced outlines: closed curves (6) and polygons (4).
+            n_curves = int(is_outline(cell_nodes["TypeCode"]).sum())
         else:
             n_discs, n_curves = int(len(cell_nodes)), 0
         return NeuronSummaryDTO(
@@ -5643,19 +5645,24 @@ def _shifts_um(frame: pd.DataFrame, prefix: str = "Corr") -> list[list[float] | 
 #: meshes carried the nearer end across, two flat-ended slabs joined to
 #: nothing (Inferior c1178 49506 to 224559; 36 spans of RPC1 c2628, 13 of
 #: RC1 c410).
-GEOMETRY_VERSION = 7
+#: 8 (2026-12-12): Viking's polygons (``TypeCode`` 4) are traced outlines, as
+#: closed curves are; earlier meshes drew none of them under Closed curve,
+#: Hybrid and Screened Poisson (RC1 c9027's 753 of its 1,258 outlines, CPED
+#: c934's 59 of 60); the live registration moves a polygon by its X/Y, as a
+#: closed curve's, not by its mapped shape's centroid.
+GEOMETRY_VERSION = 8
 
 
 def _annotation_rows(neuron: Neuron):
     """The rows the cell's annotations are measured from, in the order they
-    are measured: the disc annotations (a table), then the closed-curve
-    outlines (each a table row and its ring).  One selection for
+    are measured: the disc annotations (a table), then the traced outlines,
+    closed curves and polygons (each a table row and its ring).  One selection for
     :func:`annotation_ground_truth` and :func:`annotation_targets`, so what a
     measurement numbers and what names the numbers cannot drift apart."""
     nodes = neuron.get_cell_nodes()
     discs = None
     if len(nodes) and {"Xum", "Yum", "Zum", "Rum"} <= set(nodes.columns):
-        rows = nodes[nodes["TypeCode"] != 6] if "TypeCode" in nodes.columns \
+        rows = nodes[~is_outline(nodes["TypeCode"])] if "TypeCode" in nodes.columns \
             else nodes
         xyz = rows[["Xum", "Yum", "Zum"]].to_numpy(dtype=float)
         r = rows["Rum"].to_numpy(dtype=float)
@@ -5678,9 +5685,9 @@ def annotation_ground_truth(
 ) -> tuple[np.ndarray, np.ndarray, list[tuple[np.ndarray, float]]]:
     """The cell's annotations as measurement targets, in microns.
 
-    Disc annotations become (center, radius) pairs; closed-curve
-    annotations (TypeCode 6) have no meaningful radius and contribute
-    their traced outlines instead.
+    Disc annotations become (center, radius) pairs; traced outlines
+    (closed curves, TypeCode 6, and polygons, 4) have no meaningful radius
+    and contribute their outlines instead.
     """
     discs, curves = _annotation_rows(neuron)
     centers = np.zeros((0, 3))

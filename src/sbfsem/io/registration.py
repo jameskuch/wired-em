@@ -486,8 +486,11 @@ class VolumeRegistration:
 
 # -- a loaded cell ---------------------------------------------------------------------
 #: Viking TypeCodes whose X/Y is the annotation's own center: a circle's center
-#: and a closed curve's area centroid.  Validated against VolumeX/VolumeY.
-_XY_TYPECODES = (1, 6)
+#: and a traced outline's area centroid (a closed curve's, 6, and a polygon's,
+#: 4: the X/Y of the 1,007 polygons cached from six volumes is their
+#: MosaicShape's centroid to 1e-10 px, 2026-12-12).  Validated against
+#: VolumeX/VolumeY.
+_XY_TYPECODES = (1, 4, 6)
 
 _NUMBER_PAIR = re.compile(r"(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)\s+(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)")
 
@@ -606,7 +609,7 @@ def live_offsets(neuron, registration: VolumeRegistration, *, force: bool = Fals
     z_all = nodes["Z"].to_numpy()
     xy = nodes[["X", "Y"]].to_numpy(dtype=float)
     stored = nodes[["VolumeX", "VolumeY"]].to_numpy(dtype=float)
-    # A circle's or closed curve's X/Y is its center.  Other shapes (a
+    # A circle's or traced outline's X/Y is its center.  Other shapes (a
     # synapse's line) keep X/Y at 0: their point is derived from the mapped
     # MosaicShape, as VolumeX is from VolumeShape.
     typecode = nodes["TypeCode"].to_numpy() if "TypeCode" in nodes.columns else np.ones(n)

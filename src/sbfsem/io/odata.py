@@ -865,10 +865,13 @@ class ODataClient:
     def fetch_children(self, structure_id: int) -> list[dict[str, Any]]:
         return self.get_collection(odata_url(structure_id, self.volume, "child"))
 
-    def fetch_closed_curves(self, structure_id: int) -> list[dict[str, Any]]:
+    def fetch_closed_curves(self, structure_id: int, typecode: int = 6) -> list[dict[str, Any]]:
+        """A structure's traced outlines of one ``TypeCode``: 6, the closed
+        curves (MATLAB's ``GeometryOData`` query, unchanged), or 4, the polygons
+        (:data:`~sbfsem.core.frames.OUTLINE_TYPECODES`)."""
         url = (
             f"{self.base_url}Structures({structure_id})/Locations"
-            "?$filter=TypeCode eq 6"
+            f"?$filter=TypeCode eq {int(typecode)}"
         )
         return self.get_collection(url)
 
