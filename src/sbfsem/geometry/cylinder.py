@@ -29,7 +29,7 @@ from typing import Any, Protocol
 import numpy as np
 from scipy.optimize import minimize
 
-from ..progress import report
+from ..progress import check_stop, report
 from ..util.memory import trim_memory
 from .mesh import EMPTY_MESH, Mesh, concatenate
 from .remesh import REMESH_MIN_RADIUS_UM
@@ -1230,6 +1230,8 @@ def cylinder_render(
     caps = pathway != "original"
     meshes = []
     if use_remesh in ("voxel", "wrap", *FIELD_PATHWAYS):
+        # A build asked to stop (the page's Stop) stops between its stages and pieces.
+        check_stop()
         report("assembling pieces")
         items = _remesh_items(
             rows, use_remesh, voxel_detail=voxel_detail, voxel_smooth_um=voxel_smooth_um,
@@ -1281,6 +1283,7 @@ def cylinder_render(
             del unified
         else:
             for i, item in enumerate(items):
+                check_stop()
                 report("meshing pieces", i, len(items))
                 kind = item[0]
                 if kind == "mesh":
@@ -1306,6 +1309,7 @@ def cylinder_render(
                 meshes.extend(_tie_pieces(meshes, tie_um, attached=attached_elsewhere))
     else:
         for i, row in enumerate(rows):
+            check_stop()
             report("sweeping tubes", i, len(rows))
             # The modern tube pathways drop the girth from same-section
             # branch links too; ``original`` keeps sweeping them, byte-
@@ -1351,6 +1355,7 @@ def cylinder_render(
     def smooth(m: Mesh) -> Mesh:
         if not smooth_iterations or use_smooth == "none":
             return m
+        check_stop()
         report("smoothing")
         if use_smooth == "taubin":
             # A whole-cell sheet built on the last build's grid (manual moves) is
@@ -1373,6 +1378,7 @@ def cylinder_render(
             fraction = float(face_cap) / len(m)
         if fraction >= 1.0:
             return m
+        check_stop()
         report("decimating")
         if use_remesh in FIELD_PATHWAYS:
             from .unify import BLOCK, decimates_in_chunks

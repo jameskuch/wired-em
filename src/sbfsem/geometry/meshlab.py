@@ -15,6 +15,11 @@ dependency, looked for with ``find_spec`` (which does not load it) and run in
 a child process (:mod:`sbfsem.geometry._meshlab_worker`) that receives the
 mesh on stdin and returns it on stdout.  Without the extra installed,
 :func:`available` is false and :func:`remesh` says how to get it.
+
+A run that is asked to stop (:func:`sbfsem.progress.check_stop`, the page's
+Stop) kills its child within :data:`STOP_POLL_S`, and a build waiting for a
+core stops waiting: a Screened Poisson solve is most of its build (Inferior
+c8232: 17 of 21 s on a Mac, 2026-12-12), and nothing else could end it.
 """
 
 from __future__ import annotations
@@ -27,12 +32,13 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Iterator
 
 import numpy as np
 
-from ..progress import report
+from ..progress import check_stop, report
 from .mesh import Mesh
 
 __all__ = ["MODES", "MeshlabError", "MeshlabUnavailable", "available", "poisson_points", "remesh"]
@@ -93,6 +99,9 @@ def _threads() -> int:
 
 #: How often a solve waiting for a core looks again, in seconds.
 CORE_POLL_S = 0.25
+
+#: How often a running MeshLab child is checked for a stop, in seconds.
+STOP_POLL_S = 0.25
 
 #: What a build waiting for a core says it is doing.
 WAITING_STAGE = "waiting for the cores: another cell's Screened Poisson solve is using them"
@@ -167,6 +176,8 @@ def _cores(wanted: int, stage: str) -> Iterator[int]:
         if not waited:
             report(WAITING_STAGE)
             waited = True
+        # A build stopped while it waits lets its turn go (nothing is held yet).
+        check_stop()
         time.sleep(CORE_POLL_S)
     try:
         if waited:
@@ -175,6 +186,55 @@ def _cores(wanted: int, stage: str) -> Iterator[int]:
     finally:
         for handle in held:
             handle.close()
+
+
+def _worker_command() -> list[str]:
+    """The command that runs :mod:`sbfsem.geometry._meshlab_worker`."""
+    return [sys.executable, "-m", "sbfsem.geometry._meshlab_worker"]
+
+
+def _child(cmd: list[str], data: bytes, what: str, timeout_s: float) -> tuple[int, bytes, bytes]:
+    """Run ``cmd`` with ``data`` on its stdin: its exit code, stdout and stderr.
+
+    Looked at every :data:`STOP_POLL_S` while it runs: a stop asked for the build
+    (:func:`~sbfsem.progress.check_stop`) or ``timeout_s`` passing kills it, and
+    the stop (:class:`~sbfsem.progress.Stopped`) or a :class:`MeshlabError` is
+    raised once it is gone.  The pipes are fed and drained by a thread of their
+    own (``communicate`` asked again after a timeout stops feeding the input, as
+    of Python 3.13), so this thread is free to look.
+    """
+    deadline = time.monotonic() + timeout_s
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE) as proc:
+        answer: list = []
+
+        def talk() -> None:
+            try:
+                answer.append(proc.communicate(data))
+            except BaseException as exc:  # noqa: BLE001 - handed to the waiting thread
+                answer.append(exc)
+
+        talker = threading.Thread(target=talk, name="meshlab-io", daemon=True)
+        talker.start()
+        try:
+            while True:
+                talker.join(max(min(STOP_POLL_S, deadline - time.monotonic()), 0.0))
+                if not talker.is_alive():
+                    break
+                if time.monotonic() >= deadline:
+                    raise MeshlabError(f"MeshLab {what} did not finish in {timeout_s:.0f} s")
+                check_stop()
+        except BaseException:
+            # Stopped, timed out, or the build itself going down: the child goes
+            # with it, its threads and memory with it, before anything else runs.
+            proc.kill()
+            talker.join(10.0)
+            raise
+    result = answer[0]
+    if isinstance(result, BaseException):
+        raise result
+    stdout, stderr = result
+    return proc.returncode, stdout, stderr
 
 
 def _run(payload: dict, what: str, timeout_s: float) -> Mesh:
@@ -187,18 +247,13 @@ def _run(payload: dict, what: str, timeout_s: float) -> Mesh:
     buffer = io.BytesIO()
     job = payload.pop("job")
     np.savez(buffer, job=np.array(json.dumps(job)), **payload)
+    returncode, stdout, stderr = _child(_worker_command(), buffer.getvalue(), what, timeout_s)
+    del buffer
+    if returncode != 0:
+        tail = stderr.decode("utf-8", "replace").strip().splitlines()[-3:]
+        raise MeshlabError(f"MeshLab {what} failed (exit {returncode}): " + " | ".join(tail))
     try:
-        done = subprocess.run(
-            [sys.executable, "-m", "sbfsem.geometry._meshlab_worker"],
-            input=buffer.getvalue(), capture_output=True, timeout=timeout_s, check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise MeshlabError(f"MeshLab {what} did not finish in {timeout_s:.0f} s") from exc
-    if done.returncode != 0:
-        tail = done.stderr.decode("utf-8", "replace").strip().splitlines()[-3:]
-        raise MeshlabError(f"MeshLab {what} failed (exit {done.returncode}): " + " | ".join(tail))
-    try:
-        with np.load(io.BytesIO(done.stdout), allow_pickle=False) as data:
+        with np.load(io.BytesIO(stdout), allow_pickle=False) as data:
             vertices, faces = data["vertices"], data["faces"]
     except Exception as exc:  # noqa: BLE001 - whatever came back was not a mesh
         raise MeshlabError(f"MeshLab {what} returned no mesh") from exc

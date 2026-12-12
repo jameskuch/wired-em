@@ -75,7 +75,7 @@ import logging
 
 import numpy as np
 
-from ..progress import report
+from ..progress import check_stop, report
 from ..util.memory import trim_memory
 from .mesh import Mesh
 from .quadric import Decimator
@@ -258,6 +258,8 @@ def decimate_in_chunks(mesh: Mesh, face_count: int, *, span_um: float,
     band = np.zeros(n_chunks)
     weight = np.zeros(n_chunks)
     for i in range(n_chunks):
+        # A build asked to stop (the page's Stop) stops between chunks.
+        check_stop()
         report("decimating: weighing the chunks", i, n_chunks)
         mask = chunk == i
         used, local = _chunk(faces, mask, scratch)
@@ -290,6 +292,7 @@ def decimate_in_chunks(mesh: Mesh, face_count: int, *, span_um: float,
     # The decimator works in a process of its own, gone before the join.
     with Decimator() as decimator:
         for i in range(n_chunks):
+            check_stop()
             report("decimating", i, n_chunks)
             item, inputs[i] = inputs[i], None
             assert item is not None

@@ -387,19 +387,16 @@ def test_the_meshlab_ceiling_is_configurable(monkeypatch):
 
 def test_a_meshlab_run_past_its_ceiling_is_a_clear_error(monkeypatch):
     """The ceiling kills the child and says so; nothing waits on it any more."""
-    import subprocess
+    import sys
 
     from sbfsem.geometry import meshlab
     from sbfsem.geometry.primitives import sphere
 
     monkeypatch.setattr(meshlab, "available", lambda: True)
-
-    def timeout(*args, **kwargs):
-        raise subprocess.TimeoutExpired(cmd="meshlab", timeout=kwargs["timeout"])
-
-    monkeypatch.setattr(subprocess, "run", timeout)
-    with pytest.raises(meshlab.MeshlabError, match="did not finish in 7 s"):
-        meshlab.remesh(sphere(1.0, divisions=8), "isotropic", timeout_s=7)
+    monkeypatch.setattr(meshlab, "_worker_command",
+                        lambda: [sys.executable, "-c", "import time; time.sleep(60)"])
+    with pytest.raises(meshlab.MeshlabError, match="did not finish in 1 s"):
+        meshlab.remesh(sphere(1.0, divisions=8), "isotropic", timeout_s=1)
 
 
 # -- the poll's body: serialized without jsonable_encoder ----------------------------

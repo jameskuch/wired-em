@@ -477,7 +477,7 @@ def test_a_pane_picture_is_taken_only_when_it_is_a_picture(web):
     assert _picture_from_data_url("https://example.com/x.png") is None
 
 
-def test_stop_ends_a_running_report_and_nothing_else(web, monkeypatch):
+def test_stop_ends_a_running_report_and_asks_a_build_to_stop(web, monkeypatch):
     client, app = web
     svc = app.state.service
     release = threading.Event()
@@ -496,13 +496,14 @@ def test_stop_ends_a_running_report_and_nothing_else(web, monkeypatch):
     assert client.delete(f"/api/mesh-jobs/{job_id}").json() == {"cancelled": True}
     release.set()
     assert _poll(client, job_id)["status"] == "cancelled"
-    # A running build is not a report: a cancel lets it run to its end, as before.
+    # A running build is asked to stop too (since 2.56.4), and stops at its next
+    # step; one with no step left to stop at runs to its end.
     store = app.state.mesh_jobs
     gate = threading.Event()
     build = store.submit(("hold",), lambda: gate.wait(5) and "built", kind="mesh")
     while store.get(build.id).status != "running":
         time.sleep(0.02)
-    assert store.cancel(build.id) is False
+    assert store.cancel(build.id) is True
     gate.set()
     while store.get(build.id).status == "running":
         time.sleep(0.02)

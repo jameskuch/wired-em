@@ -56,7 +56,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from skimage.measure import marching_cubes
 
-from ..progress import report
+from ..progress import check_stop, report
 from .convolution import (
     SUPPORT_FACTOR,
     THRESHOLD,
@@ -855,6 +855,8 @@ class _BlockGrid:
     def march_all(self) -> None:
         keys = list(self.body_blocks)
         for i, key in enumerate(keys):
+            # A build asked to stop (the page's Stop) stops between blocks.
+            check_stop()
             report("contouring", i, len(keys))
             self.march(key)
         report("contouring", len(keys), len(keys))
@@ -1803,6 +1805,7 @@ def unified_mesh(
             if np.all(wanted >= st.origin - 1e-9):
                 reuse = st
 
+    check_stop()
     report("building the field")
     grid = None
     if reuse is not None:
@@ -1835,6 +1838,7 @@ def unified_mesh(
         contoured = 0
         signatures = {}
         for i, key in enumerate(keys):
+            check_stop()
             report("contouring", i, len(keys))
             sig = signatures[key] = block_signature(grid, key)
             if sig is not None and reuse.signatures.get(key) == sig:
@@ -1903,6 +1907,7 @@ def unified_mesh(
             # mesh follows the order it is marched in.
             touched = list(affected)
             for i, key in enumerate(touched):
+                check_stop()
                 report("tying gaps", i, len(touched))
                 if (kept_ties is not None and changed is not None and key not in changed
                         and reuse is not None and key in reuse.final_tris):

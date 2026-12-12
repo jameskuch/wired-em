@@ -1322,8 +1322,9 @@ async def mesh_job_status(
 
 @router.delete("/mesh-jobs/{job_id}")
 def cancel_mesh_job(request: Request, job_id: str):
-    """Stop a queued job; a running build cannot be interrupted, and its
-    result lands in the mesh cache harmlessly."""
+    """Let go of a job: the last request waiting on it stops it, a queued one at
+    once and a running one at its next step (``MeshJobStore.cancel``), with
+    nothing of it cached."""
     return {"cancelled": request.app.state.mesh_jobs.cancel(job_id)}
 
 

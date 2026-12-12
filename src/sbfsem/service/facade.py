@@ -20,12 +20,14 @@ import itertools
 import logging
 import multiprocessing
 import os
+import tempfile
 import threading
 import time
 import uuid
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import wait as wait_futures
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -231,6 +233,30 @@ class BuildInterrupted(RuntimeError):
 #: and the pool breaks within a second of it, before or after this process has
 #: run its handler (``SbfsemService.note_stopping``).
 STOP_GRACE_S = 2.0
+
+#: How often a build waiting on its build process looks for a stop asked of it
+#: (the page's Stop, :func:`sbfsem.progress.check_stop`), in seconds.
+STOP_POLL_S = 0.25
+
+
+def _stop_file(token: str) -> str:
+    """Where a build process looks for a stop asked of its build: a file that
+    exists while the stop is asked, in the temporary directory the service and
+    its build processes share (the service's own under ``PrivateTmp``)."""
+    return os.path.join(tempfile.gettempdir(), f"sbfsem-stop-{token}")
+
+
+def _ask_stop(path: str, asked: bool) -> None:
+    """Make ``path`` say whether the build is asked to stop."""
+    try:
+        if asked:
+            Path(path).touch()
+        else:
+            Path(path).unlink(missing_ok=True)
+    except OSError as exc:
+        # The build then runs on to its end, as every build did before.
+        log.warning("could not %s a build's stop at %s: %s",
+                    "ask for" if asked else "withdraw", path, exc)
 
 
 #: The method names a build answers to, each as the name a mesh is cached under
@@ -641,7 +667,8 @@ def _child_warm() -> float | None:
 def _child_build(neuron: Neuron, method: str, smooth_iterations: int,
                  reduce_fraction: float, pixel_size_um: float, options: dict,
                  progress_token: str | None = None, grid_state: GridState | None = None,
-                 keep_grid: bool = False) -> tuple[Mesh, float | None, GridState | None]:
+                 keep_grid: bool = False,
+                 stop_path: str | None = None) -> tuple[Mesh, float | None, GridState | None]:
     """The pure geometry step, run inside a build-pool worker process.
 
     A throwaway offline service does the building: ``_build_mesh`` needs no
@@ -651,7 +678,10 @@ def _child_build(neuron: Neuron, method: str, smooth_iterations: int,
     holds after it (MB, :func:`~sbfsem.util.memory.resident_mb`), its heap
     trimmed first, which the parent replaces the pool by, and, with
     ``keep_grid``, the whole-cell grid the build left (built on ``grid_state``
-    when one is handed over: :class:`~sbfsem.geometry.unify.GridReuse`).
+    when one is handed over: :class:`~sbfsem.geometry.unify.GridReuse`).  With a
+    ``stop_path`` the build stops at its next step (:func:`sbfsem.progress.check_stop`)
+    once that file exists (:func:`_ask_stop`), and the stop travels back as
+    :class:`~sbfsem.progress.Stopped`.
     """
     _child_warm()
     listener = None
@@ -663,17 +693,18 @@ def _child_build(neuron: Neuron, method: str, smooth_iterations: int,
     try:
         try:
             reuse = GridReuse(state=grid_state, keep=True) if keep_grid else None
-            with progress.reporting(listener), grid_reuse(reuse):
+            stop = (lambda: os.path.exists(stop_path)) if stop_path is not None else None
+            with progress.reporting(listener), progress.stoppable(stop), grid_reuse(reuse):
                 assert _CHILD_SERVICE is not None
                 mesh = _CHILD_SERVICE._build_mesh(
                     neuron, method, smooth_iterations, reduce_fraction, pixel_size_um, options
                 )
-        except Exception as exc:
+        except (Exception, progress.Stopped) as exc:
             # A failed build can leave the worker as big as a finished one: the
             # parent reads this off the exception, which travels back pickled
             # with its attributes.
             trim_memory()
-            exc.held_mb = resident_mb()  # type: ignore[attr-defined]
+            exc.held_mb = resident_mb()  # type: ignore[union-attr]
             raise
         # What the build freed, back to the system before the worker is measured:
         # in the parent this ran after every build, and in a worker never.
@@ -1127,6 +1158,8 @@ class SbfsemService:
         listener = progress.current()
         token = uuid.uuid4().hex if listener is not None else None
         ended = threading.Event()
+        # Whoever can stop it (a mesh job, the page's Stop) is heard through a file.
+        stop_path = _stop_file(uuid.uuid4().hex) if progress.stop_installed() else None
         if token is not None and listener is not None:
             def relay(stage, done, total, _listener=listener):
                 if stage is None:
@@ -1138,7 +1171,7 @@ class SbfsemService:
             def hand_over(to: ProcessPoolExecutor):
                 return to.submit(_child_build, neuron, method, smooth_iterations,
                                  reduce_fraction, pixel_size_um, options, token,
-                                 reuse.state if reuse else None, reuse is not None)
+                                 reuse.state if reuse else None, reuse is not None, stop_path)
 
             try:
                 future = hand_over(pool)
@@ -1160,7 +1193,7 @@ class SbfsemService:
                 pool = fresh
                 future = hand_over(pool)
             try:
-                mesh, held_mb, grid_out = future.result()
+                mesh, held_mb, grid_out = self._await_build(future, stop_path)
             except BrokenProcessPool as exc:
                 # A worker died while this build was running: stopped with the
                 # service (a deploy or a restart stops the whole unit), or else
@@ -1183,9 +1216,10 @@ class SbfsemService:
                     "most likely ran out of memory). It has been restarted: ask again, "
                     "with a coarser setting if this is a large cell"
                 ) from exc
-            except Exception as exc:
+            except (Exception, progress.Stopped) as exc:
                 # A build that failed in the worker can leave it as big as one that
-                # finished; the worker says so on the exception (_child_build).
+                # finished, and so can one stopped; the worker says so on the
+                # exception (_child_build).
                 failed_mb = getattr(exc, "held_mb", None)
                 if failed_mb is not None and 0 < self._build_recycle_mb < failed_mb:
                     self._retire_pool(pool, failed_mb, neuron, method)
@@ -1199,6 +1233,30 @@ class SbfsemService:
         finally:
             if token is not None:
                 self._progress_listeners.pop(token, None)
+            if stop_path is not None:
+                _ask_stop(stop_path, False)
+
+    @staticmethod
+    def _await_build(future: Future, stop_path: str | None):
+        """The build process's answer to ``future``, passing on a stop asked meanwhile.
+
+        A stop asked of the build here (the job's test, :func:`progress.stop_requested`)
+        is handed to the build process by ``stop_path`` (:func:`_ask_stop`), and one
+        taken back (another request came to wait on the same surface) is withdrawn;
+        the process stops at its next step, MeshLab's solver child killed if it is
+        running, and the answer is then its :class:`~sbfsem.progress.Stopped`.
+        """
+        if stop_path is None:
+            return future.result()
+        told = False
+        while True:
+            done, _pending = wait_futures([future], timeout=STOP_POLL_S)
+            if done:
+                return future.result()
+            asked = progress.stop_requested()
+            if asked != told:
+                _ask_stop(stop_path, asked)
+                told = asked
 
     def _note_grid(self, neuron: Neuron, key: tuple | None, reuse: GridReuse | None,
                    state: GridState | None, mesh: Mesh, started: float) -> None:
@@ -3005,9 +3063,14 @@ class SbfsemService:
                     self._estimator.note_build(neuron, method, mesh.meta.get(CURVE_RASTER_META))
                     return mesh
             try:
-                mesh = self._run_build(
-                    neuron, method, smooth_iterations, reduce_fraction, pixel_size_um, options
-                )
+                # A stop asked of this build (the page's Stop) ends it only while no
+                # other request waits here for the same surface; a stop is not a
+                # failure to hand on to them (Stopped is no Exception), so the next
+                # in line builds it.  Nothing is cached until the build is whole.
+                with progress.unstoppable_while(lambda: flight[1] > 1):
+                    mesh = self._run_build(
+                        neuron, method, smooth_iterations, reduce_fraction, pixel_size_um, options
+                    )
             except Exception as exc:
                 flight[2] = exc
                 raise
@@ -3048,7 +3111,10 @@ class SbfsemService:
                 # Someone else is building it: the job's poll should not read
                 # as if nothing were happening.
                 progress.report(waiting)
-                flight[0].acquire()
+                # A request stopped while it waits leaves, and then no longer
+                # keeps the build it waited for going (render_mesh).
+                while not flight[0].acquire(timeout=STOP_POLL_S):
+                    progress.check_stop()
             try:
                 yield flight
             finally:
@@ -3068,11 +3134,14 @@ class SbfsemService:
             neuron, method, smooth_iterations, reduce_fraction, pixel_size_um, options)
         opts = self._mesh_options(**(options or {}))
         surface_um = float(opts["surface_smooth_um"])
+        # Between stages, a build asked to stop stops (the page's Stop).
+        progress.check_stop()
         if surface_um > 0 and not mesh.is_empty:
             # The finished surface alone, every annotation where it was drawn.
             progress.report("smoothing the surface")
             mesh = smooth_surface(mesh, *annotation_ground_truth(neuron), length_um=surface_um)
         if opts["meshlab"] != "none" and not mesh.is_empty:
+            progress.check_stop()
             progress.report("MeshLab remesh")
             mesh = meshlab.remesh(
                 mesh, str(opts["meshlab"]),
@@ -3117,8 +3186,10 @@ class SbfsemService:
             volume = self._curve_volume(neuron, pixel_size_um, avg_paths=avg_paths,
                                         bridge_um=bridge_um, link_bridge_um=link_bridge_um)
             if volume is not None:
+                progress.check_stop()
                 progress.report("contouring outlines")
             curve = self._contour_curve(volume, 0.0, avg_paths) if volume is not None else None
+            progress.check_stop()
             discs = _disc_subset(neuron)
             if discs is not None and volume is not None and curve is not None \
                     and not curve.is_empty and opts["pathway"] in HYBRID_ONE_FIELD:
@@ -3142,6 +3213,7 @@ class SbfsemService:
                     extra_faces=curve_faces, max_auto_um=pixel_size_um,
                 )
                 if volume.labels is not None and not mesh.is_empty:
+                    progress.check_stop()
                     progress.report("averaging the surface")
                     mesh = polish_curve_mesh(mesh, volume, discs=0.0, paths_um=avg_paths)
                 if not mesh.is_empty and raster is not None:
@@ -3202,6 +3274,7 @@ class SbfsemService:
             link_bridge_um=link_bridge_um, depth_um=depth_um)
         if not annotations:
             return None
+        progress.check_stop()
         progress.report("rasterizing outlines")
         return build_curve_volume(
             annotations,
@@ -3248,11 +3321,13 @@ class SbfsemService:
         blocks: dict | None = {} if tie_um > 0 else None
         mesh = curve_volume_to_mesh(volume, cache=blocks)
         if tie_um > 0 and not mesh.is_empty:
+            progress.check_stop()
             progress.report("joining bodies")
             mesh, ties = tie_bodies(volume, mesh, tie_um, cache=blocks)
             if ties:
                 mesh.meta["curve_ties"] = ties
         if volume.labels is not None and not mesh.is_empty:
+            progress.check_stop()
             progress.report("averaging the surface")
             mesh = polish_curve_mesh(mesh, volume, discs=avg_discs, paths_um=avg_paths)
         if not mesh.is_empty and volume.exposed is not None:
@@ -3272,6 +3347,7 @@ class SbfsemService:
                                     link_bridge_um=link_bridge_um, depth_um=depth_um)
         if volume is None:
             return EMPTY_MESH
+        progress.check_stop()
         progress.report("contouring outlines")
         mesh = self._contour_curve(volume, avg_discs, avg_paths, tie_um)
         if depth_um > 0:
@@ -3307,12 +3383,14 @@ class SbfsemService:
         face_cap = int(opts["poisson_faces"])
         plan = plan_detail(annotations, dz, float(opts["poisson_um"]),
                            raw_budget=poisson_raw_budget(face_cap))
+        progress.check_stop()
         progress.report("sampling the annotations")
         lateral = lateral_points(annotations, dz, min(plan.detail_um, dz))
         pixel = max(self.POISSON_CAP_PIXELS_PER_DETAIL * plan.detail_um,
                     self.POISSON_CAP_MIN_PIXEL_UM)
         volume = None
         for _ in range(6):
+            progress.check_stop()
             try:
                 volume = build_curve_volume(annotations, volume_scale=neuron.volume_scale,
                                             pixel_size_um=pixel, **how)
@@ -3323,11 +3401,15 @@ class SbfsemService:
                 pixel *= 2.0
         caps = cap_points(volume) if volume is not None else OrientedPoints.empty()
         del volume
+        # The solve is most of the build (c8232: 17 of 21 s); MeshLab's child is
+        # killed when a stop is asked while it runs (meshlab._child).
+        progress.check_stop()
         progress.report("solving the screened Poisson equation")
         mesh = reconstruct(OrientedPoints.join([lateral, caps]), plan.detail_um,
                            point_weight=float(opts["poisson_weight"]))
         del lateral, caps
         if face_cap > 0 and len(mesh.faces) > face_cap:
+            progress.check_stop()
             progress.report("decimating")
             mesh = mesh.decimate(face_cap / len(mesh.faces))
         mesh.meta.update({"poisson_detail_um": plan.detail_um, "poisson_reason": plan.reason,
@@ -3345,6 +3427,7 @@ class SbfsemService:
         if avg > 0:
             # Smooth discs: each disc averaged with its neighbors along its
             # chain of links before the tubes are built (_averaged_discs).
+            progress.check_stop()
             progress.report("averaging discs")
             neuron = _averaged_discs(neuron, avg)
         return cylinder_render(

@@ -1878,9 +1878,10 @@ start, and every cell of the load that is not drawn yet — still fetching its
 annotations, or queued or building on the server — is dropped from the list
 as its ✕ would drop it, and its queued build is cancelled. Cells already on
 screen stay, and so does any cell that was in the list before the load
-began. A build the server has already started cannot be interrupted; it
-finishes in the background and its surface is kept, so loading that cell
-again later is instant. The strip then reads `Stopped · 37 of 207 cells
+began. A build the server has already started stops too, at its next step
+(within about a second for a Voxel remesh; a Screened Poisson solve is ended
+at once), and nothing of it is kept; a build that another tab or window is
+waiting for keeps going for that one. The strip then reads `Stopped · 37 of 207 cells
 loaded`. Ids that do not
 exist in the chosen volume are named in the status line and the rest still
 load. Two hundred cells per request is the cap. Built

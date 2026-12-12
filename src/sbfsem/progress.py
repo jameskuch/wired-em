@@ -12,11 +12,14 @@ has its own and concurrent builds never hear each other.  A build that runs
 in a worker process installs a listener there that forwards to the parent
 (``sbfsem.service.facade``).
 
-Work that runs for many minutes in steps (Render compare's report) can also be
-stopped between its steps: the job installs a test with :func:`stoppable`, and
-the work calls :func:`check_stop` where stopping is safe.  With nothing
-installed :func:`check_stop` does nothing, so a build that never asks is never
-interrupted.
+Work that runs for many minutes in steps (a mesh build, Render compare's
+report) can also be stopped between its steps: the job installs a test with
+:func:`stoppable`, and the work calls :func:`check_stop` where stopping is safe
+(a build: between its stages and its blocks).  With nothing installed
+:func:`check_stop` does nothing, so the library, its parity tests and a build
+nobody can stop are never interrupted.  A build in a worker process is told by
+the facade, which turns the job's test into one the worker can read.  A build
+another request is waiting on keeps going (:func:`unstoppable_while`).
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 
 __all__ = ["Listener", "Stopped", "Throttle", "check_stop", "current", "prefixed", "report",
-           "reporting", "stoppable"]
+           "reporting", "stop_installed", "stop_requested", "stoppable", "unstoppable_while"]
 
 #: ``listener(stage, done, total)``; ``done``/``total`` are ``None`` for a
 #: stage without a count.
@@ -39,8 +42,14 @@ _listener: ContextVar[Listener | None] = ContextVar("sbfsem_progress", default=N
 _stop: ContextVar[Callable[[], bool] | None] = ContextVar("sbfsem_stop", default=None)
 
 
-class Stopped(Exception):
-    """The work was asked to stop, and :func:`check_stop` stopped it between steps."""
+class Stopped(BaseException):
+    """The work was asked to stop, and :func:`check_stop` stopped it between steps.
+
+    A ``BaseException``, as ``KeyboardInterrupt`` and asyncio's ``CancelledError``
+    are: a stop is not a failure of the work, and an ``except Exception`` on the
+    way out (a fallback, a "carry on without this step") must not take it for one
+    and finish the build without the step, to be cached as if it were whole.
+    """
 
 
 def report(stage: str, done: int | None = None, total: int | None = None) -> None:
@@ -77,22 +86,55 @@ def stoppable(stop: Callable[[], bool] | None) -> Iterator[None]:
         _stop.reset(token)
 
 
-def check_stop() -> None:
-    """Raise :class:`Stopped` when the work here was asked to stop.
+def stop_installed() -> bool:
+    """Whether anybody can stop the work here (a test is installed)."""
+    return _stop.get() is not None
 
-    Called between the steps of long work, where nothing is left half done; a
-    test that itself fails is taken as "carry on" (stopping must never break
+
+def stop_requested() -> bool:
+    """Whether the work here has been asked to stop, without stopping it.
+
+    A test that itself fails is taken as "carry on" (stopping must never break
     the work it guards).
     """
     stop = _stop.get()
     if stop is None:
-        return
+        return False
     try:
-        asked = bool(stop())
+        return bool(stop())
     except Exception:  # noqa: BLE001 - see the docstring
-        return
-    if asked:
+        return False
+
+
+def check_stop() -> None:
+    """Raise :class:`Stopped` when the work here was asked to stop.
+
+    Called between the steps of long work, where nothing is left half done.
+    """
+    if stop_requested():
         raise Stopped("stopped")
+
+
+@contextmanager
+def unstoppable_while(busy: Callable[[], bool]) -> Iterator[None]:
+    """Honor a stop asked in this context only while ``busy()`` is false.
+
+    A build another request is waiting on (two jobs whose settings make the same
+    surface: one tab's render and another's measurement of it) is not one
+    request's to stop: it keeps going while ``busy()`` says somebody else waits,
+    and stops at its next step once nobody does.  With no test installed this
+    does nothing.
+    """
+    outer = _stop.get()
+    if outer is None:
+        yield
+        return
+
+    def stop() -> bool:
+        return not busy() and bool(outer())
+
+    with stoppable(stop):
+        yield
 
 
 @contextmanager

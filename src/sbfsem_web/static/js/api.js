@@ -578,9 +578,8 @@ function jobFailure(job, what) {
  * and would not come down.
  * `signal` (an AbortSignal) and `alive` (a function, consulted between
  * polls, before a resubmit and while a download arrives) both stop the follow,
- * and end a download in progress: a DELETE cancels a
- * still-queued job (a running one cannot be interrupted; its result lands in
- * the server cache so nothing is wasted) and the rejection carries
+ * and end a download in progress: a DELETE lets go of the job (the server stops
+ * it, queued or running, once no other request waits on it) and the rejection carries
  * `aborted: true`, so callers go quiet rather than announce an error the
  * user caused on purpose.  A signal that is already aborted sends nothing.
  *

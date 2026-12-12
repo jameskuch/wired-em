@@ -32,11 +32,16 @@ A poll may wait for the job to end (:meth:`MeshJobStore.wait`, the poll's
 the page hears of a finished build at once rather than at its next poll, and
 nothing holds a thread while it waits.
 
-A running build cannot be stopped (numpy cannot be interrupted, and its result
-lands in the cache harmlessly).  Work that runs for many minutes in steps -- a
-Render compare report (``kind="report"``, :data:`STOPPABLE_KINDS`) -- can: a
-cancel of the last request waiting on it asks it to stop, and it stops at its
-next :func:`sbfsem.progress.check_stop`, ending as ``cancelled``.
+A running job can be stopped (the page's Stop, a cell's ✕): a cancel of the last
+request waiting on it asks it to stop, and it stops at its next
+:func:`sbfsem.progress.check_stop`, ending as ``cancelled``.  A build stops
+between its stages and blocks (a Voxel remesh within about a second, Inferior
+c1178 on a Mac), in its build process too (the facade passes the stop on), and a
+Screened Poisson or MeshLab build kills the solver's child process; nothing of a
+stopped build is cached.  Until 2.56.4 a running build could not be stopped: on
+2026-12-12 Screened Poisson builds the page had let go of ran for 20 minutes and
+kept the server's four cores busy.  Work between its steps runs on (numpy cannot
+be interrupted), and a build another request is waiting on keeps going.
 """
 
 from __future__ import annotations
@@ -79,8 +84,8 @@ def _env_int(name: str, default: int) -> int:
 DEFAULT_WORKERS = _env_int("SBFSEM_MESH_WORKERS", 1)
 
 #: The kinds of job a cancel stops while it runs (between its steps, see the
-#: module docstring); every other kind runs to its end once started.
-STOPPABLE_KINDS = frozenset({"report"})
+#: module docstring): every kind, since 2.56.4 (only ``report`` before).
+STOPPABLE_KINDS = frozenset({"mesh", "grid", "deviation", "diff", "report"})
 
 #: Peak resident memory the running builds may add up to, in MB.  The default is
 #: for a small machine (a 3.8 GB box with MemoryHigh 2600 MB and ~600 MB idle
@@ -183,7 +188,11 @@ class MeshJobStore:
         """Start a build, or return the live/finished job for the same request.
 
         A job that errored or was cancelled does not block a retry: only
-        queued, running, and successfully finished jobs are shared.
+        queued, running, and successfully finished jobs are shared.  Nor does a
+        running one asked to stop (the page's Stop, then the same render asked for
+        again): the new job waits for the same surface in the facade, where the
+        build it waits on is no longer stopped (``unstoppable_while``), or builds it
+        if that one stopped first.
         ``weight_mb`` is the build's estimated peak memory; the gate holds it
         until it fits beside what is already running (a build heavier than
         the whole budget still runs -- alone).
@@ -193,7 +202,8 @@ class MeshJobStore:
             existing_id = self._by_key.get(key)
             if existing_id is not None:
                 existing = self._jobs.get(existing_id)
-                if existing is not None and existing.status in ("queued", "running", "done"):
+                if existing is not None and existing.status in ("queued", "running", "done") \
+                        and not existing.stop_asked:
                     if existing.status != "done":
                         existing.waiters += 1
                     return existing
@@ -352,14 +362,14 @@ class MeshJobStore:
         return job.ended
 
     def cancel(self, job_id: str) -> bool:
-        """Let go of a job; stop it if it has not started and nobody else waits.
+        """Let go of a job; stop it when nobody else waits on it.
 
-        A running numpy build cannot be interrupted, and its result is cached
-        harmlessly anyway; a running job of a :data:`STOPPABLE_KINDS` kind is
-        asked to stop at its next step.  A build two requests joined (two tabs, two people,
-        the same surface) used to be stopped by the first one's cancel -- a
-        cell unloaded in one tab left the other with no surface and no error;
-        now it is stopped only by the last.
+        A queued job is cancelled at once; a running one of a
+        :data:`STOPPABLE_KINDS` kind (every kind) is asked to stop at its next step
+        (:func:`sbfsem.progress.check_stop`).  A build two requests joined (two
+        tabs, two people, the same surface) used to be stopped by the first one's
+        cancel -- a cell unloaded in one tab left the other with no surface and no
+        error; now it is stopped only by the last.
         """
         with self._lock:
             job = self._jobs.get(job_id)
@@ -368,6 +378,9 @@ class MeshJobStore:
                 job.waiters -= 1
                 if job.waiters > 0:
                     return False
+                if not job.stop_asked:
+                    log.info("%s job %s (%s) asked to stop after %.0f s, during %r", job.kind,
+                             job.id, job.label or "-", job.seconds, job.stage)
                 job.stop_asked = True
                 return True
             if job is not None and job.status == "queued":

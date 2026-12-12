@@ -17,7 +17,7 @@ import numpy as np
 from scipy.ndimage import uniform_filter, zoom
 from skimage.measure import marching_cubes
 
-from ..progress import report
+from ..progress import check_stop, report
 from .mesh import EMPTY_MESH, Mesh, concatenate
 
 log = logging.getLogger(__name__)
@@ -194,6 +194,8 @@ def _contour_run(curve_volume, start: int, stop: int, blocks: np.ndarray, *, spa
     progress = progress if progress is not None else [0, len(blocks)]
     pieces = []
     for b in blocks:
+        # A build asked to stop (the page's Stop) stops between blocks.
+        check_stop()
         report("contouring outlines", progress[0], progress[1])
         progress[0] += 1
         key = (start, int(b[0]), int(b[1]), int(b[2]))

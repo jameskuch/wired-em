@@ -8,12 +8,15 @@ lengths are known.
 
 from __future__ import annotations
 
-import subprocess
+import os
 import sys
+import threading
+import time
 
 import numpy as np
 import pytest
 
+from sbfsem import progress
 from sbfsem.geometry import meshlab
 from sbfsem.geometry.primitives import sphere
 
@@ -48,28 +51,66 @@ def test_without_the_extra_it_says_how_to_get_it(monkeypatch):
     assert issubclass(meshlab.MeshlabUnavailable, ValueError)
 
 
-def test_a_failed_or_silent_child_is_an_error_not_a_mesh(monkeypatch):
+def _child_that(monkeypatch, script: str) -> None:
+    """MeshLab's child replaced by a Python one running ``script``."""
     monkeypatch.setattr(meshlab, "available", lambda: True)
+    monkeypatch.setattr(meshlab, "_worker_command", lambda: [sys.executable, "-c", script])
+
+
+def test_a_failed_or_silent_child_is_an_error_not_a_mesh(monkeypatch):
     ball = sphere(1.0, divisions=8)
-
-    def crashed(*args, **kwargs):
-        return subprocess.CompletedProcess(args, 139, b"", b"first line\nSegmentation fault\n")
-
-    monkeypatch.setattr(subprocess, "run", crashed)
+    _child_that(monkeypatch, "import sys; sys.stdin.buffer.read(); "
+                "sys.stderr.write('first line\\nSegmentation fault\\n'); sys.exit(139)")
     with pytest.raises(meshlab.MeshlabError, match="exit 139.*Segmentation fault"):
         meshlab.remesh(ball, "qem")
 
-    monkeypatch.setattr(subprocess, "run",
-                        lambda *a, **k: subprocess.CompletedProcess(a, 0, b"not an npz", b""))
+    _child_that(monkeypatch, "import sys; sys.stdin.buffer.read(); sys.stdout.write('not an npz')")
     with pytest.raises(meshlab.MeshlabError, match="returned no mesh"):
         meshlab.remesh(ball, "qem")
 
-    def hung(*args, **kwargs):
-        raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+    _child_that(monkeypatch, "import time; time.sleep(60)")
+    started = time.monotonic()
+    with pytest.raises(meshlab.MeshlabError, match="did not finish in 1 s"):
+        meshlab.remesh(ball, "qem", timeout_s=1)
+    assert time.monotonic() - started < 5
 
-    monkeypatch.setattr(subprocess, "run", hung)
-    with pytest.raises(meshlab.MeshlabError, match="did not finish in 5 s"):
-        meshlab.remesh(ball, "qem", timeout_s=5)
+
+def test_the_child_gets_all_its_input_and_gives_back_all_its_output(monkeypatch):
+    """The pipes are fed and drained while the build looks for a stop: 40 MB each
+    way (more than any pipe holds), checked a quarter of a second at a time."""
+    monkeypatch.setattr(meshlab, "STOP_POLL_S", 0.01)
+    data = np.random.default_rng(0).bytes(40_000_000)
+    with progress.stoppable(lambda: False):
+        code, out, err = meshlab._child(
+            [sys.executable, "-c", "import sys; d = sys.stdin.buffer.read(); "
+             "sys.stdout.buffer.write(d[::-1]); sys.stderr.write(str(len(d)))"],
+            data, "echo", 60.0)
+    assert code == 0 and out == data[::-1] and err == b"40000000"
+
+
+def test_a_stop_kills_the_child_and_says_stopped(monkeypatch, tmp_path):
+    """The page's Stop ends a Screened Poisson solve at once: its child is killed
+    within a poll, not left to run to its end (20 minutes on 2026-12-12)."""
+    monkeypatch.setattr(meshlab, "STOP_POLL_S", 0.05)
+    pid_file = tmp_path / "pid"
+    _child_that(monkeypatch, "import os, sys, time; "
+                f"open({str(pid_file)!r}, 'w').write(str(os.getpid())); time.sleep(60)")
+    asked = threading.Event()
+    threading.Timer(0.5, asked.set).start()
+    started = time.monotonic()
+    with progress.stoppable(asked.is_set), pytest.raises(progress.Stopped):
+        meshlab.remesh(sphere(1.0, divisions=8), "qem")
+    assert time.monotonic() - started < 3
+    pid = int(pid_file.read_text())
+    with pytest.raises(ProcessLookupError):  # gone, and reaped
+        os.kill(pid, 0)
+
+
+def test_a_stop_is_no_meshlab_error():
+    """A stop is not a failure: nothing that catches errors (``except Exception``,
+    a MeshLab error turned into a 400) may take it for one."""
+    assert issubclass(progress.Stopped, BaseException)
+    assert not issubclass(progress.Stopped, Exception)
 
 
 def _edges(mesh):
