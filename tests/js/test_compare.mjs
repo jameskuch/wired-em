@@ -224,6 +224,20 @@ export class Renderer3D {
   setPoints(key, xyz, colors) {
     this.calls.push(['setPoints', key]); this.points.set(key, { visible: true }); this.pointColors.set(key, colors);
   }
+  // As the real one: four numbers a vertex, the count it was drawn with, else false.
+  recolorMesh(key, rgba) {
+    this.calls.push(['recolorMesh', key]);
+    const held = this.colors.get(key);
+    if (!held || held.length !== rgba.length || held.length % 4) return false;
+    this.colors.set(key, Float32Array.from(rgba));
+    return true;
+  }
+  recolorPoints(key, rgba) {
+    const held = this.pointColors.get(key);
+    if (!held || held.length !== rgba.length || held.length % 4) return false;
+    this.pointColors.set(key, Float32Array.from(rgba));
+    return true;
+  }
   removeDiscs(key) { this.calls.push(['removeDiscs', key]); }
   setDiscs(key, nodes, opts) { this.calls.push(['setDiscs', !!this.disposed, key]); this.discOpts.set(key, opts); }
   setSurface(key, on) { this.calls.push(['setSurface', key, !!on]); this.surfaces.set(key, !!on); }
@@ -3229,7 +3243,7 @@ test('the toolbar Error toggle paints every solid layer of every pane and half-t
   assert.equal(toggle.indeterminate, false);
 });
 
-test('the error map is red where the render is too big, blue where it is too small, faint gray where they agree', async () => {
+test('the error map is red where the render is too big, blue where it is too small, faint gray where they agree, the tolerance included', async () => {
   resetServer({ deviationScale: 0.3 });
   const { view } = makeView(1);
   const pane = view.panes[0];
@@ -3242,23 +3256,27 @@ test('the error map is red where the render is too big, blue where it is too sma
   const rgb = (buf, i) => Array.from(buf.slice(4 * i, 4 * i + 3));
   const alpha = (buf, i) => buf[4 * i + 3];
   const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
-  // +0.1 of 0.3: a third of the way from gray to red; 0: the ramp's gray; -0.3: full blue.
+  // The color starts past the tolerance, ±0.035 µm (2.72.0): +0.1 is (0.1 - 0.035) / (0.3 - 0.035)
+  // of the way from gray to red; 0: the ramp's gray; -0.3: full blue.
   const [gray, blue, red] = [[0.85, 0.87, 0.90], [0.23, 0.45, 0.92], [0.86, 0.22, 0.22]];
+  const past = (v, scale) => (Math.abs(v) - 0.035) / (scale - 0.035);
   assert.ok(near(rgb(colors, 1), gray), `on the annotations: ${rgb(colors, 1)}`);
   assert.ok(near(rgb(colors, 2), blue), `too small: ${rgb(colors, 2)}`);
-  assert.ok(near(rgb(colors, 0), gray.map((g, c) => g + (red[c] - g) / 3)), `too big: ${rgb(colors, 0)}`);
+  assert.ok(near(rgb(colors, 0), gray.map((g, c) => g + (red[c] - g) * past(0.1, 0.3))), `too big: ${rgb(colors, 0)}`);
   assert.ok(rgb(colors, 0)[0] > rgb(colors, 0)[2], 'red over blue');
-  // Faint where they agree (2.68.0: 0.125), solid from half the scale out, linear between.
+  // Faint where they agree (2.68.0: 0.125), solid from half way past the tolerance, linear between.
   assert.ok(Math.abs(alpha(colors, 1) - 0.125) < 1e-6, `on the annotations: ${alpha(colors, 1)}`);
   assert.equal(alpha(colors, 2), 1);
-  assert.ok(Math.abs(alpha(colors, 0) - (0.125 + 0.875 * (1 / 3) / 0.5)) < 1e-6, `a third: ${alpha(colors, 0)}`);
+  assert.ok(Math.abs(alpha(colors, 0) - (0.125 + 0.875 * past(0.1, 0.3) / 0.5)) < 1e-6, `+0.1: ${alpha(colors, 0)}`);
   // The rim point the render does not enclose is blue, with its opacity too.
   const rim = pane.renderer.pointColors.get(layer.key);
   assert.equal(rim.length % 4, 0);
   assert.ok(rim[2] > rim[0], `a rim the surface stops short of is blue: ${Array.from(rim)}`);
   // The legend: blue to red about 0, faint in the middle, the shares on each side, the scale both ways.
   const refs = layer.legendRefs;
-  assert.equal(layer.legend.children[0].style.background, ep.SIGNED_FAINT_GRADIENT);
+  assert.equal(layer.legend.children[0].style.background, ep.signedFaintGradient(0.3, { tolerance: 0.035 }));
+  assert.equal(refs.hide.out.textContent, 'off');
+  assert.equal(refs.hide.slider.value, '0');
   assert.equal(refs.left.textContent, '−0.30');
   assert.equal(refs.pin.value, '0.30');
   assert.match(refs.middle.textContent, /too small · 0 · too big/);
@@ -3270,7 +3288,69 @@ test('the error map is red where the render is too big, blue where it is too sma
   refs.pin.fire('change');
   assert.equal(view._errorScale(), 0.6);
   assert.equal(refs.left.textContent, '−0.60');
-  assert.ok(near(rgb(pane.renderer.colors.get(layer.key), 2), gray.map((g, c) => g + (blue[c] - g) / 2)));
+  assert.ok(near(rgb(pane.renderer.colors.get(layer.key), 2), gray.map((g, c) => g + (blue[c] - g) * past(-0.3, 0.6))));
+});
+
+test('Hide within: what is nearer than the threshold becomes a ghost in every error layer, in place, and is kept', async () => {
+  resetServer({ deviationScale: 0.3 });
+  const { view } = makeView(2);
+  await view.build(record);
+  tick(view, 0);
+  tick(view, 1);
+  await idle(view);
+  const layers = view.panes.map((p) => p.layers[0]);
+  assert.ok(layers.every((l) => l.legendRefs?.hide), 'a map by side has the slider');
+  const meshes = layers.map((l) => l.pane.renderer.calls.filter((c) => c[0] === 'setMesh').length);
+  // The slider is in steps of the scale: 40 of 200 is 0.06 µm.
+  const { slider, out, row } = layers[0].legendRefs.hide;
+  slider.value = '40';
+  slider.fire('input');
+  assert.ok(Math.abs(view.errorThreshold - 0.06) < 1e-9);
+  for (const layer of layers) {
+    const r = layer.pane.renderer;
+    const colors = r.colors.get(layer.key);
+    // +0.1 and -0.3 are past it; 0 is under it: the ghost.
+    assert.ok(Math.abs(colors[4 * 1 + 3] - ep.HIDDEN_OPACITY) < 1e-6, `0 is a ghost: ${colors[7]}`);
+    assert.equal(colors[4 * 2 + 3], 1);
+    assert.ok(colors[3] > ep.HIDDEN_OPACITY);
+    // Rewritten in place: no mesh was drawn again.
+    assert.equal(r.calls.filter((c) => c[0] === 'recolorMesh').length, 1);
+    assert.equal(layer.legendRefs.hide.out.textContent, '0.060 µm');
+    assert.equal(layer.legendRefs.bar.style.background,
+      ep.signedFaintGradient(0.3, { tolerance: 0.035, threshold: 0.06 }));
+  }
+  assert.deepEqual(layers.map((l) => l.pane.renderer.calls.filter((c) => c[0] === 'setMesh').length), meshes);
+  assert.ok(row.classList.contains('on'));
+  assert.equal(layers[1].legendRefs.hide.slider.value, '40', 'every legend follows');
+  // A pinned scale keeps the microns: the slider moves, the ghost does not.
+  layers[0].legendRefs.pin.value = '0.6';
+  layers[0].legendRefs.pin.fire('change');
+  assert.ok(Math.abs(view.errorThreshold - 0.06) < 1e-9);
+  assert.equal(slider.value, '20');
+  // Kept with the other settings, and put back.
+  assert.equal(view.settings().errorThreshold, 0.06);
+  // Kept to the nanometer: 7 of 200 of 0.6 µm is 0.021 µm, not 0.020999….
+  slider.value = '7';
+  slider.fire('input');
+  assert.equal(view.errorThreshold, 0.021);
+  slider.value = '20';
+  slider.fire('input');
+  const again = makeView(2).view;
+  assert.equal(again.applySettings(view.settings()), true);
+  assert.equal(again.errorThreshold, 0.06);
+  // Back to the left: nothing hidden.
+  slider.value = '0';
+  slider.fire('input');
+  assert.equal(view.errorThreshold, 0);
+  assert.equal(out.textContent, 'off');
+  assert.ok(Math.abs(layers[0].pane.renderer.colors.get(layers[0].key)[7] - 0.125) < 1e-6);
+  // A renderer that cannot rewrite the colors in place draws the map again.
+  const drawn = layers[0].pane.renderer.calls.filter((c) => c[0] === 'setMesh').length;
+  layers[0].pane.renderer.recolorMesh = () => false;
+  slider.value = '100';
+  slider.fire('input');
+  assert.equal(layers[0].pane.renderer.calls.filter((c) => c[0] === 'setMesh').length, drawn + 1);
+  assert.ok(Math.abs(layers[0].pane.renderer.colors.get(layers[0].key)[7] - ep.HIDDEN_OPACITY) < 1e-6);
 });
 
 test('an error map from a server without its sides keeps the gray-to-red ramp', async () => {

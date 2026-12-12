@@ -2219,6 +2219,30 @@ export class Renderer3D {
   }
 
   /**
+   * New colors with an opacity (four numbers a vertex) for a surface setMesh drew with
+   * them, written into its color buffer where it is: the surface, its faint wash and its
+   * wireframe share the buffer, so dragging the error map's threshold (2.72.0) builds
+   * nothing.  False, and nothing changed, when the surface was not drawn so (no such key,
+   * three numbers a vertex, another vertex count): the caller draws it again.
+   */
+  recolorMesh(key, rgba) {
+    const attr = this._meshPart(key, 'surface')?.geometry.getAttribute('color');
+    if (!attr || attr.itemSize !== 4 || !rgba || rgba.length !== attr.count * 4) return false;
+    attr.array.set(rgba);
+    attr.needsUpdate = true;
+    return true;
+  }
+
+  /** As recolorMesh, for the points setPoints drew with an opacity: false when they were not. */
+  recolorPoints(key, rgba) {
+    const attr = this.points.get(key)?.geometry.getAttribute('color');
+    if (!attr || attr.itemSize !== 4 || !rgba || rgba.length !== attr.count * 4) return false;
+    attr.array.set(rgba);
+    attr.needsUpdate = true;
+    return true;
+  }
+
+  /**
    * Where a surface layer sits in the draw order, so two surfaces of one cell
    * keep their order as the camera turns.  three.js sorts the translucent
    * objects by the depth of each geometry's bounding-sphere center, so two

@@ -1860,7 +1860,8 @@ table.rep-matrix tbody tr:hover { background: none; }
   display: block; font-size: 11px; color: var(--muted);
 }
 .legend-section:not(.lead) .diff-bar,
-.legend-section:not(.lead) .diff-labels { display: none; }
+.legend-section:not(.lead) .diff-labels,
+.legend-section:not(.lead) .error-threshold { display: none; }
 /* The difference pane's scale bar and honest numbers. */
 .compare-legend {
   position: absolute; left: 8px; right: 8px; bottom: 6px;
@@ -1881,6 +1882,18 @@ table.rep-matrix tbody tr:hover { background: none; }
   font-family: var(--mono); margin-top: 1px;
 }
 .diff-stats { margin-top: 2px; font-family: var(--mono); color: #b8c2cd; white-space: pre-line; }
+/* The error map's Hide within (2.72.0): only the slider takes the pointer, so a drag beside it orbits. */
+.error-threshold {
+  display: flex; align-items: center; gap: 6px; margin-top: 2px;
+  font-family: var(--mono); color: #b8c2cd;
+}
+.error-threshold.on { color: #dfe5ec; }
+.error-threshold input[type="range"] {
+  flex: 0 1 180px; min-width: 60px; height: 14px; margin: 0;
+  pointer-events: auto; accent-color: #9aa6b2; cursor: pointer;
+}
+.error-threshold.on input[type="range"] { accent-color: #dfe5ec; }
+.error-threshold output { min-width: 60px; }
 .muted.error { color: var(--danger); }
 
 /* -- Job card and banner (jobcard.js) --------------------------------------- */

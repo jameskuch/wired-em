@@ -3063,6 +3063,86 @@ def compareoptions(c: Chrome, r: Report, ctx):
     boot(c, ctx.url)            # a clean page for the next section
 
 
+def errorthreshold(c: Chrome, r: Report, ctx):
+    r.start('compare: the error map past the tolerance, and Hide within dragged with a real mouse (2.72.0)')
+    boot(c, ctx.url)
+    c.emulate('mac', 1440, 900)
+    key = load(c, ctx.cell)
+    _compare_tab(c, 2)
+    js(c, """(() => { const p = document.getElementById('compare-cell'); p.value = %s;
+        p.dispatchEvent(new Event('change', { bubbles: true })); })()""" % json.dumps(key))
+    for pane, tech in ((0, 'original'), (1, 'voxel2')):
+        js(c, """(() => { const t = %s.panes[%d].techSelect; t.value = '%s';
+            t.dispatchEvent(new Event('change', { bubbles: true })); })()""" % (COMPARE, pane, tech))
+    js(c, f'{COMPARE}.setErrorAll(true)')
+    _click_js(c, "document.getElementById('compare-build')")
+    measured = c.wait_for(f"{COMPARE}.panes.every((p) => p.layers[0].deviation && p.layers[0].legendRefs?.hide)"
+                          f" && !{COMPARE}.running", 300)
+    c.settle(2)
+    # What the surface's color buffer holds on the GPU side: the opacity of every vertex.
+    alphas = f"""((i) => {{ const v = {COMPARE}, l = v.panes[i].layers[0]; let a = null;
+        l.pane.renderer.scene.traverse((o) => {{ if (o.userData.part === 'surface' && o.name !== undefined
+          && o.parent?.name === l.key) a = o.geometry.getAttribute('color'); }});
+        if (!a || a.itemSize !== 4) return null;
+        const s = l.deviation.vertex_signed_um, tol = l.deviation.signed.tolerance_um;
+        let within = 0, faint = 0, ghost = 0, n = a.count;
+        for (let k = 0; k < n; k += 1) {{
+          const al = a.array[4 * k + 3];
+          if (Math.abs(s[k]) <= tol) {{ within += 1; if (Math.abs(al - 0.125) < 1e-3) faint += 1; }}
+          if (Math.abs(al - 0.04) < 1e-3) ghost += 1;
+        }}
+        return {{ n, within, faint, ghost, tol }}; }})"""
+    got = js(c, f'{alphas}(0)')
+    r.check('measured, the surface is drawn with an opacity a vertex, and every vertex within the tolerance '
+            '(half the gap between annotated sections) is the faint gray, nothing a ghost',
+            measured and got and got['within'] > 0 and got['faint'] == got['within'] and got['ghost'] == 0, got)
+    camera = f'JSON.stringify({COMPARE}.panes[0].renderer.camera.position.toArray().map((x) => +x.toFixed(4)))'
+    before = js(c, camera)
+    # Which surface objects are drawn: a mesh drawn again is a new object with a new id.
+    surfaces = f"""{COMPARE}.panes.map((p) => {{ let id = null; p.renderer.scene.traverse((o) => {{
+        if (o.userData.part === 'surface' && o.parent?.name === p.layers[0].key) id = o.uuid; }}); return id; }})"""
+    meshes = js(c, surfaces)
+    slider = f'{COMPARE}.panes[0].layers[0].legendRefs.hide.slider'
+    box = js(c, f"(() => {{ const b = {slider}.getBoundingClientRect(); return [b.left, b.right, b.top + b.height / 2]; }})()")
+    x0, x1, y = box[0] + 4, box[0] + (box[1] - box[0]) * 0.4, box[2]
+    mouse = lambda kind, x, yy, b, **k: c.send(  # noqa: E731
+        'Input.dispatchMouseEvent', type=kind, x=x, y=yy, button='left', buttons=b, **k)
+    mouse('mouseMoved', x0, y, 0)
+    mouse('mousePressed', x0, y, 1, clickCount=1)
+    for k in range(1, 13):
+        mouse('mouseMoved', x0 + (x1 - x0) * k / 12, y, 1)
+        time.sleep(0.02)
+    mouse('mouseReleased', x1, y, 0, clickCount=1)
+    c.settle(2)
+    # The settings are kept 400 ms after the last change.
+    c.wait_for(f"""(() => {{ try {{ return Object.values(JSON.parse(localStorage.getItem('sbfsem:compare-settings')))
+        .some((s) => s.errorThreshold === {COMPARE}.errorThreshold); }} catch (e) {{ return false; }} }})()""", 5)
+    state = js(c, f"""(() => {{ const v = {COMPARE}; return {{ thr: v.errorThreshold,
+        outs: v.panes.map((p) => p.layers[0].legendRefs.hide.out.textContent),
+        bar: v.panes[0].layers[0].legendRefs.bar.style.background.includes('0.04)'),
+        kept: (() => {{ try {{ const all = JSON.parse(localStorage.getItem('sbfsem:compare-settings'));
+          return Object.values(all).find((s) => s.errorThreshold === v.errorThreshold)?.errorThreshold ?? 0; }}
+          catch (e) {{ return null; }} }})() }}; }})()""")
+    after = js(c, f'{alphas}(0)')
+    other = js(c, f'{alphas}(1)')
+    r.check('dragging Hide within sets a threshold, shown in both panes\' legends, the bar ghosted between its '
+            'sharp edges, and kept for the next visit',
+            state['thr'] > 0.01 and len(set(state['outs'])) == 1 and state['outs'][0].endswith(' µm')
+            and state['bar'] and abs((state['kept'] or 0) - state['thr']) < 1e-9, state)
+    r.check('the surfaces nearer than it are ghosts (0.04) in both panes, rewritten in place: no new objects, '
+            'and the drag did not turn the camera',
+            after and after['ghost'] > 0 and other and other['ghost'] > 0
+            and None not in meshes and js(c, surfaces) == meshes
+            and js(c, camera) == before, {'after': after, 'other': other})
+    # A reload puts the threshold back, and the next Compare paints with it.
+    boot(c, ctx.url, keep=True)
+    c.emulate('mac', 1440, 900)
+    back = c.wait_for(f'{COMPARE} && {COMPARE}.errorThreshold > 0', 20)
+    r.check('after a reload the threshold is as it was left', back
+            and abs(js(c, f'{COMPARE}.errorThreshold') - state['thr']) < 1e-9, js(c, f'{COMPARE}.errorThreshold'))
+    boot(c, ctx.url)            # a clean page for the next section
+
+
 def comparetoolbar(c: Chrome, r: Report, ctx):
     r.start('compare: the text under the grid does not resize it')
     samples: dict[tuple[int, str], dict] = {}
@@ -5818,6 +5898,7 @@ SECTIONS = {
     'compareconflicts': compareconflicts,
     'compare': compare, 'comparekeys': comparekeys, 'comparestate': comparestate, 'comparememory': comparememory,
     'compareoptions': compareoptions,
+    'errorthreshold': errorthreshold,
     'comparetoolbar': comparetoolbar,
     'helpmovie': helpmovie,
     'settings': settings,

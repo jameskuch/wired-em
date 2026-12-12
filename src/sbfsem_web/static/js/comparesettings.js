@@ -136,7 +136,7 @@ export function restoredLayer(raw, slot = 0) {
 /**
  * Kept settings made safe, or null when there are none to put back (nothing kept,
  * another version, no pane that holds a layer):
- * `{ panes: [{ layers, editing, shift, zRange }], sync, focus, errorScale, shift }`,
+ * `{ panes: [{ layers, editing, shift, zRange }], sync, focus, errorScale, errorThreshold, shift }`,
  * where `shift` is `{ display }` when the Position shift strip's settings were the
  * person's own, else null (the strip then starts from the compared cell's).  A
  * Difference is a pane's only layer, so a pane whose first layer is one keeps no
@@ -173,6 +173,7 @@ export function restoredSettings(raw) {
     sync: bool(raw.sync, true),
     focus: index(raw.focus, panes.length) ?? 0,
     errorScale: positive(raw.errorScale),
+    errorThreshold: positive(raw.errorThreshold) ?? 0,
     shift,
   };
 }

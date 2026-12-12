@@ -148,41 +148,130 @@ export function signedErrorColorAt(value, scale) {
  */
 export const AGREE_OPACITY = 0.125;
 export const SOLID_AT = 0.5;
+/**
+ * How opaque a vertex under the legend's threshold is drawn (2.72.0): a ghost, so
+ * the worst spots left keep their place on the cell.
+ */
+export const HIDDEN_OPACITY = 0.04;
 
-/** The map by side's opacity at a signed distance (NaN and the infinite are solid, as they are red). */
-export function signedErrorAlpha(value, scale) {
-  const t = Number.isNaN(value) ? Infinity : Math.abs(value / scale);
+/**
+ * The band of the map by side (2.72.0): `tol`, the error every render has (half the
+ * gap between annotated sections, the server's `tolerance_um`), within which a vertex
+ * agrees, and `span`, the distance from it to the scale over which the color runs.
+ * A scale inside the tolerance leaves a span of almost nothing: past the tolerance is
+ * then full red or full blue.
+ */
+function bandOf(scale, tolerance) {
+  const tol = Math.max(0, Number(tolerance) || 0);
+  return { tol, span: Math.max(scale - tol, scale * 1e-6, 1e-12) };
+}
+
+/**
+ * The map by side's opacity at a signed distance.  Within the tolerance it is
+ * `AGREE_OPACITY`; past it the opacity rises evenly to solid at `SOLID_AT` of the way
+ * from the tolerance to the scale.  Under a `threshold` (µm, 0 for none) it is
+ * `HIDDEN_OPACITY`.  NaN and the infinite are solid, as they are red.
+ */
+export function signedErrorAlpha(value, scale, { tolerance = 0, threshold = 0 } = {}) {
+  if (Number.isNaN(value)) return 1;
+  const a = Math.abs(value);
+  if (threshold > 0 && a < threshold) return HIDDEN_OPACITY;
+  const { tol, span } = bandOf(scale, tolerance);
+  const t = Math.max(0, a - tol) / span;
   if (!(t < SOLID_AT)) return 1;
   return AGREE_OPACITY + (1 - AGREE_OPACITY) * (t / SOLID_AT);
+}
+
+/** The map by side's color at a signed distance, past the tolerance: [r, g, b] in float64. */
+function signedRgb(value, scale, tolerance = 0) {
+  const [neg, mid, pos] = SIGNED_STOPS;
+  const { tol, span } = bandOf(scale, tolerance);
+  let t;
+  if (Number.isNaN(value)) t = 1;
+  else {
+    const past = Math.abs(value) - tol;
+    t = past > 0 ? Math.sign(value) * (past / span) : 0;
+  }
+  if (!(t <= 1)) t = 1; else if (t < -1) t = -1;
+  const end = t < 0 ? neg : pos;
+  const w = Math.abs(t);
+  return mid.map((m, c) => m + (end[c] - m) * w);
 }
 
 /**
  * `signedErrorColors` with each color's opacity: four numbers a vertex (sRGB 0..1
  * and alpha), the form `Renderer3D.setMesh({ vertexColors })` and `setPoints` draw
- * faint where alpha is under 1.
+ * faint where alpha is under 1.  With a `tolerance` the color starts past it (gray
+ * within it, full red or blue at the scale), so every color is error a perfect render
+ * would not show; a `threshold` draws everything nearer than it as a ghost.  Without
+ * either it is `signedErrorColors` exactly.
  */
-export function signedErrorPaint(values, scale, out = null) {
+export function signedErrorPaint(values, scale, out = null, { tolerance = 0, threshold = 0 } = {}) {
   const n = values.length;
   const rgba = out && out.length === n * 4 ? out : new Float32Array(n * 4);
-  const rgb = signedErrorColors(values, scale);
+  const [neg, mid, pos] = SIGNED_STOPS;
+  const { tol, span } = bandOf(scale, tolerance);
+  const opts = { tolerance: tol, threshold };
   for (let i = 0; i < n; i += 1) {
-    rgba[4 * i] = rgb[3 * i];
-    rgba[4 * i + 1] = rgb[3 * i + 1];
-    rgba[4 * i + 2] = rgb[3 * i + 2];
-    rgba[4 * i + 3] = signedErrorAlpha(values[i], scale);
+    const v = values[i];
+    let t;
+    if (Number.isNaN(v)) t = 1;
+    else if (tol > 0) {
+      const past = Math.abs(v) - tol;
+      t = past > 0 ? Math.sign(v) * (past / span) : 0;
+    } else t = v / scale;
+    if (!(t <= 1)) t = 1; else if (t < -1) t = -1;
+    const end = t < 0 ? neg : pos;
+    const w = Math.abs(t);
+    rgba[4 * i] = mid[0] + (end[0] - mid[0]) * w;
+    rgba[4 * i + 1] = mid[1] + (end[1] - mid[1]) * w;
+    rgba[4 * i + 2] = mid[2] + (end[2] - mid[2]) * w;
+    rgba[4 * i + 3] = signedErrorAlpha(v, scale, opts);
   }
   return rgba;
 }
 
-/** The map by side as its legend bar draws it: faint in the middle, solid from `SOLID_AT` out. */
-export const SIGNED_FAINT_GRADIENT = (() => {
-  const [neg, mid, pos] = SIGNED_STOPS;
-  const mix = (end) => mid.map((m, c) => m + (end[c] - m) * SOLID_AT);
-  const rgba = (rgb, a) => `rgba(${rgb.map((c) => Math.round(c * 255)).join(',')},${a})`;
-  const at = (1 - SOLID_AT) * 50;
-  return `linear-gradient(to right, ${rgba(neg, 1)} 0%, ${rgba(mix(neg), 1)} ${at}%, `
-    + `${rgba(mid, AGREE_OPACITY)} 50%, ${rgba(mix(pos), 1)} ${100 - at}%, ${rgba(pos, 1)} 100%)`;
-})();
+/**
+ * The map by side as its legend bar draws it, from -`scale` at the left to +`scale`
+ * at the right: faint in the middle, the tolerance's band faint and gray, solid from
+ * `SOLID_AT` of the way past it, and the threshold's band a ghost with sharp edges.
+ * Stops only where the color or the opacity bends, so the bar is the paint exactly.
+ */
+export function signedFaintGradient(scale = 1, { tolerance = 0, threshold = 0 } = {}) {
+  const s = scale > 0 ? scale : 1;
+  const { tol, span } = bandOf(s, tolerance);
+  const thr = Math.min(Math.max(0, Number(threshold) || 0), s);
+  const knees = [0, tol, tol + span * SOLID_AT, s].filter((d) => d <= s);
+  const side = [...new Set(knees)].sort((a, b) => a - b);
+  const at = [...side.slice(1).reverse().map((d) => -d), ...side];
+  const fmt = (x) => Number(x.toFixed(3));
+  const stop = (d, a) => {
+    const rgb = signedRgb(d, s, tol).map((c) => Math.round(c * 255)).join(',');
+    return `rgba(${rgb},${fmt(a)}) ${fmt(50 + 50 * d / s)}%`;
+  };
+  const stops = [];
+  const plain = (d) => signedErrorAlpha(d, s, { tolerance: tol });
+  for (let k = 0; k < at.length; k += 1) {
+    const d = at[k];
+    // The threshold's edges, where the ghost begins and ends: two stops at one place.
+    if (thr > 0 && k > 0 && at[k - 1] < -thr && d > -thr) {
+      stops.push(stop(-thr, plain(-thr)), stop(-thr, HIDDEN_OPACITY));
+    }
+    if (thr > 0 && k > 0 && at[k - 1] < thr && d >= thr) {
+      stops.push(stop(thr, HIDDEN_OPACITY), stop(thr, plain(thr)));
+      if (d === thr) continue;
+    }
+    if (thr > 0 && d === -thr) {
+      stops.push(stop(d, plain(d)), stop(d, HIDDEN_OPACITY));
+      continue;
+    }
+    stops.push(stop(d, thr > 0 && Math.abs(d) < thr ? HIDDEN_OPACITY : plain(d)));
+  }
+  return `linear-gradient(to right, ${stops.join(', ')})`;
+}
+
+/** The map by side's legend bar with neither a tolerance nor a threshold (2.68.0). */
+export const SIGNED_FAINT_GRADIENT = signedFaintGradient(1);
 
 // -- which part of the error: total, sideways or along Z ------------------------
 

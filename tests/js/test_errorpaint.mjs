@@ -537,6 +537,86 @@ test('the map by side is faint where it agrees: 0.125 at 0, solid from half the 
 });
 
 
+test('past the tolerance (2.72.0): gray and faint within it, the color and the opacity start at its edge', () => {
+  const tol = 0.035, scale = 0.3;
+  const opts = { tolerance: tol };
+  const close = (a, b) => Math.abs(a - b) < 1e-6;
+  const paint = (v, o = opts) => Array.from(P.signedErrorPaint([v], scale, null, o));
+  const [neg, mid, pos] = P.SIGNED_STOPS;
+  // Within it, either side, the edge included: the gray, at 0.125.
+  for (const v of [0, 0.01, -0.02, tol, -tol]) {
+    const c = paint(v);
+    assert.ok(mid.every((m, i) => close(c[i], m)), `${v} is gray: ${c}`);
+    assert.ok(close(c[3], P.AGREE_OPACITY), `${v} is faint`);
+  }
+  // Past it the ramp runs from its edge to the scale: half way is half red, and solid.
+  const half = tol + (scale - tol) / 2;
+  const c = paint(half);
+  assert.ok(pos.every((p, i) => close(c[i], mid[i] + (p - mid[i]) / 2)), `half way: ${c}`);
+  assert.equal(c[3], 1);
+  const quarter = paint(-(tol + (scale - tol) / 4));
+  assert.ok(neg.every((n, i) => close(quarter[i], mid[i] + (n - mid[i]) / 4)), `a quarter to blue: ${quarter}`);
+  assert.ok(close(quarter[3], P.AGREE_OPACITY + (1 - P.AGREE_OPACITY) * 0.5));
+  // The scale and past it: full; NaN: the worst, as before.
+  assert.ok(pos.every((p, i) => close(paint(scale)[i], p)));
+  assert.ok(neg.every((n, i) => close(paint(-9)[i], n)));
+  assert.ok(pos.every((p, i) => close(paint(NaN)[i], p)) && paint(NaN)[3] === 1);
+  // A scale inside the tolerance: past it is full color at once.
+  const tight = Array.from(P.signedErrorPaint([0.05, 0.02], 0.03, null, { tolerance: 0.04 }));
+  assert.ok(pos.every((p, i) => close(tight[i], p)) && tight[3] === 1);
+  assert.ok(mid.every((m, i) => close(tight[4 + i], m)));
+  // No tolerance: exactly 2.70.0's paint.
+  const values = [0, 0.05, -0.12, 0.3, NaN];
+  assert.deepEqual(Array.from(P.signedErrorPaint(values, scale, null, { tolerance: 0 })),
+    Array.from(P.signedErrorPaint(values, scale)));
+});
+
+test('the threshold: nearer than it is a ghost, its own value and beyond are drawn as they are', () => {
+  const o = { tolerance: 0.035, threshold: 0.1 };
+  const a = (v) => P.signedErrorAlpha(v, 0.3, o);
+  assert.equal(P.HIDDEN_OPACITY, 0.04);
+  for (const v of [0, 0.05, -0.0999]) assert.equal(a(v), P.HIDDEN_OPACITY, `${v} hidden`);
+  assert.equal(a(0.1), P.signedErrorAlpha(0.1, 0.3, { tolerance: 0.035 }), 'at the threshold: shown');
+  assert.equal(a(-0.3), 1);
+  assert.equal(a(NaN), 1, 'NaN is never hidden');
+  // The colors are the threshold's no business: only the opacity changes.
+  const values = [0, 0.05, -0.2, 0.25];
+  const shown = P.signedErrorPaint(values, 0.3, null, { tolerance: 0.035 });
+  const hid = P.signedErrorPaint(values, 0.3, null, o);
+  for (let i = 0; i < values.length; i += 1) {
+    assert.deepEqual(Array.from(hid.slice(4 * i, 4 * i + 3)), Array.from(shown.slice(4 * i, 4 * i + 3)));
+  }
+});
+
+test('the legend bar is the paint: each stop is the paint at its place, the threshold\'s edges sharp', () => {
+  const scale = 0.55;
+  for (const opts of [{}, { tolerance: 0.035 }, { tolerance: 0.035, threshold: 0.12 },
+    { tolerance: 0.035, threshold: 0.02 }, { tolerance: 0.6 }, { threshold: 0.55 }]) {
+    const bar = P.signedFaintGradient(scale, opts);
+    const stops = [...bar.matchAll(/rgba\((\d+),(\d+),(\d+),([\d.]+)\) ([\d.]+)%/g)]
+      .map((m) => ({ rgb: [m[1], m[2], m[3]].map(Number), a: Number(m[4]), at: Number(m[5]) }));
+    assert.ok(stops.length >= 3, bar);
+    assert.equal(stops[0].at, 0);
+    assert.equal(stops.at(-1).at, 100);
+    for (let k = 1; k < stops.length; k += 1) assert.ok(stops[k].at >= stops[k - 1].at, `in order: ${bar}`);
+    for (const st of stops) {
+      const d = (st.at - 50) / 50 * scale;
+      const paint = P.signedErrorPaint([d], scale, null, opts);
+      const rgb = Array.from(paint.slice(0, 3)).map((c) => Math.round(c * 255));
+      assert.ok(rgb.every((c, i) => Math.abs(c - st.rgb[i]) <= 1), `color at ${st.at}%: ${st.rgb} vs ${rgb}`);
+      // A sharp edge has both opacities at one place: one of them is the paint's.
+      const twins = stops.filter((o2) => o2.at === st.at).map((o2) => o2.a);
+      assert.ok(twins.some((x) => Math.abs(x - paint[3]) < 2e-3)
+        || Math.abs(Math.abs(d) - (opts.threshold ?? -1)) < 1e-6, `opacity at ${st.at}%: ${twins} vs ${paint[3]}`);
+    }
+  }
+  // Sharp at the threshold: two stops at ±0.12 µm, one a ghost.
+  const bar = P.signedFaintGradient(scale, { tolerance: 0.035, threshold: 0.12 });
+  const at = (50 + 50 * 0.12 / scale).toFixed(3).replace(/0+$/, '');
+  assert.equal(bar.split(`${at}%`).length - 1, 2, bar);
+  assert.match(bar, /,0\.04\) 50%/);
+});
+
 let failed = 0;
 for (const [name, fn] of cases) {
   try {

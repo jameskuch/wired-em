@@ -3669,11 +3669,28 @@ comes from instead of only comparing scores:
   surface. These are the *annotation→surface* half: a dropped disc, a body drawn
   too thin, a branch the render cut light up blue.
 
-Where they agree it is light gray and **faint** (since 2.70.0): 0.125 opaque at
-0, rising evenly to solid at half the scale, so the red and blue stand out and
-can be read through the surface that agrees, from any side; the rim points fade
-the same way. The color deepens to full red or full blue at the scale and
-beyond, and the legend's bar fades in its middle as the surface does. **All error layers share one scale**, so the same color means the same
+Where they agree it is light gray and **faint** (since 2.70.0): 0.125 opaque, so
+the red and blue stand out and can be read through the surface that agrees, from
+any side; the rim points fade the same way. **Within the tolerance it counts as
+agreeing** (since 2.72.0): ± half the gap between annotated sections (0.035 µm on
+a 70 nm volume, 0.045 µm on Inferior's 90 nm), the error a perfect render still
+shows between sections and the band the *within* share counts, is the faint gray
+whatever its side, and the color starts at its edge. Past it the color deepens to
+full red or full blue at the scale and beyond, and the opacity rises evenly to
+solid half way there, so every color on the surface is error a perfect render
+would not have. The legend's bar draws the same: faint in its middle, the
+tolerance's band included.
+
+**Hide within ±** (since 2.72.0), the slider under the color bar, keeps only the
+worst of the map: drag it right and the surface and rim points nearer the
+annotations than its value, on either side, become a ghost (0.04 opaque), so what
+is left in color is at least that far off, still in its place on the cell; the
+bar shows the hidden band as a dark gap with sharp edges. At the left it reads
+*off* and hides nothing. It is one setting for every error layer, in microns (a
+pinned scale moves the slider, not what it hides), changes the picture only (the
+numbers are always of the whole surface), and is kept with the rest of Render
+compare's settings. Dragging it rewrites the colors in place, so it follows the
+pointer on large surfaces too. **All error layers share one scale**, so the same color means the same
 microns in every layer: by default the largest 98th percentile among the
 measured layers; type a value into the box at the right end of the color bar to
 pin it (both ends follow, in every layer), clear it to go back to automatic. The

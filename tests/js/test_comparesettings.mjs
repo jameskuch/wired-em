@@ -75,7 +75,7 @@ test('kept settings round-trip through JSON', () => {
   const second = { ...voxel(), color: '#cc79a7', opacity: 0.3, annotations: true };
   const diff = { ...voxel(), tech: 'diff', a: 0, b: 2, scale: 0.4 };
   const raw = kept([[voxel(), second], [diff], [voxel()]], {
-    sync: false, focus: 2, errorScale: 0.75,
+    sync: false, focus: 2, errorScale: 0.75, errorThreshold: 0.06,
     shift: { display: { shiftPair: 'correction', shiftArrows: false } },
   });
   raw.panes[0].editing = 1;
@@ -94,6 +94,7 @@ test('kept settings round-trip through JSON', () => {
   assert.equal(back.sync, false);
   assert.equal(back.focus, 2);
   assert.equal(back.errorScale, 0.75);
+  assert.equal(back.errorThreshold, 0.06, 'the error map\'s Hide within (2.72.0)');
   assert.equal(back.shift.display.shiftArrows, false);
   assert.equal(back.shift.display.showShift, true, 'the strip draws the arrows it is set for');
 });
@@ -171,6 +172,10 @@ test('a Z range is put in order, junk is none, and so is a shift strip that was 
   assert.equal(cs.restoredSettings({ ...raw, shift: { display: 'x' } }).shift, null);
   assert.equal(cs.restoredSettings({ ...raw, sync: 'no', errorScale: 0 }).sync, true);
   assert.equal(cs.restoredSettings({ ...raw, errorScale: 0 }).errorScale, null);
+  // No threshold kept, or one that is not a positive number: nothing hidden.
+  for (const bad of [undefined, 0, -1, '0.1', NaN, null]) {
+    assert.equal(cs.restoredSettings({ ...raw, errorThreshold: bad }).errorThreshold, 0, String(bad));
+  }
 });
 
 test('the store keeps one entry per signed-in user, under one name the Settings tab lists', () => {

@@ -60,7 +60,7 @@ import {
   curvePixelSeed, techniqueDefaults, hybridPathwayFor, DEFAULT_RENDER,
 } from './renderoptions.js';
 import { mostAccurateRender, techniqueGroups } from './renderpanel.js';
-import { SIGNED_FAINT_GRADIENT, signedErrorPaint } from './errorpaint.js';
+import { signedErrorPaint, signedFaintGradient } from './errorpaint.js';
 import {
   OptionsPanel, paneOptions, presetById, geometryOf, techniqueName, copyTuning, resetOptions,
   saveTuning,
@@ -228,6 +228,9 @@ const LAYER_STATE_WORDS = {
   stale: 'out of date', stopped: 'stopped', 'error-build': 'failed', 'error-measure': 'failed',
 };
 
+/** The Hide within slider's steps between 0 and the error scale. */
+const THRESHOLD_STEPS = 200;
+
 export class CompareView {
   /**
    * `caps()` says what the server can do ({ meshlabOff }), so a MeshLab
@@ -310,6 +313,9 @@ export class CompareView {
     this.panes = [];
     this.record = null;      // the compared cell's record, as last built
     this.errorScale = null;  // pinned error scale, null = automatic
+    // The error map by side draws what is nearer the annotations than this (µm) as a ghost,
+    // in every error layer (2.72.0: the legend's Hide within slider); 0 hides nothing.
+    this.errorThreshold = 0;
     this.syncEnabled = true;
     this._syncing = false;
     this._outdated = false;  // the cell picker now names another cell or load
@@ -2803,7 +2809,8 @@ export class CompareView {
     const scale = this._errorScale();
     for (const layer of this._allLayers()) {
       if (layer === except || !layer.config.error || !layer.deviation || !layer.mesh) continue;
-      if (layer.painted?.deviation === layer.deviation && layer.painted.scale === scale) continue;
+      if (layer.painted?.deviation === layer.deviation && layer.painted.scale === scale
+        && layer.painted.threshold === this.errorThreshold) continue;
       this._paintError(layer);
     }
   }
@@ -2820,20 +2827,67 @@ export class CompareView {
     // big), blue inside them (too small); a server that sent no sides gets the
     // old gray-to-red ramp of the distance alone.  Where they agree it is faint
     // (2.68.0: the gray at 0.125 opacity, solid from half the scale out), surface
-    // and rim points alike, so the red and the blue read through it.
+    // and rim points alike, so the red and the blue read through it.  2.72.0: the color
+    // starts past the tolerance, the error every render has, and the legend's threshold
+    // draws what is nearer than it as a ghost (`_paintOptions`).
     const signed = signedMap(dev, layer.mesh);
-    this._drawSurface(layer, signed ? signedErrorPaint(dev.vertex_signed_um, scale)
+    const opts = this._paintOptions(layer);
+    this._drawSurface(layer, signed ? signedErrorPaint(dev.vertex_signed_um, scale, null, opts)
       : errorColors(dev.vertex_um, scale), { keepCamera: true });
     const rimSigned = signed && dev.rim_signed_um?.length === dev.rim_um?.length;
     pane.renderer.setPoints(layer.key, dev.rim_xyz, rimSigned
-      ? signedErrorPaint(dev.rim_signed_um, scale) : errorColors(dev.rim_um, scale));
+      ? signedErrorPaint(dev.rim_signed_um, scale, null, opts) : errorColors(dev.rim_um, scale));
     // The points are a new object, visible until told otherwise: the style just applied to the
     // surface did not reach them, so a hidden layer would show its rim points on nothing.
     pane.renderer.setStyle(layer.key, { visible: layer.config.visible });
-    layer.painted = { deviation: dev, scale };
+    layer.painted = { deviation: dev, scale, threshold: this.errorThreshold };
     this._legendShow(layer);
     this._errorLegend(layer, dev, scale);
     this._renderState(pane);
+  }
+
+  /** How a layer's map by side is painted: its own tolerance (the server's half gap
+   * between annotated sections; 0 from a server that sent none) and the shared threshold. */
+  _paintOptions(layer) {
+    const tolerance = Number(layer.deviation?.signed?.tolerance_um);
+    return {
+      tolerance: Number.isFinite(tolerance) && tolerance > 0 ? tolerance : 0,
+      threshold: this.errorThreshold,
+    };
+  }
+
+  /**
+   * The legend's Hide within (2.72.0): draw what is nearer the annotations than `um` as a
+   * ghost, in every error layer.  The colors are rewritten where they are (no mesh is built
+   * again), so the slider can be dragged; a layer drawn otherwise is painted again.
+   */
+  setErrorThreshold(um) {
+    const v = Number(um);
+    // To the nanometer: what the slider reads, and what is kept.
+    const next = Number.isFinite(v) && v > 0 ? Math.round(v * 1000) / 1000 : 0;
+    if (next === this.errorThreshold) return;
+    this.errorThreshold = next;
+    const scale = this._errorScale();
+    for (const layer of this._allLayers()) {
+      const dev = layer.deviation;
+      if (!layer.config.error || !dev || !layer.mesh || !layer.painted) continue;
+      if (!signedMap(dev, layer.mesh)) continue;
+      const opts = this._paintOptions(layer);
+      const buffers = layer.paintBuffers || (layer.paintBuffers = {});
+      buffers.surface = signedErrorPaint(dev.vertex_signed_um, scale, buffers.surface, opts);
+      const rimSigned = dev.rim_signed_um?.length === dev.rim_um?.length;
+      buffers.rims = rimSigned ? signedErrorPaint(dev.rim_signed_um, scale, buffers.rims, opts) : null;
+      const { renderer } = layer.pane;
+      const done = renderer.recolorMesh?.(layer.key, buffers.surface)
+        && (!buffers.rims || !dev.rim_xyz?.length || renderer.recolorPoints?.(layer.key, buffers.rims));
+      if (!done || layer.painted.scale !== scale) {
+        this._paintError(layer);
+        continue;
+      }
+      layer.painted = { ...layer.painted, threshold: next };
+      this._errorLegend(layer, dev, scale);
+    }
+    this._remember();
   }
 
   /** The error map's legend: built once per layer and updated in place, so a
@@ -2868,8 +2922,10 @@ export class CompareView {
     const statsHelp = !d ? '' : sides
       ? 'Red is where the render is too big: the surface lies outside the annotations. '
         + 'Blue is where it is too small: the surface lies inside them, short of their rims. '
-        + 'Where they agree it is gray and faint (0.125 opacity, solid from half the scale out), so the '
-        + 'red and the blue read through it. The annotations are taken as a solid: every disc and traced '
+        + 'Where they agree it is gray and faint (0.125 opacity), so the red and the blue read '
+        + 'through it' + (side ? `; within ±${side.tolerance_um.toFixed(3)} µm, the error every render `
+          + 'has between sections, counts as agreeing, and the color starts past it' : '')
+        + ', solid from half way to the scale. The annotations are taken as a solid: every disc and traced '
         + 'outline filled, and as thick as half the gap between annotated sections above and below '
         + 'its plane, so a stack of them is one body. A vertex outside that solid is too big by its '
         + 'distance to it; one inside is too small by how far it is from the solid\'s nearest open '
@@ -2896,7 +2952,8 @@ export class CompareView {
       layer.legend.replaceChildren();
       const bar = document.createElement('div');
       bar.className = 'diff-bar';
-      bar.style.background = sides ? SIGNED_FAINT_GRADIENT : ERROR_GRADIENT;
+      // A map by side's bar is drawn below, with its tolerance and threshold.
+      bar.style.background = sides ? '' : ERROR_GRADIENT;
       const labels = document.createElement('div');
       labels.className = 'diff-labels';
       const pin = document.createElement('input');
@@ -2920,14 +2977,49 @@ export class CompareView {
       const middle = document.createElement('span');
       labels.append(left, middle, right);
       layer.legend.append(bar, labels);
+      // Hide within (2.72.0): a map by side keeps only what is at least this far off.
+      let hide = null;
+      if (sides) {
+        hide = { row: document.createElement('label') };
+        hide.row.className = 'error-threshold';
+        const word = document.createElement('span');
+        word.textContent = 'Hide within ±';
+        hide.slider = document.createElement('input');
+        hide.slider.type = 'range';
+        hide.slider.min = 0; hide.slider.max = THRESHOLD_STEPS; hide.slider.step = 1;
+        hide.slider.setAttribute('aria-label', 'Hide the error map within this distance of the annotations');
+        hide.out = document.createElement('output');
+        help(hide.row, 'Drag to keep only the worst of the map: surface and rim points nearer the '
+          + 'annotations than this, on either side, are drawn as a ghost (0.04 opacity), so what is '
+          + 'left is what is at least this far off, still in its place on the cell. Every error layer '
+          + 'follows it. At the left it hides nothing. It changes the picture only: the numbers are '
+          + 'of the whole surface.');
+        hide.slider.addEventListener('input', () => {
+          const s = this._errorScale();
+          this.setErrorThreshold(Number(hide.slider.value) / THRESHOLD_STEPS * s);
+        });
+        hide.row.append(word, hide.slider, hide.out);
+        layer.legend.append(hide.row);
+      }
       let stats = null;
       if (d) {
         stats = document.createElement('div');
         stats.className = 'diff-stats';
         layer.legend.append(stats);
       }
-      refs = { kind: 'error', pin, left, middle, stats, sides };
+      refs = { kind: 'error', bar, pin, left, middle, stats, sides, hide };
       layer.legendRefs = refs;
+    }
+    if (sides) {
+      // The bar draws the paint: the tolerance's band and the threshold's ghost included.
+      const opts = this._paintOptions(layer);
+      refs.bar.style.background = signedFaintGradient(scale, opts);
+      const thr = this.errorThreshold;
+      if (typeof document === 'undefined' || document.activeElement !== refs.hide.slider) {
+        refs.hide.slider.value = String(Math.round(Math.min(1, thr / scale) * THRESHOLD_STEPS));
+      }
+      refs.hide.out.textContent = thr > 0 ? `${thr.toFixed(thr < 0.1 ? 3 : 2)} µm` : 'off';
+      refs.hide.row.classList.toggle('on', thr > 0);
     }
     // The box being typed in keeps what the user typed.
     if (typeof document === 'undefined' || document.activeElement !== refs.pin) {
@@ -3932,6 +4024,7 @@ export class CompareView {
       sync: this.syncEnabled,
       focus: this.focus,
       errorScale: this.errorScale,
+      errorThreshold: this.errorThreshold,
       shift: sh.touched ? { display: { ...sh.display } } : null,
     };
   }
@@ -3962,6 +4055,7 @@ export class CompareView {
       }
       this._refreshDiffEditors();
       this.errorScale = saved.errorScale;
+      this.errorThreshold = saved.errorThreshold;
       if (saved.shift) {
         this._shift.display = saved.shift.display;
         this._shift.touched = true;
