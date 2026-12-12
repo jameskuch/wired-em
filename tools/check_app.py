@@ -152,7 +152,7 @@ own, and a slow build is held back by a gate on ``api.mesh`` rather than waited 
   readout took the view to the annotation and left it unmarked (2026-10-20): both select it now, drawn
   yellow, the readout naming it, and it stays selected once the cell has finished drawing; with the cell's
   annotations hidden it is drawn as a ring at its radius.
-* ``narrow`` -- an annotation selected on a narrow window (Inferior Monkey c1178, Location 1328721): at 480 and
+* ``narrow`` -- an annotation selected on a narrow window (Inferior Monkey c1178, Location 1557441): at 480 and
   768 px, light and dark, the page does not scroll sideways (106 and 124 px did in 2.23.0, 2026-10-20), the readout
   keeps to its column, wrapping the cell and its µm and the Location ID and its volume onto lines of their own, the
   marker table scrolls in its own box, and the move panel fits under it; at 1440 px the readout is unchanged, the
@@ -3836,7 +3836,9 @@ def narrow(c: Chrome, r: Report, ctx):
     _dismiss_offer(c)
     set_control(c, 'pathway', 'original')
     load(c, 1178, source='NeitzInferiorMonkey', mesh=False)
-    chosen = typed(c, 1328721, 60)
+    # The soma's annotation: 1328721, a thin one the curve fit pulled toward it, was used until it was
+    # deleted in Viking (gone by 2026-12-12).
+    chosen = typed(c, 1557441, 60)
     c.wait_for("!document.getElementById('marker-table').hidden && "
                "document.getElementById('pick-location').querySelectorAll('.pick-group').length === 2", 30)
     c.settle(3)
@@ -4463,7 +4465,11 @@ ZSPAN = """((object) => { if (!object) return null; let lo = Infinity, hi = -Inf
       if (z < lo) lo = z; if (z > hi) hi = z; sum += z; x += p.array[i]; y += p.array[i + 1]; n += 1; } });
   return n ? { min: lo, max: hi, n, sum, x, y } : null; })"""
 
-#: A point of the canvas whose first hit is the cell's surface, and that hit's Z in the volume's frame.
+#: A point of the canvas whose first hit is the cell's surface and where a click names the surface, and that
+#: hit's Z in the volume's frame.  The skeleton is drawn there, inside a surface 0.92 opaque: a click within
+#: a few pixels of it names the skeleton first (contextmenu.js `listCandidates`) and writes the skeleton's
+#: depth, 0.1 to 1.2 µm below the surface's on c943 (18 of 164 points; the check's first spot until
+#: 2026-12-12).
 SURFACE_SPOT = """((key) => { const R = window.sbfsem.renderer; R.webgl.render(R.scene, R.camera);
   R.group.updateMatrixWorld(true);
   const solid = R._meshPart(key, 'surface'); if (!solid) return null;
@@ -4478,7 +4484,8 @@ SURFACE_SPOT = """((key) => { const R = window.sbfsem.renderer; R.webgl.render(R
     if (x < rect.left + 4 || y < rect.top + 140 || x > rect.right - 140 || y > rect.bottom - 4) continue;
     if (document.elementFromPoint(x, y) !== canvas) continue;
     const hit = R._hitsAt(x, y)[0];
-    if (hit && hit.object === solid) return { x, y, z: R.toVolume(hit.point, source)[2] };
+    if (!hit || hit.object !== solid || R.pickAt(x, y)?.kind !== 'surface') continue;
+    return { x, y, z: R.toVolume(hit.point, source)[2] };
   }
   return null; })"""
 

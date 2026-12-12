@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Two browser checks fixed (2026-12-12)
+
+- `tools/check_app.py --only narrow` selected Location 1328721 of Inferior Monkey c1178, which is gone from Viking (it and 1328723, the two thin annotations the curve fit pulled toward the soma, answer 404 since 2.57.0's checks). It selects the soma's 1557441 now: 8 of 8.
+- `tools/check_app.py --only flatten` clicked the first point whose ray met c943's surface, but the check draws the skeleton too, inside a surface 0.92 opaque, and a click within a few pixels of a skeleton line names the skeleton first (the right-click menu's order, `contextmenu.js` `listCandidates`). The readout then gave the skeleton's depth: -47.94 µm where the surface was at -47.84; on c943, 18 of 164 surface points pick the skeleton, 0.1 to 1.2 µm deeper. The app is unchanged; the check clicks a point where the click names the surface: 31 of 31.
+
 ### The public copy is Heimdall, and its CI passes again (2026-12-12)
 
 - **The public copy is now Heimdall, at <https://github.com/jameskuch/heimdall>.** It was Wired, at github.com/jameskuch/wired-em, from 2026-10-20; GitHub redirects the old address, its issues and clones. README, CONTRIBUTING.md and CITATION.cff name it, and `tools/publish_public.py` pushes there from the clone `heimdall-public` beside the main checkout (`wired-em-public` is left as a link to it, for worktrees made before).
