@@ -623,25 +623,32 @@ in two to four columns, as many as it takes to fit the window; only in a window
 too small even for that does the panel scroll, and then you move onto it to
 turn the wheel.
 
-### Which controls each method uses
+### Which controls each technique uses
 
-Not every control applies to every method, and the ones that do not are grayed
+Not every control applies to every technique, and the ones that do not are grayed
 with a note rather than silently ignored (measured on c1178: the mesh is the
-same, vertex for vertex, with the option changed):
+same, vertex for vertex, with the option changed). A control's hover help opens with
+the techniques that use it ("Used by Screened Poisson, Closed curve and Hybrid."), a
+line made from the same rules that show and gray it, so the two cannot disagree; under
+a technique where it acts differently, the help ends with a paragraph on what it does
+there, with numbers, and its movie is built under that technique (2.67.0).
 
-| | Cylinder (Line3) | Tube (curveToMesh) | Closed curve | Hybrid | Screened Poisson |
-|---|---|---|---|---|---|
-| Smoothing (Passes) | yes | **ignored** under Original (MATLAB skipped it for curveToMesh); **used** under the other pathways the library has (up to 5.2 µm of movement under Adaptive + Taubin) | **ignored** | as Cylinder | **ignored**: Fit α sets how closely it follows the annotations |
-| Decimate | yes | yes | **ignored** — use Outline detail | yes | **ignored**: use its Face cap |
-| Outline detail | — | — | yes | yes | — (Detail µm) |
-| Smooth discs ×r | yes (since 2.7.0) | yes (since 2.7.0) | yes | yes: its discs, before their tubes are built | yes |
-| Smooth outlines µm | — | — | yes | yes: its traced outlines | yes |
-| Smooth surface µm | yes | yes | yes | yes | yes |
-| Exact tubes ° | under Voxel remesh | under Voxel remesh | **hidden**: no tubes | its discs | **hidden**: no tubes |
-| Tube depth µm | under Voxel remesh | under Voxel remesh | yes: its disc links | its discs | yes: its disc links |
-| Curve links µm, Join gaps µm (Closed curve's) | — | — | yes | **hidden**: Hybrid's discs are the Cylinder build's, which ties its own pieces (Join gaps µm, Voxel remesh's) | Curve links yes; Join gaps **hidden** |
-| Bridge skips µm, Follow links µm | — | — | yes | yes: its traced outlines and their links | yes |
-| The disc knobs (Envelope σ, Join gaps, Detail µm, Face cap, Junction fillet, Exact tubes) and Order | yes | yes | **hidden**: no pathway is used (Order grayed) | yes | **hidden**: no pathway is used (Order grayed) |
+| | Voxel remesh | Screened Poisson | Closed curve | Hybrid | Original | Tube |
+|---|---|---|---|---|---|---|
+| Passes | yes (Taubin) | **ignored**: Fit α sets how closely it follows the annotations | **ignored**: Smooth surface µm smooths it | yes (Taubin) | yes (MATLAB's Laplacian) | **ignored**: MATLAB never smoothed curveToMesh |
+| Order | yes | **ignored** | **ignored** | yes | yes | **ignored**: nothing is smoothed, so both orders build the same surface (2.67.0) |
+| Decimate | yes | **ignored**: use its Face cap | **ignored**: use Outline detail | yes | yes | yes |
+| Envelope σ, Join gaps µm, Detail µm, Face cap, Junction fillet, Exact tubes ° | yes | — | — | yes: its discs, and the one field | — | — |
+| Tube depth µm | yes | yes: its disc links | yes: its disc links | yes: its discs | **ignored** | **ignored** |
+| Outline detail | — | — | yes | yes: its traced outlines' raster | — | — |
+| Smooth discs ×r | yes | yes | yes | yes | yes | yes |
+| Smooth outlines µm | — | yes | yes | yes: its traced outlines | — | — |
+| Smooth surface µm | yes | yes | yes | yes | yes | yes: its only smoothing |
+| Curve links µm | — | yes | yes | — | — | — |
+| Join gaps µm (Closed curve's) | — | — | yes | — | — | — |
+| Bridge skips µm, Follow links µm | — | yes: where its lids go, and a disc link's circles | yes | yes: its traced outlines and their links | — | — |
+| Detail µm, Fit α, Face cap (Screened Poisson's) | — | yes | — | — | — | — |
+| Finish (MeshLab) | yes | yes | yes | yes | yes | yes |
 
 A control the technique ignores also counts as unchanged: picking the technique a
 cell already has, or **Defaults**, says *Those cells already use these settings*
@@ -1465,9 +1472,14 @@ The words below are the help as before, with the values that suit each volume an
 Outline detail. With *reduce motion* set in the system, the frames are shown side by side,
 still. In a window too short for the movie and the words (the render options' own
 window, made small), the movie is drawn smaller, down to a little over half its width,
-and left out only when even that will not fit. Smooth discs has a movie of its own
-for Closed curve. The movies are made by `tools/help_movies.py` from Temporal c118
-and Inferior c1178, and made again with it when a technique changes how it builds.
+and left out only when even that will not fit. An option that acts differently
+under different techniques has a movie built under each (2.67.0): the one shown is
+the technique the panel is set to, and its caption names it, or says it stands for
+it ("… · Voxel remesh; the same under Hybrid", where the option does the same to both
+surfaces). Clip IPL has a drawing, and the technique picker a movie of the soma's top
+of Inferior c1178 under each of the six techniques. The movies are made by
+`tools/help_movies.py` from Temporal c118, Inferior c1178, RPC2 c774 and RPC1 c2628,
+and made again with it when a technique changes how it builds.
 
 ### Averaging out the staircase (Closed curve)
 

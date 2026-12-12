@@ -1,5 +1,5 @@
 // The render options' hover-help movies (static/js/helpmovies.js): which movie a field
-// gets under which method, the order its frames play in, the frame marked as the value
+// gets under which technique, the order its frames play in, the frame marked as the value
 // set now, the measured line under each frame, and the element the help pop shows.
 // Run with
 //
@@ -50,17 +50,36 @@ function fakeDoc() {
 function* walk(el) { yield el; for (const k of el.children) yield* walk(k); }
 const byClass = (root, cls) => [...walk(root)].filter((e) => e.className.split(' ').includes(cls));
 
-test('a field gets its method\'s own movie, else the general one, else none', () => {
+test('a field gets its technique\'s own movie, else one standing for it, else the general one', () => {
   const doc = {
-    curve_avg_discs: movie({ key: 'curve_avg_discs' }),
-    'curve_avg_discs@closedcurve': movie({ key: 'curve_avg_discs', variant: 'closedcurve', view: 'cc' }),
+    curve_avg_discs: movie({ key: 'curve_avg_discs', techniques: ['voxel2'] }),
+    'curve_avg_discs@closedcurve': movie({ key: 'curve_avg_discs', variant: 'closedcurve', view: 'cc',
+      techniques: ['closedcurve'] }),
+    'curve_avg_discs@original': movie({ key: 'curve_avg_discs', variant: 'original', view: 'or',
+      techniques: ['original', 'tube'] }),
     pathway: movie({ key: 'pathway' }),
   };
   assert.equal(M.movieFor(doc, 'curve_avg_discs', 'closedcurve').view, 'cc');
-  assert.equal(M.movieFor(doc, 'curve_avg_discs', 'cylinder').variant, null);
+  // Tube has none of its own: Original's stands for it.
+  assert.equal(M.movieFor(doc, 'curve_avg_discs', 'tube').view, 'or');
+  assert.equal(M.movieFor(doc, 'curve_avg_discs', 'poisson').variant, null);
   assert.equal(M.movieFor(doc, 'curve_avg_discs', ''), doc.curve_avg_discs);
-  assert.equal(M.movieFor(doc, 'tie_um', 'cylinder'), null);
-  assert.equal(M.movieFor(null, 'pathway', 'cylinder'), null);
+  assert.equal(M.movieFor(doc, 'tie_um', 'voxel2'), null);
+  assert.equal(M.movieFor(null, 'pathway', 'voxel2'), null);
+});
+
+test('the caption names the technique built under, and says when it stands for another', () => {
+  const m = movie({ view: 'Temporal c118, a branch point', technique: 'Original',
+    techniques: ['original', 'tube'], technique_names: ['Original', 'Tube'] });
+  assert.equal(M.movieCaption(m, 'original'), 'Temporal c118, a branch point · Original');
+  assert.equal(M.movieCaption(m, 'tube'), 'Temporal c118, a branch point · Original; the same under Tube');
+  // Shown for a technique it does not stand for (a greyed option): only what it was built under.
+  assert.equal(M.movieCaption(m, 'poisson'), 'Temporal c118, a branch point · Original');
+  assert.equal(M.movieCaption(movie({ technique: 'Voxel remesh' })), 'Temporal c118, the soma from the side · Voxel remesh');
+  const doc = fakeDoc();
+  const { el, stop } = M.buildMovie(m, { technique: 'tube', doc });
+  stop();
+  assert.equal(byClass(el, 'hm-view')[0].textContent, 'Temporal c118, a branch point · Original; the same under Tube');
 });
 
 test('a movie that is not whole, or names an image outside the help folder, is not shown', () => {

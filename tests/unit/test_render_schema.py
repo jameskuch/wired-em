@@ -536,7 +536,11 @@ def test_the_inert_and_hidden_rules_are_the_measured_ones():
         return schema.field_state(options)["smooth_iterations"]
 
     assert passes(method="curvemesh", pathway="original").inert
-    assert "Original pathway" in passes(method="curvemesh", pathway="original").why
+    assert passes(method="curvemesh", pathway="original").why.startswith("Tube is not smoothed")
+    # Nor is Order read there (2.67.0, measured on Temporal c118 at 30 %: one surface).
+    order = schema.field_state({"method": "curvemesh", "pathway": "original"})["post_order"]
+    assert order.inert and order.why.startswith("Tube is not smoothed")
+    assert not schema.field_state({"method": "cylinder", "pathway": "original"})["post_order"].inert
     for pathway in ("adaptive_taubin", "voxel", "wrap", "voxel2", "convolution"):
         assert not passes(method="curvemesh", pathway=pathway).inert, pathway
     assert not passes(method="cylinder", pathway="original").inert   # MATLAB smoothed a cylinder
@@ -603,7 +607,7 @@ def test_ultraliser_smooths_itself_and_wrap_uses_the_envelope():
         assert ultraliser[key].inert and "Ultraliser" in ultraliser[key].why, key
     assert not ultraliser["reduce_fraction"].inert        # decimation is still applied
     # The method's own reason wins where both hold, and a hybrid's disc half is Ultraliser's.
-    assert "closed-curve" in schema.field_state({"method": "closedcurve", "pathway": "ultraliser"})[
+    assert "Closed curve" in schema.field_state({"method": "closedcurve", "pathway": "ultraliser"})[
         "smooth_iterations"].why
     assert schema.field_state({"method": "hybrid", "pathway": "ultraliser"})["smooth_iterations"].inert
     for pathway in set(PATHWAY_NAMES) - {"ultraliser"}:
@@ -671,27 +675,21 @@ PATHWAY_NAMES = {
 }
 
 
-def test_a_pathway_knobs_help_names_exactly_the_pathways_that_show_it():
+def test_a_pathway_knobs_help_names_exactly_the_techniques_that_show_it():
     """Envelope sigma, Tie gaps and Ring detail named fewer pathways than showed them (found
-    2026-10-15): the first sentence of a pathway-specific knob's help lists the pathways whose
-    choice shows the knob, so the two cannot drift again.  The pathways the app builds
-    (2.57.0): a retired pathway's name is not in the panel to be named."""
+    2026-10-15), and Bridge skips fewer techniques (2026-12-12): since 2.67.0 the help's first
+    line is made from the rules that show the knob (``applies_text``), and the hand-written
+    text after it names no technique list of its own."""
     app = {p for p, _ in BY_KEY["pathway"].choices} - set(BY_KEY["pathway"].retired_choices)
     assert app == {"original", "adaptive_taubin", "voxel2"}
-    names = sorted(PATHWAY_NAMES.values(), key=len, reverse=True)
-    pattern = re.compile("|".join(re.escape(n) for n in names))
     checked = 0
     for f in schema.FIELDS:
-        shown_for = f.show.get("pathway")
-        if not f.ui or shown_for is None:
+        if not f.ui or f.show.get("pathway") is None:
             continue
-        lead = f.help.split(". ")[0]
-        named = set(pattern.findall(lead))
-        assert named == {PATHWAY_NAMES[p] for p in shown_for if p in app}, (f.key, lead)
+        assert schema.applies_text(f) == "Used by Voxel remesh and Hybrid.", f.key
+        assert not f.help.startswith(("Voxel remesh", "Hybrid")), f.key
         checked += 1
     assert checked == 6
-    assert BY_KEY["voxel_smooth_um"].help.startswith("Voxel remesh, and Hybrid's discs. ")
-    assert BY_KEY["tie_um"].help.startswith("Voxel remesh, and Hybrid's discs. ")
 
 
 # -- 6. the presets ------------------------------------------------------------
@@ -778,3 +776,67 @@ def test_visibility_fixture_is_the_evaluators_output():
     cases = json.loads(shipped)
     assert len(cases) == 2 * 5 * 7 * 4
     assert {c["ctx"]["meshlabOff"] for c in cases} == {True, False}
+
+
+# -- the hover help per technique (2.67.0) ------------------------------------------
+#: Names the app stopped using in 2.57.0 (techniques for methods, the renamed labels).
+#: A help that says one points at a control or a technique the panel no longer has.
+_RETIRED_WORDS = ("Cylinder", "closed-curve method", "Fine voxel", "Voxel size", "Join bodies",
+                  "Tie gaps", "Hybrid's discs", "Disc avg", "the tube method")
+
+
+def _shown_fields():
+    return [f for f in schema.FIELDS if f.ui and not f.carried]
+
+
+def test_help_names_no_retired_technique_or_label():
+    for f in _shown_fields():
+        texts = [f.help, *f.help_by.values(), *(rule["why"] for rule in f.inert)]
+        for text in texts:
+            for word in _RETIRED_WORDS:
+                assert word not in text, (f.key, word)
+
+
+def test_help_by_technique_only_for_techniques_that_use_the_option():
+    ids = {p.id for p in schema.APP_PRESETS}
+    for f in schema.FIELDS:
+        uses = {p.id for p in schema.techniques_of(f)}
+        assert set(f.help_by) <= ids, f.key
+        assert set(f.help_by) <= uses, (f.key, set(f.help_by) - uses)
+        for technique, text in f.help_by.items():
+            name = schema.technique_name(schema.preset_by_id(technique))
+            # A paragraph says which technique it is about, as the panel names it.
+            assert name in text, (f.key, technique)
+
+
+def test_the_help_says_which_techniques_use_the_option():
+    """The first line is made from the rules that show and grey the option, so it
+    cannot name a technique the panel hides it under (the 2026-12-12 report: Bridge
+    skips said "Closed curve and Hybrid" and showed under Screened Poisson too)."""
+    bridge = schema.field_by_key("curve_bridge_um")
+    assert schema.applies_text(bridge) == "Used by Screened Poisson, Closed curve and Hybrid."
+    assert schema.applies_text(schema.field_by_key("surface_smooth_um")) == "Used by every technique."
+    assert schema.applies_text(schema.field_by_key("poisson_um")) == "Used by Screened Poisson."
+    # Tube ignores Order (measured: the same surface either way).
+    assert "Tube" not in schema.applies_text(schema.field_by_key("post_order"))
+    for f in _shown_fields():
+        assert schema.applies_text(f), f.key
+
+
+def test_help_for_puts_the_reason_first_and_the_technique_last():
+    f = schema.field_by_key("smooth_iterations")
+    states = schema.field_state({"method": "curvemesh", "pathway": "original"})
+    greyed = schema.help_for(f, states["smooth_iterations"], "tube")
+    assert greyed.startswith("Tube is not smoothed")
+    assert greyed.endswith(f.help), "a greyed option gets no technique's paragraph"
+    live = schema.help_for(f, schema.field_state({"method": "cylinder", "pathway": "original"})
+                           ["smooth_iterations"], "original")
+    assert live == "\n\n".join([schema.applies_text(f), f.help, f.help_by["original"]])
+    assert schema.help_for(f) == "\n\n".join([schema.applies_text(f), f.help])
+
+
+def test_an_option_no_movie_shows_has_a_drawing():
+    """The movies are of geometry; a view option (a cut after the build) is drawn."""
+    for f in _shown_fields():
+        if f.scope == "view":
+            assert f.figure, f.key

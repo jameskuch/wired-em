@@ -66,15 +66,19 @@ __all__ = [
     "Preset",
     "api_defaults",
     "app_defaults",
+    "applies_text",
     "describe_options",
     "field_by_key",
     "field_state",
+    "help_for",
     "match_preset",
     "option_text",
     "fixture_source",
     "js_source",
     "preset_by_id",
+    "technique_name",
     "technique_table",
+    "techniques_of",
     "visibility_cases",
 ]
 
@@ -163,6 +167,14 @@ class Field:
     #: browser's select leaves them out, and ``normalizeRender`` reads them as
     #: what the app builds instead.  The server's pattern keeps them.
     retired_choices: tuple[Any, ...] = ()
+    #: What the option does under one technique, where that differs from ``help``:
+    #: ``{technique id: paragraph}`` (2.67.0).  The hover help shows the paragraph of
+    #: the technique the panel is set to after the general text (:func:`help_for`), so
+    #: it says what the option does to the surface being built, and stays short
+    #: enough for its movie.
+    help_by: Mapping[str, str] = field(default_factory=dict)
+    #: A drawing for the hover help (``helpfigures.js``), for an option no movie shows.
+    figure: str | None = None
 
     def app_value(self) -> Any:
         return self.default if self.app_default is SAME else self.app_default
@@ -202,6 +214,7 @@ class Field:
             "ids": dict(self.ids), "ui": self.ui, "uiReason": self.ui_reason,
             "companion": self.companion, "placeholder": self.placeholder,
             "requires": self.requires, "inRender": self.in_render,
+            "helpBy": dict(self.help_by), "applies": applies_text(self), "figure": self.figure,
         })
 
 
@@ -241,44 +254,42 @@ _HELP: dict[str, str] = {
         "Ultraliser (voxelized proxies) — the Blue Brain pipeline for watertight neuron meshes (Abdellah et al. 2023): proxy geometry (round cones between annotations, plus either our disc-loft soma or an icosphere of the soma's mean radius) is voxelized to an inside/outside grid, contoured, then smoothed with a Laplacian pass that re-inflates to protect thin parts, and coarsened. The half-voxel staircase of the binary grid is what the smoothing removes; its own default resolution is 0.2 µm (set Fine voxel to 0.2 to see it), ours sizes the grid from the annotations."
     ),
     "smooth_iterations": (
-        "How many smoothing passes. With Taubin the effect saturates quickly — most of the gain is in the first two — and more costs almost nothing, since the vertex adjacency is built once and each pass is a single sparse multiply."
+        "How many smoothing passes go over the finished mesh, before its triangles are counted down. What a pass does is the technique's own: a volume-keeping Taubin pass under Voxel remesh and Hybrid, MATLAB's Laplacian under Original."
     ),
     "reduce_fraction": (
         "Keeps this share of the mesh's triangles and collapses the rest. The shape barely changes; what shrinks is the download and how much your graphics card has to draw. A 10,000-annotation cell is 829,000 triangles at 100% and 249,000 at 30%. Try 30% when a cell is slow to appear or you are showing several at once."
     ),
     "pixel_size_um": (
-        "Outline detail: the voxel the closed-curve method, and Hybrid for its traced outlines, rasterizes at, in microns: pick a size from the list beside the box or type one from 0.005 to 1 µm (Enter or leaving the box sets it; anything else goes back to what was there). Halving it doubles the voxel faces in the sections' planes and quadruples those between sections: for a cone pedicle, 0.10 µm takes under a second where 0.025 µm takes ten.\n"
+        "The voxel the traced outlines are rasterized at, in microns: pick a size from the list beside the box or type one from 0.005 to 1 µm (Enter or leaving the box sets it; anything else goes back to what was there). Halving it doubles the voxel faces in the sections' planes and quadruples those between sections: for a cone pedicle, 0.10 µm takes under a second where 0.025 µm takes ten.\n"
         "\n"
         "The chip at the end of the row estimates the build for the selected cells as you choose: triangles, the server's memory and seconds (hover it for the reasoning). Amber is a long wait or a large share of the server's memory; red is a size past a limit, with the finest size that fits. A size too fine for a cell (more than 300 million raster voxels or 10 million voxel faces, more memory than the server gives a build, or a mesh too large for the page to read) is built at the finest size that fits that cell, and a notice says which cell got which size."
     ),
     "voxel_smooth_um": (
-        "Voxel remesh, and Hybrid's discs. Strength of the smoothing that turns the literal stack of annotated discs into the smooth outer envelope, in microns at a 5 µm body — larger bodies scale it up proportionally (a 10.9 µm soma gets ~1.1 µm at the default 0.5), because annotators' radius steps grow with the body. 0 shows the literal annotations, terraces and all; past ~1 genuine small features start to soften; 2 is deliberately too far."
+        "Strength of the smoothing that turns the literal stack of annotated discs into a smooth outer envelope, in microns at a 5 µm body; larger bodies scale it up proportionally (a 10.9 µm soma gets about 1.1 µm at the default 0.5), because annotators' radius steps grow with the body. 0 shows the literal annotations, terraces and all; past about 1 genuine small features start to soften; 2 is deliberately too far."
     ),
     "tie_um": (
-        "Voxel remesh, and Hybrid's discs. One cell should be one visual body, but Viking holds branches nobody ever linked (c1178 has seven), and a field can leave a thin process a hair from the rest. Any gap up to this many microns is closed with a 0.25 µm tie wire along the shortest crossing; wider gaps stay honestly open. 0 turns ties off and shows the raw pieces. Closed curve's Join gaps µm does the same for its bodies, with its own default."
+        "One cell should be one visual body, but Viking holds branches nobody ever linked (c1178 has seven), and a field can leave a thin process a hair from the rest. Any gap up to this many microns is closed with a 0.25 µm tie wire along the shortest crossing; wider gaps stay honestly open. 0 turns ties off and shows the raw pieces. Closed curve's Join gaps µm does the same for its bodies, with its own default."
     ),
     "voxel2_um": (
-        "Voxel remesh, and Hybrid's one field. Detail: the edge of the whole-cell grid's voxel, in microns. 0 (auto) sizes it from the annotations — two voxels across the thinnest 2% of radii, never under 0.04 µm; a voxel typed here is honored down to 0.02 µm. Either way it coarsens if the raw sheet would pass three times the Face cap (10 million triangles at most, and with no cap), or the build would pass its evaluation budget; when a typed voxel comes out coarser, a notice says which voxel was used and why. Halving the voxel is about 4× the triangles and 3–4× the build time; the deviation from the annotations barely moves (c106: 0.092 µm at 0.05 and at 0.10)."
+        "Detail: the edge of the whole-cell grid's voxel, in microns. 0 (automatic) sizes it from the annotations: two voxels across the thinnest 2 % of radii, never under 0.04 µm; a voxel typed here is honored down to 0.02 µm. Either way it coarsens if the raw sheet would pass three times the Face cap (10 million triangles at most, and with no cap), or the build would pass its evaluation budget; when a typed voxel comes out coarser, a notice says which voxel was used and why. Halving the voxel is about 4× the triangles and 3 to 4× the build time; the deviation from the annotations barely moves (c106: 0.092 µm at 0.05 and at 0.10)."
     ),
     "voxel2_faces": (
-        "Voxel remesh, and Hybrid's one field. Triangle cap applied after smoothing. A whole-cell sheet spends triangles uniformly; quadric decimation takes them back off the flat soma and keeps them on the thin arbor. 0 keeps every triangle. The sheet marched before smoothing may be three times this, up to 10 million triangles (0 allows all 10 million), which is what limits how fine Detail can go."
+        "Triangle cap applied after smoothing. A whole-cell sheet spends triangles uniformly; quadric decimation takes them back off the flat soma and keeps them on the thin arbor. 0 keeps every triangle. The sheet marched before smoothing may be three times this, up to 10 million triangles (0 allows all 10 million), which is what limits how fine Detail can go."
     ),
     "voxel2_blend_um": (
-        "Voxel remesh, and Hybrid's one field. Fillet radius, in microns, where bodies meet. 0 is the exact union — a crease along the true intersection curve; 0.2–0.4 rounds every dendrite root and branch point the way tissue does. Above 0 it also webs together surfaces of the same cell that pass within that distance of each other, and the fillet counts as unsupported surface in the deviation metric."
+        "Fillet radius, in microns, where bodies meet. 0 is the exact union: a crease along the true intersection curve; 0.2 to 0.4 rounds every dendrite root and branch point the way tissue does. Above 0 it also webs together surfaces of the same cell that pass within that distance of each other, and the fillet counts as unsupported surface in the deviation metric."
     ),
     "exact_tube_deg": (
-        "Voxel remesh, and Hybrid's discs. A thin process is drawn as round cones from each disc to the next, and each cone ends in a ball a radius tall, so where a process crosses the sections steeply, its discs a section or two apart, the balls overlap across many sections and the tube takes the outer edge of every wobble of the annotated centers and radii. Above 0, a pair of discs on a stretch running within this many degrees of straight through the sections is drawn instead as the hull of the two discs, whose slice at each section is the disc exactly as annotated; an oblique process keeps its round cones, whose slice is the ellipse a slanted round process makes. No annotation moves. 0, the default, draws every pair as a round cone.\n"
+        "A thin process is drawn as round cones from each disc to the next, and each cone ends in a ball a radius tall, so where a process crosses the sections steeply, its discs a section or two apart, the balls overlap across many sections and the tube takes the outer edge of every wobble of the annotated centers and radii. Above 0, a pair of discs on a stretch running within this many degrees of straight through the sections is drawn instead as the hull of the two discs, whose slice at each section is the disc exactly as annotated; an oblique process keeps its round cones, whose slice is the ellipse a slanted round process makes. No annotation moves. 0, the default, draws every pair as a round cone.\n"
         "\n"
         "Measured at 35° under Voxel remesh on eight cells (Inferior c943, c1178, c16137, c21768, c10912, Temporal c118, c106, c160). On the six with steep thin stretches, the tube's median cross-section through a steep disc falls from 1.16 to 1.73 times the disc's own area to 0.98 to 1.26 (Temporal c160 1.20 → 0.98, Inferior c1178 1.73 → 1.23). The mean distance from the annotations is the same or up to 7 % smaller (c160 0.090 → 0.084 µm, c21768 0.180 → 0.176; c106 0.5 % larger), and the volume up to 1.3 % smaller. The cost is a ring of creases at each section where one hull meets the next: creases per µm² of surface up to 3.6 times as many (c160 0.10 → 0.37, c21768 0.15 → 0.32, c1178 0.081 → 0.092). Smooth surface µm 0.5 takes most of them back out and keeps the closer fit (c118 0.27 → 0.16, against 0.13 with round cones; c21768 0.32 → 0.17, against 0.15). At 50° more pairs are hulls: c160's steep tubes 0.95 times, its mean distance 0.076 µm, its creases 0.63.\n"
         "\n"
         "Why it is not the default: annotators draw a disc at a process's width (0.85 of the traced half-width at every tilt, measured at 212 places where a traced outline links to a disc), so a tube exact to its discs is about 0.72 of a round process's traced cross-section, and the round cones' extra lands near the traced size on average. Exact tubes are closer to the annotations, not necessarily to the cell."
     ),
     "tube_depth_um": (
-        "Voxel remesh, Hybrid and Closed curve. How far a tube between two linked discs may reach above and below its own axis, in µm. A disc says how wide a process is, never how deep. Voxel remesh draws every tube round, as deep as it is wide, so a fat process crossing the sections at a slant rises a full radius above and below its stacked discs. Closed curve draws each link on its own two sections only, so a process climbing at a shallow angle comes out a ribbon two sections tall. Above 0 the methods draw the same tube: as wide as its discs, at most this deep, never thinner than the discs themselves. A process no wider than twice this stays round; a wider one keeps near its stacked discs. Under Hybrid it reaches the disc half; the traced outlines are drawn as traced. No annotation moves. 0, the default, leaves each method as it was.\n"
+        "How far a tube between two linked discs may reach above and below its own axis, in µm. A disc says how wide a process is, never how deep, and each technique has guessed the depth its own way (below). Above 0 they draw the same tube: as wide as its discs, at most this deep, never thinner than the discs themselves. A process no wider than twice this stays round; a wider one keeps near its stacked discs. No annotation moves. 0, the default, leaves each technique as it was.\n"
         "\n"
-        "Measured on Inferior c1178 at Outline detail 0.25 µm, the depth of the surface through the middle of each disc link per width of its discs (a round tube is about 1): its thin links climbing under 20°, Closed curve 0.44 → 0.89 at 0.6 µm, Hybrid 1.01 → 1.00; the soma's left process (discs 1.2 to 1.7 µm in radius), Hybrid 1.21 → 1.00, Closed curve 0.87 → 0.98. Closed curve at 0.6: 42 → 32 separate bodies, creases per µm² of surface 1.19 → 0.57, build 1.7 → 3.6 s; Inferior c16137, traced with discs alone, 98 → 50 bodies. Hybrid at 0.6: the mean distance from the annotations 0.157 → 0.135 µm, one body. That distance is measured to each disc in its own section plane, so it scores any depth as surface no annotation drew (Closed curve's rises from 0.097 to 0.140 µm): it cannot say which depth is right.\n"
-        "\n"
-        "What it cannot know: annotators draw a disc at a process's width, and a round process crossing the sections at a slant is longer in each section than it is wide. A depth under a process's radius draws it flatter than a round process would be. Beside c1178's left process its traced outlines measure 6.7 × 4.3 µm, the shape a round process 4.3 µm wide makes crossing the sections at about 40°; there the round tube is the closer of the two."
+        "What it cannot know: annotators draw a disc at a process's width, and a round process crossing the sections at a slant is longer in each section than it is wide. A depth under a process's radius draws it flatter than a round process would be. Beside Inferior c1178's left process its traced outlines measure 6.7 × 4.3 µm, the shape a round process 4.3 µm wide makes crossing the sections at about 40°; there the round tube is the closer of the two. The mean distance from the annotations cannot settle it either: it is measured to each disc in its own section plane, so it scores any depth as surface no annotation drew."
     ),
     "conv_support": (
         "Convolution surface only. Kernel radius per neurite radius (R = k·d). The paper's empirical value is 2: kernels reach two radii out, so junctions blend over about a radius and a soma is rounded over twice its radius. Smaller is crisper and closer to the annotations: 1.6 was closer than 2 on all four cells measured (rims unreached by the surface, Temporal c118 0.18 against 0.21 µm, Inferior c16137 0.27 against 0.36). Larger blends more and costs more, and it shrinks every short, fat body: the kernel's weight is set so an infinitely long process keeps its radius, and a soma about as tall as it is wide has too little length under a wide kernel to reach the surface. On c118 the rims unreached rise to 0.39 µm at 2.5, 0.74 at 3 and 1.23 at 4, where the soma is gone (none of its 67 soma discs inside the surface). So the box stops at 2.5; a value up to 4 is still accepted from the API and from a page that was open before 2.7.1."
@@ -327,48 +338,42 @@ _HELP: dict[str, str] = {
     "curve_avg_discs": (
         "Moves the discs before the surface is built (never in Viking). Each disc's center (X and Y; never Z, so it stays in its own section) and radius are replaced by a smooth fit through its neighbors along its chain of links, over this many of its own radii, so a soma disc moves more than a dendrite disc. The two ends of every chain stay as annotated. 0, the default, draws every disc exactly as annotated; to smooth the finished surface without moving any annotation, use Smooth surface µm.\n"
         "\n"
-        "How far, at 0.5: 72 to 91 % of a cell's discs move, a median 0.015 to 0.044 µm and 95 % of them under 0.10 to 0.20 µm (Inferior c1178, c16137, c943, Temporal c118); soma discs a median 0.16 to 0.24 µm and at most 0.77 µm; radii within 6 %. At 1, c118's soma discs move up to 1.56 µm. For scale, the section correction moves Inferior c1178 a median 0.109 µm, at most 3.99 µm.\n"
-        "\n"
-        "Why move them. Under Cylinder, Tube and Hybrid a tube is the union of round cones from each disc to the next, so it takes the outer edge of every wobble in the annotators' centers and radii and comes out fatter than the process: Inferior c1178's thin discs a median 1.27 times their own area under Voxel remesh, 1.11 at 0.5. Under Closed curve it also averages out the staircase of a cell traced with discs (a soma drawn as a stack of plates), and then smooths the finished surface over the same length, except where a process is only a pixel or two across: Inferior c16137 at Outline detail 0.1 µm, strength 1, creases per µm² of surface 1.08 → 0.45, the mean distance from the annotations 0.075 → 0.081 µm."
+        "How far, at 0.5: 72 to 91 % of a cell's discs move, a median 0.015 to 0.044 µm and 95 % of them under 0.10 to 0.20 µm (Inferior c1178, c16137, c943, Temporal c118); soma discs a median 0.16 to 0.24 µm and at most 0.77 µm; radii within 6 %. At 1, c118's soma discs move up to 1.56 µm. For scale, the section correction moves Inferior c1178 a median 0.109 µm, at most 3.99 µm. The distance from the annotations is measured to the discs as annotated, so it grows as they move."
     ),
     "curve_avg_paths": (
-        "Closed curve and Hybrid. Moves the traced outlines before the surface is built (never in Viking), to average out their staircase from one section to the next: each outline is replaced by the average of its neighbors' along its chain of links, point for point, over this many microns of the chain, and the finished surface is then smoothed over the same distance. Microns, not sections, because sections are 70 nm apart in one volume and 90 nm in another; 0.25 µm is three or four sections. 0, the default, draws every outline exactly as traced; to smooth the finished surface without moving any outline, use Smooth surface µm.\n"
+        "Moves the traced outlines before the surface is built (never in Viking), to average out their staircase from one section to the next: each outline is replaced by the average of its neighbors' along its chain of links, point for point, over this many microns of the chain. Microns, not sections, because sections are 70 nm apart in one volume and 90 nm in another; 0.25 µm is three or four sections. 0, the default, draws every outline exactly as traced; to smooth the finished surface without moving any outline, use Smooth surface µm.\n"
         "\n"
-        "How far, at 0.25 µm: a median outline point moves 0.019 µm (RC1 c410, 1,959 outlines) to 0.070 µm (Inferior c1178's soma), 95 % of them under 0.13 to 0.33 µm, but a point where an outline changes shape sharply from one section to the next (a process leaving it) can move 2 to 3 µm; at 0.1 µm, 0.010 to 0.043 µm, at most 0.8 to 1.1 µm.\n"
-        "\n"
-        "RPC1 c2628 at Outline detail 0.1 µm: 0.25 cuts the creases per µm² of surface from 1.76 to 0.69 and raises the mean distance from the annotations from 0.111 to 0.138 µm; 0.1 is gentler (1.30, 0.121 µm), 0.5 stronger (0.42, 0.162 µm)."
+        "How far, at 0.25 µm: a median outline point moves 0.019 µm (RC1 c410, 1,959 outlines) to 0.070 µm (Inferior c1178's soma), 95 % of them under 0.13 to 0.33 µm, but a point where an outline changes shape sharply from one section to the next (a process leaving it) can move 2 to 3 µm; at 0.1 µm, 0.010 to 0.043 µm, at most 0.8 to 1.1 µm."
     ),
     "surface_smooth_um": (
-        "Every method. Smooths the finished surface over this many microns and moves no annotation: the surface is drawn through the annotations as the method draws it, then each vertex takes volume-preserving Taubin passes (no shrinking) for a length of this many microns, none where its process is only a pixel or two across, so a thin dendrite is not eroded. What it takes out is the fine grain a build leaves: the pixel-wide teeth where a Closed curve contour crosses from one section's footprint to the next, the kinks where discs a section apart are joined across a small offset, the rings Exact tubes leaves. Steps several sections tall that are in the tracing itself stay (Inferior c1178's traced soma keeps its plates at 1 µm): averaging those is what Smooth discs and Smooth outlines do, by moving the annotations. 0, the default, leaves the surface as built. Smooth discs and Smooth outlines do something else: they move the annotations before the surface is built.\n"
+        "Smooths the finished surface over this many microns and moves no annotation: the surface is drawn through the annotations as the technique draws it, then each vertex takes volume-keeping Taubin passes (no shrinking) for a length of this many microns, none where its process is only a pixel or two across, so a thin dendrite is not eroded. What it takes out is the fine grain a build leaves (below). Steps several sections tall that are in the tracing itself stay (Inferior c1178's traced soma keeps its plates at 1 µm): averaging those is what Smooth discs and Smooth outlines do, by moving the annotations. 0, the default, leaves the surface as built.\n"
         "\n"
-        "Measured, the mean distance from the annotations the same to within 0.003 µm and the volume to within 0.4 % in every case: Inferior c16137, Closed curve at Outline detail 0.1 µm, creases per µm² of surface 1.08 → 0.78 at 0.1, 0.51 at 0.25, 0.32 at 0.5, the surface moving at most 0.02, 0.05 and 0.06 µm; Inferior c1178, Hybrid at Outline detail 0.1 µm, 0.196 → 0.161 at 0.1, 0.108 at 0.5 (at most 0.09 and 0.31 µm); RC1 c410, Hybrid at 0.25 µm, 0.626 → 0.527 at 0.1, 0.380 at 0.5. A coarse Outline detail has long edges, so small lengths are one pass (c1178, Closed curve at 0.25 µm: 1.19 → 0.98 for anything up to 0.25, 0.70 at 0.5). Under Voxel remesh alone it changes little: Passes already smooths that surface (Temporal c118 0.132 → 0.112 to 0.139). It adds under a second to 3.5 s to a build.\n"
-        "\n"
-        "Where it stops. A vertex takes at most 20 passes, which is a length of about 6.7 of the mesh's edges; past it every setting builds the same surface. On Inferior c1178 that is about 0.65 µm under Closed curve at Outline detail 0.1 µm (edges 0.096 µm), 0.8 µm under Hybrid at 0.1 µm and 1.3 µm under Closed curve at 0.25 µm. More passes would not reach further: Taubin takes out only grain a few edges long, and with no stop at all 2 µm moved c1178's surface at most 0.11 µm. So 0.25 to 0.5 at Outline detail 0.1 µm, 0.5 to 1.25 at 0.25 µm. To smooth steps several sections tall, use Smooth discs or Smooth outlines."
+        "Where it stops: a vertex takes at most 20 passes, a length of about 6.7 of the mesh's edges, and past it every setting builds the same surface. More passes would not reach further: Taubin takes out only grain a few edges long, and with no stop at all 2 µm moved c1178's surface at most 0.11 µm."
     ),
     "curve_links_um": (
-        "Closed curve only. A link between two discs is drawn as a straight band from one to the other, and a chain of long links as a zigzag with a corner at every disc. Above 0, a link whose discs are at least this many µm apart follows a smooth curve through the chain instead: it passes through both disc centers and takes its direction at each from the discs on the far side (a Catmull-Rom spline, in 3D, so a run that leaves a chain of discs climbing leaves it climbing). It stays straight at a chain's end, at a branch and where the chain turns back by more than 90°, never bends tighter than the process's own radius, and keeps within a quarter of its length of the straight band. 0 draws every link straight.\n"
-        "\n"
-        "Inferior c1178 at 1 µm: 163 of its 211 links that long curve, the turn at their discs falls from 29° to 13° (median), and the farthest a curve strays from its straight band is 0.58 µm, on a link that crosses 22 untraced sections; c16137: 33 of 37, 18° to 9°, 0.07 µm. 1 is the suggestion: a link under 1 µm is under four radii of a typical dendrite, reads as a joint rather than a band, and 95 % of them would stray under 0.05 µm. It adds about a second to the build."
+        "A link between two discs is drawn as a straight band from one to the other, and a chain of long links as a zigzag with a corner at every disc. Above 0, a link whose discs are at least this many µm apart follows a smooth curve through the chain instead: it passes through both disc centers and takes its direction at each from the discs on the far side (a Catmull-Rom spline, in 3D, so a run that leaves a chain of discs climbing leaves it climbing). It stays straight at a chain's end, at a branch and where the chain turns back by more than 90°, never bends tighter than the process's own radius, and keeps within a quarter of its length of the straight band. 0 draws every link straight. 1 is the suggestion: a link under 1 µm is under four radii of a typical dendrite, reads as a joint rather than a band, and 95 % of them would stray under 0.05 µm."
     ),
     "curve_tie_um": (
-        "Closed curve only. One cell should be one body, but a Closed curve surface can come apart: the voxel grid's smoothing removes any process under about a pixel and a half in radius (at Outline detail 0.25 µm a 0.2 µm dendrite breaks into beads, and a thin traced process into specks), and Viking holds parts nobody linked. Bodies up to this many µm apart are joined by a tie drawn into the grid along the shortest crossing between their surfaces, a pixel and a half thick at least, so the surface stays one sheet; wider gaps stay open. 0 shows the bodies as they come. The viewer starts at 5 µm; the library and the API at 0. (Voxel remesh's Join gaps µm does the same for its pieces, with its own default.) A tie is surface no annotation drew (on Inferior c16137 at 0.25 µm, 5 µm moves the mean distance of the unsupported surface from the annotations from 0.064 to 0.108 µm).\n"
+        "One cell should be one body, but a Closed curve surface can come apart: the voxel grid's smoothing removes any process under about a pixel and a half in radius (at Outline detail 0.25 µm a 0.2 µm dendrite breaks into beads, and a thin traced process into specks), and Viking holds parts nobody linked. Bodies up to this many µm apart are joined by a tie drawn into the grid along the shortest crossing between their surfaces, a pixel and a half thick at least, so the surface stays one sheet; wider gaps stay open. 0 shows the bodies as they come. The viewer starts at 5 µm; the library and the API at 0. (Voxel remesh's Join gaps µm does the same for its pieces, with its own default.) A tie is surface no annotation drew (on Inferior c16137 at 0.25 µm, 5 µm moves the mean distance of the unsupported surface from the annotations from 0.064 to 0.108 µm).\n"
         "\n"
         "At Outline detail 0.25 µm Inferior c1178 is 44 bodies: 23 at 1 µm, 11 at 2 µm, 1 at 5 µm (58 ties, about 1.5 s); RPC1 c2628 70: 8, 3 and 1. At 0.1 µm c1178 is 2 bodies and 1 from 1 µm, c2628 94 and 1 from 2 µm (397 ties, about 2.5 s). A finer Outline detail keeps thin processes whole by itself."
     ),
     "curve_bridge_um": (
-        "Closed curve and Hybrid. Annotators skip sections. Where two traced sections are at most this many µm apart, the sections skipped between them are filled by interpolating the two sections' outlines; a longer skip stays open, because a body invented across it would be a guess. 1 µm, the default (a constant until 2026-10-16), bridges 93 % of the untraced runs in the 160 most-traced structures of the eight volumes, 82 % of which are one or two sections. It acts on traced outlines: a cell traced with discs alone has its links drawn instead. 0 bridges nothing."
+        "Annotators skip sections. Where a cell has nothing annotated on some sections and the sections annotated either side are at most this many µm apart, the gap is filled by blending everything traced on the section below into everything traced on the section above. No link says the two continue, so it is a guess, and it is kept short: 1 µm, the default (a constant until 2026-10-16), bridges 93 % of the untraced runs in the 160 most-traced structures of the eight volumes, 82 % of which are one or two sections. A longer gap stays open. It acts on traced outlines only: a cell drawn with discs alone has nothing to blend, and its links are drawn instead. 0 bridges nothing.\n"
+        "\n"
+        "Follow links µm is the other way across a gap: one Viking link, followed for its own branch even where the rest of the cell is annotated on the sections between, and trusted farther because the annotator drew it."
     ),
     "curve_link_bridge_um": (
-        "Closed curve and Hybrid. A Viking link between two annotations more than a section apart says the process carries on through the sections between them, and it is followed through them, branch by branch: a disc's run, or the two traced outlines interpolated. This is the most Z, in µm, a link is followed across; a longer one is taken for a stray and not drawn. 5 µm, the default (a constant until 2026-10-16): the 1,597 section-skipping links of 18 surveyed cells span 0.56 µm or less, and Inferior c1178's three longest cross 22 untraced sections, 1.98 µm. Lower it to drop such a link; 0 follows none across a skip. A link to the next section skips nothing and is always drawn."
+        "A Viking link between two annotations more than a section apart says the process carries on through the sections between them. It is followed through them for that one branch, by a disc's run of circles or by blending the two traced outlines, even where other branches of the cell are annotated on those sections, which Bridge skips µm cannot see past (it fills only sections where the whole cell has nothing). This is the most Z, in µm, a link is followed across; a longer one is taken for a stray and not drawn. 5 µm, the default (a constant until 2026-10-16): the 1,597 section-skipping links of 18 surveyed cells span 0.56 µm or less, and Inferior c1178's longest cross the 22 sections nobody annotated (916 to 935), 1.98 µm. Lower it to drop such a link; 0 follows none across a skip. A link to the next section skips nothing and is always drawn."
     ),
     "poisson_um": (
-        "Screened Poisson: the finest octree cell, in microns. 0 (automatic) sizes it from the annotations: half the radius of the thinnest 2 % of processes, at most 0.1 µm, coarser when the surface would draw more triangles than its budget (three times the Face cap, at most 3 million). The octree is refined only where the annotations are, so a thin process gets fine cells and the soma costs no more than its surface. Halving it draws about four times the triangles. RPC1 c262: automatic 0.042 µm, 2.4 million triangles before the cap, 0.023 µm from the annotations, 20 s; 0.088 µm, 0.5 million, 0.041 µm, 7 s."
+        "The finest octree cell, in microns. 0 (automatic) sizes it from the annotations: half the radius of the thinnest 2 % of processes, at most 0.1 µm, coarser when the surface would draw more triangles than its budget (three times the Face cap, at most 3 million). The octree is refined only where the annotations are, so a thin process gets fine cells and the soma costs no more than its surface. Halving it draws about four times the triangles. RPC1 c262: automatic 0.042 µm, 2.4 million triangles before the cap, 0.023 µm from the annotations, 20 s; 0.088 µm, 0.5 million, 0.041 µm, 7 s."
     ),
     "poisson_weight": (
-        "Screened Poisson: how strongly the surface is held to the annotations, the paper's screening weight α. 0 is the original, unscreened Poisson reconstruction, which averages: on RPC1 c262 it sat 0.032 µm from the annotations, in 7 pieces. The paper's 4, the default, holds the surface to them: 0.023 µm, 6 pieces (1: 0.025; 8: 0.022). The higher it is, the more closely the surface follows each outline's step from one section to the next, as ridges (edge sharpness on c262: 0.37 at 0, 0.66 at 1, 1.22 at 4, 1.49 at 8)."
+        "How strongly the surface is held to the annotations: the paper's screening weight α. 0 is the original, unscreened Poisson reconstruction, which averages: on RPC1 c262 it sat 0.032 µm from the annotations, in 7 pieces. The paper's 4, the default, holds the surface to them: 0.023 µm, 6 pieces (1: 0.025; 8: 0.022). The higher it is, the more closely the surface follows each outline's step from one section to the next, as ridges (edge sharpness on c262: 0.37 at 0, 0.66 at 1, 1.22 at 4, 1.49 at 8)."
     ),
     "poisson_faces": (
-        "Screened Poisson: the most triangles the surface keeps; quadric decimation takes the rest off where the surface is flattest. It also sets the budget the automatic Detail is held to (three times the cap), so a lower cap builds faster. 0 keeps all of them (the automatic Detail then draws at most 3 million). RPC1 c262: 2.4 million drawn, 0.023 µm from the annotations, 20 s; 0.026 µm at 1,000,000 (the default); 0.037 µm at 400,000, 11 s."
+        "The most triangles the surface keeps; quadric decimation takes the rest off where the surface is flattest. It also sets the budget the automatic Detail is held to (three times the cap), so a lower cap builds faster. 0 keeps all of them (the automatic Detail then draws at most 3 million). RPC1 c262: 2.4 million drawn, 0.023 µm from the annotations, 20 s; 0.026 µm at 1,000,000 (the default); 0.037 µm at 400,000, 11 s."
     ),
     "post_order": (
         "Smoothing and decimation both run after the mesh is built, and the order changes the result. Smooth first works on the full-resolution mesh and gives a far better surface — measured on c1178 at 30% decimation, 26° faceting smoothing first against 53° decimating first. Decimate first is cheaper, because the smoother then has fewer vertices to move."
@@ -380,11 +385,189 @@ _HELP: dict[str, str] = {
         "Wrap (cube fit) only. How many reject-and-refit rounds each cube runs. 0 disables outlier rejection."
     ),
     "clip_ipl": (
-        "Cuts every mesh at a stratification depth (0 = INL border, 1 = GCL border), keeping the side above or below — for isolating ON vs OFF arbors. The depth is measured as the Settings tab says: along the layers' normals (the default), or straight along Z as MATLAB did. It lives with the render settings because the cut is applied on the server when the mesh is built; applied by Apply to selected / all. Needs the volume to have IPL boundary markers."
+        "Cuts every mesh at a stratification depth (0 = INL border, 1 = GCL border), keeping the side above or below: for isolating ON from OFF arbors. The depth is measured as the Settings tab says: along the layers' normals (the default), or straight along Z as MATLAB did. It lives with the render settings because the cut is applied on the server when the mesh is built; applied by Apply to selected / all. Above keeps the depths from the cut to the GCL (1), below those from the INL (0) to the cut. Needs the volume to have IPL boundary markers."
     ),
     "ipl_flatten": (
         "Draws every cell with its volume's INL and GCL flat: each point's Z becomes its IPL depth, measured as the Settings tab says, times the volume's median IPL thickness along the layers' normals (Inferior Monkey 27.7 µm, RC2 42.1 µm), so the INL is at Z = 0 and the GCL at that thickness in every volume, and X/Y:Z stays 1:1. Z is then depth from the INL in µm on an IPL of that one thickness; a cell's own IPL may be thinner or thicker there. The boundary sheets lie flat at 0 and at the thickness, and vessels and synapses follow. Annotation rings, markers, arrows and section slices are drawn in section coordinates, so they are hidden while the view is flattened. A point with no depth (beyond the boundary markers' fits) is left out. Needs IPL boundary markers: Cped, RPC1 and RPC2 have none."
     ),
+}
+
+#: What an option does under one technique, where that differs from its general
+#: help (``Field.help_by``): the hover help shows the paragraph of the technique the
+#: panel is set to (2.67.0).  Numbers are measured on this Mac (``sbfsem-measure`` and
+#: the movies' builds) at the app's defaults but the option.
+_HELP_BY: dict[str, dict[str, str]] = {
+    "smooth_iterations": {
+        "voxel2": (
+            "Under Voxel remesh a pass is Taubin's, which keeps the volume: it takes out the marching cubes' "
+            "staircase, not the shape. On Temporal c118 the distance from the annotations is 0.106 µm at 0 "
+            "to 10 passes, while the creases per µm² of surface fall from 0.21 at 0 to 0.13 at 1 (the "
+            "default), 0.11 at 2 and 0.07 at 10. More passes cost almost nothing: the vertex adjacency is "
+            "built once and each pass is a single sparse multiply."
+        ),
+        "hybrid": (
+            "Under Hybrid the one surface takes Voxel remesh's Taubin passes: on Inferior c1178, 3 passes instead of 1 move it at most 0.27 µm, and its mean distance from the annotations stays 0.127 µm."
+        ),
+        "original": (
+            "Under Original a pass is MATLAB's full-weight Laplacian, which pulls the surface in as it smooths: Temporal c118 sits 0.118 µm from the annotations unsmoothed, 0.148 at 1 pass (the default) and 0.276 at 3, its surface moving up to 1.2 µm."
+        ),
+    },
+    "reduce_fraction": {
+        "voxel2": (
+            "Under Voxel remesh the Face cap has already counted the surface down; this keeps a share of what the cap left."
+        ),
+        "original": (
+            "Under Original every ring is MATLAB's ten points, so the tubes are coarse before any decimation and show it sooner: Temporal c118 at 30 % keeps 50,507 of 168,360 triangles, 0.148 → 0.155 µm from the annotations, its surface moving up to 0.8 µm."
+        ),
+        "tube": (
+            "Under Tube every ring is MATLAB's ten points, so the tubes are coarse before any decimation and show it sooner: Temporal c118 at 30 % keeps 21,251 of 70,838 triangles, 0.136 → 0.148 µm from the annotations, its surface moving up to 0.8 µm."
+        ),
+    },
+    "post_order": {
+        "original": (
+            "Under Original the smoother is MATLAB's Laplacian: on Temporal c118 at 30 %, decimating first moves the surface up to 0.84 µm from where smoothing first puts it, half its vertices by more than 0.05 µm (0.157 against 0.155 µm from the annotations)."
+        ),
+    },
+    "pixel_size_um": {
+        "closedcurve": (
+            "Under Closed curve the cell's discs are rasterized at it too, as circles of their own radius with their links, so it is the whole surface's detail."
+        ),
+        "hybrid": (
+            "Under Hybrid it is the traced outlines' own raster: they then join the discs' field, whose grid is Detail µm. Inferior c1178 at 0.25 µm instead of 0.1: its traced soma moves up to 0.37 µm, 527,036 triangles instead of 853,920, 0.138 against 0.127 µm from the annotations."
+        ),
+    },
+    "voxel_smooth_um": {
+        "hybrid": (
+            "Under Hybrid it shapes the discs' part of the one field; the traced outlines are drawn as traced."
+        ),
+    },
+    "tie_um": {
+        "voxel2": (
+            "Under Voxel remesh, which draws from the discs alone, Inferior c1178 is 3 pieces without ties: its traced soma is not drawn, and the disc-drawn pieces beside it are tied across up to 3.8 µm."
+        ),
+        "hybrid": (
+            "Under Hybrid the traced outlines are part of what it joins: Inferior c1178 is 2 pieces without ties, apart where nobody annotated sections 916 to 935, and one tie makes it one."
+        ),
+    },
+    "voxel2_um": {
+        "hybrid": (
+            "Under Hybrid it is the grid of the one field the discs and the traced outlines are drawn into together; Outline detail is the outlines' own raster before they join it."
+        ),
+    },
+    "voxel2_faces": {
+        "hybrid": (
+            "Under Hybrid it caps the one surface: traced outlines and discs together."
+        ),
+    },
+    "voxel2_blend_um": {
+        "hybrid": (
+            "Under Hybrid it rounds the joints of the discs' tubes; the traced outlines are drawn as traced."
+        ),
+    },
+    "exact_tube_deg": {
+        "hybrid": (
+            "Under Hybrid it reaches the discs' tubes; the traced outlines are drawn as traced."
+        ),
+    },
+    "tube_depth_um": {
+        "poisson": (
+            "Screened Poisson fits the points Closed curve draws, so a disc link is a ribbon two sections tall there too; above 0 its points come from the tube's slice on every section the tube reaches. Inferior c1178 at 0.6 µm: the surface moves up to 0.87 µm, 0.062 → 0.095 µm from the annotations, one body either way."
+        ),
+        "voxel2": (
+            "Voxel remesh draws every tube round, as deep as it is wide, so a fat process crossing the sections at a slant rises a full radius above and below its stacked discs. Temporal c118 at 0.6 µm: the surface moves up to 0.75 µm, 0.106 → 0.099 µm from the annotations."
+        ),
+        "hybrid": (
+            "Under Hybrid it reaches the discs' tubes, which are Voxel remesh's round ones; the traced outlines are drawn as traced. Inferior c1178 at Outline detail 0.25 µm, the soma's left process (discs 1.2 to 1.7 µm in radius): the surface's depth through the middle of each disc link, per width of its discs, 1.21 → 1.00 at 0.6 µm (a round tube is about 1); the mean distance from the annotations 0.157 → 0.135 µm, one body."
+        ),
+        "closedcurve": (
+            "Closed curve draws each link on its own two sections only, so a process climbing at a shallow angle comes out a ribbon two sections tall. Inferior c1178 at Outline detail 0.25 µm, its thin links climbing under 20°: depth per width 0.44 → 0.89 at 0.6 µm; 42 → 32 separate bodies, creases per µm² of surface 1.19 → 0.57, build 1.7 → 3.6 s, the mean distance from the annotations 0.097 → 0.140 µm; Inferior c16137, traced with discs alone, 98 → 50 bodies."
+        ),
+    },
+    "curve_avg_discs": {
+        "poisson": (
+            "Under Screened Poisson the moved discs' circles are the points the surface is fitted to: Inferior c1178 at 1 moves the surface up to 0.71 µm, 0.062 → 0.065 µm from the annotations as annotated."
+        ),
+        "voxel2": (
+            "Why move them under Voxel remesh: a tube is the union of round cones from each disc to the next, so it takes the outer edge of every wobble in the annotators' centers and radii and comes out fatter than the process: Inferior c1178's thin discs a median 1.27 times their own area, 1.11 at 0.5. Temporal c118 at 1: the surface moves up to 1.3 µm."
+        ),
+        "hybrid": (
+            "Under Hybrid it moves the discs of the one field, whose tubes take the outer edge of every wobble in the annotators' centers and radii; the traced outlines stay. Inferior c1178 at 1: the surface moves up to 0.62 µm."
+        ),
+        "original": (
+            "Under Original each disc's tube is swept along the moved centers: Temporal c118 at 1 moves the surface up to 2.6 µm, where a chain of discs zigzagged."
+        ),
+        "tube": (
+            "Under Tube the one tube along each chain is swept through the moved centers: Temporal c118 at 1 moves the surface up to 3.1 µm, where a chain of discs zigzagged."
+        ),
+        "closedcurve": (
+            "Under Closed curve it also averages out the staircase of a cell traced with discs (a soma drawn as a stack of plates), and then smooths the finished surface over the same length, except where a process is only a pixel or two across: Inferior c16137 at Outline detail 0.1 µm, strength 1, creases per µm² of surface 1.08 → 0.45, the mean distance from the annotations 0.075 → 0.081 µm."
+        ),
+    },
+    "curve_avg_paths": {
+        "poisson": (
+            "Under Screened Poisson the moved outlines are the points the surface is fitted to, and the screening holds it close to them: Inferior c1178 at 0.25 µm moves its traced soma up to 1.2 µm where a process leaves it, 0.062 → 0.083 µm from the outlines as traced."
+        ),
+        "closedcurve": (
+            "Under Closed curve the finished surface is then smoothed over the same distance. RPC1 c2628 at Outline detail 0.1 µm: 0.25 cuts the creases per µm² of surface from 1.76 to 0.69 and raises the mean distance from the annotations from 0.111 to 0.138 µm; 0.1 is gentler (1.30, 0.121 µm), 0.5 stronger (0.42, 0.162 µm)."
+        ),
+        "hybrid": (
+            "Under Hybrid the outlines move before they join the discs' field, and the discs stay: Inferior c1178 at 0.25 µm, its traced soma moves up to 1.06 µm where a process leaves it, 0.127 → 0.138 µm from the annotations."
+        ),
+    },
+    "surface_smooth_um": {
+        "poisson": (
+            "Under Screened Poisson, whose solve draws a smooth surface already, it takes out what the decimation leaves: Inferior c1178 at 0.5 moves the surface at most 0.32 µm, 0.062 → 0.064 µm from the annotations, the build 25 → 29 s."
+        ),
+        "closedcurve": (
+            "Under Closed curve it takes out the pixel-wide teeth where a contour crosses from one section's footprint to the next. Inferior c16137 at Outline detail 0.1 µm: creases per µm² of surface 1.08 → 0.78 at 0.1, 0.51 at 0.25, 0.32 at 0.5, the surface moving at most 0.02, 0.05 and 0.06 µm, the mean distance from the annotations the same within 0.003 µm. A coarse Outline detail has long edges, so small lengths are one pass (c1178 at 0.25 µm: 1.19 → 0.98 for anything up to 0.25, 0.70 at 0.5), and the stop is about 0.65 µm at Outline detail 0.1 µm and 1.3 µm at 0.25: so 0.25 to 0.5 at 0.1 µm, 0.5 to 1.25 at 0.25 µm."
+        ),
+        "hybrid": (
+            "Under Hybrid it takes out the kinks where discs a section apart are joined across a small offset, and the traced outlines' pixel-wide teeth. Inferior c1178 at Outline detail 0.1 µm: creases per µm² of surface 0.196 → 0.161 at 0.1, 0.108 at 0.5, the surface moving at most 0.22 µm at 0.5 and the build taking 15 s instead of 7; RC1 c410 at 0.25 µm, 0.626 → 0.527 at 0.1, 0.380 at 0.5. It stops at about 0.8 µm at Outline detail 0.1 µm."
+        ),
+        "voxel2": (
+            "Under Voxel remesh it changes little: Passes already smooths that surface (Temporal c118: "
+            "creases 0.132 → 0.112 to 0.139; at 0.5 µm the surface moves at most 0.11 µm). What it is "
+            "for here is the sharp creases Exact tubes leaves where one hull meets the next: 0.5 takes "
+            "out most of them (c118 0.27 → 0.16 per µm², against 0.13 with round cones), while the "
+            "bulge of each hull stays."
+        ),
+        "original": (
+            "Under Original, whose Laplacian pass has smoothed the surface already, it changes little: Temporal c118 at 0.5 moves at most 0.15 µm."
+        ),
+        "tube": (
+            "Tube is never smoothed otherwise, so this is its only smoothing: Temporal c118 at 0.5 moves the surface up to 1.2 µm, 0.136 → 0.156 µm from the annotations."
+        ),
+    },
+    "curve_links_um": {
+        "poisson": (
+            "Under Screened Poisson the curve's run of circles is what the surface is fitted to in place of the straight band: Inferior c1178 at 1 µm moves the surface at most 0.38 µm, along its long disc links; its mean distance from the annotations stays 0.062 µm."
+        ),
+        "closedcurve": (
+            "Under Closed curve, on Inferior c1178 at 1 µm, 163 of its 211 links that long curve, the turn at their discs falls from 29° to 13° (median), and the farthest a curve strays from its straight band is 0.58 µm, on a link that crosses 22 untraced sections; c16137: 33 of 37, 18° to 9°, 0.07 µm. It adds about a second to the build."
+        ),
+    },
+    "curve_bridge_um": {
+        "poisson": (
+            "Under Screened Poisson it decides where the lids go: a section with nothing above or below it is closed by points facing up or down, and a bridged gap gets none, so the solve carries the surface across it. The discs count as annotated sections, as under Closed curve. RPC2 c774 at 0: the surface moves up to 0.13 µm at its one skipped section; Inferior c1178, whose traced soma skips no section, does not change."
+        ),
+        "closedcurve": (
+            "Under Closed curve the cell's discs count as annotated sections too, so a gap is bridged only where neither an outline nor a disc was drawn. RPC2 c774: one section skipped between a thin traced process and the body above it is filled at 1 µm and left as a slit at 0."
+        ),
+        "hybrid": (
+            "Under Hybrid only the traced outlines' sections count: the outlines are rasterized before they join the discs' field, so a gap between traced sections is bridged even where discs were drawn on the sections between. RPC2 c774 at 0: the surface moves up to 0.59 µm, where traced outlines give way to discs; Inferior c1178, whose traced soma skips no section, does not change."
+        ),
+    },
+    "curve_link_bridge_um": {
+        "poisson": (
+            "Under Screened Poisson a followed link is points the surface is fitted to (a disc link's run of circles) and no lids where it carries on. At 0 Inferior c1178's two disc links across sections 916 to 935 are not drawn: one body becomes 7, the surface moving up to 2.3 µm there."
+        ),
+        "closedcurve": (
+            "Under Closed curve a disc link is drawn as the disc's run of circles through the sections it skips: at 0 Inferior c1178's two disc links across sections 916 to 935 are not drawn, and the process stops either side. RPC1 c2628: location 144100 on section 1121 links to 144101 on 1125 while other branches occupy 1122 to 1124, so Bridge skips cannot fill it; only this does."
+        ),
+        "hybrid": (
+            "Under Hybrid it follows links between traced outlines only: the discs' links are the field's tubes, drawn at any length. A short skip is filled by Bridge skips anyway, so it shows where a link passes other branches: RPC1 c2628's 144100 (section 1121) to 144101 (1125). On Inferior c1178 and RPC2 c774, 0 moves the surface at most 0.22 µm."
+        ),
+    },
 }
 
 _GEOMETRY = ("mesh", "export", "body", "facade")
@@ -454,15 +637,13 @@ PATHWAYLESS_METHODS = ("closedcurve", "poisson")
 #: Join gaps).
 _DISC_METHODS = ("cylinder", "curvemesh", "hybrid")
 
-#: The reason the closed-curve method gives for every pathway option.
+#: The reason Closed curve and Screened Poisson give for every disc technique's option.
 _NO_PATHWAY: tuple[Mapping[str, Any], ...] = ({
     "when": {"method": ("closedcurve",)},
-    "why": "The closed-curve method builds its surface from a voxel grid, so it has no "
-           "pathway and ignores this.",
+    "why": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
 }, {
     "when": {"method": ("poisson",)},
-    "why": "Screened Poisson fits its surface to points on the annotations, so it has no "
-           "pathway and ignores this.",
+    "why": "Screened Poisson fits its surface to points on the annotations and ignores this.",
 })
 
 #: In the order of the browser's ``DEFAULT_RENDER`` (the undo history compares
@@ -482,29 +663,34 @@ FIELDS: tuple[Field, ...] = (
         inert=_NO_PATHWAY,
     ),
     Field(
-        "smooth_iterations", "int", "Passes", 1, help=_HELP["smooth_iterations"],
+        "smooth_iterations", "int", "Passes", 1, help=_HELP["smooth_iterations"], help_by=_HELP_BY["smooth_iterations"],
         min=0, max=10, server=(("ge", 0), ("le", 50)), slot="strip", tune=True,
         wire=_GEOMETRY_ARGS,
         inert=(
             {"when": {"method": ("closedcurve",)},
-             "why": "The closed-curve method builds its surface from a voxel grid and ignores this."},
+             "why": "Closed curve builds its surface from a voxel grid of the outlines and ignores "
+                    "this; Smooth surface µm smooths it."},
             {"when": {"method": ("poisson",)},
              "why": "Screened Poisson fits its surface to the annotations and ignores this; "
                     "Fit α sets how closely."},
             {"when": {"method": ("curvemesh",), "pathway": ("original",)},
-             "why": "The tube method under the Original pathway is not smoothed (MATLAB skipped "
-                    "it for curveToMesh) and ignores this."},
+             "why": "Tube is not smoothed (MATLAB's curveToMesh never was) and ignores this."},
             {"when": {"pathway": ("ultraliser",)},
              "why": "Ultraliser smooths the contour itself (its Smoothing step) and ignores this."},
         ),
         ids=_ids("smooth-field", "smooth-iter"),
     ),
     Field(
-        "post_order", "enum", "Order", "smooth_first", help=_HELP["post_order"],
+        "post_order", "enum", "Order", "smooth_first", help=_HELP["post_order"], help_by=_HELP_BY["post_order"],
         choices=(("smooth_first", "smooth → decimate"), ("decimate_first", "decimate → smooth")),
         server_enum=True, slot="more", tune=True, wire=_GEOMETRY,
         ids=_ids("order-field", "post-order"),
         inert=(*_NO_PATHWAY, {
+            # 2.67.0: measured, Temporal c118 under Tube at 30 %: the same surface either way.
+            "when": {"method": ("curvemesh",), "pathway": ("original",)},
+            "why": "Tube is not smoothed, so there is nothing to put before or after the "
+                   "decimation: either order builds the same surface.",
+        }, {
             "when": {"pathway": ("ultraliser",)},
             "why": "Ultraliser has no generic smoothing pass, so there is nothing to put before "
                    "or after the decimation.",
@@ -517,14 +703,14 @@ FIELDS: tuple[Field, ...] = (
         inert=_NO_PATHWAY,
     ),
     Field(
-        "voxel_smooth_um", "float", "Envelope σ", 0.5, help=_HELP["voxel_smooth_um"],
+        "voxel_smooth_um", "float", "Envelope σ", 0.5, help=_HELP["voxel_smooth_um"], help_by=_HELP_BY["voxel_smooth_um"],
         min=0, max=2, step=0.1, slot="strip", tune=True, wire=_GEOMETRY,
         show={"method": _DISC_METHODS, "pathway": ("voxel", "voxel2", "ultraliser", "wrap")},
         ids=_ids("voxel-smooth-field", "voxel-smooth"),
         inert=_NO_PATHWAY,
     ),
     Field(
-        "tie_um", "float", "Join gaps µm", 20.0, help=_HELP["tie_um"],
+        "tie_um", "float", "Join gaps µm", 20.0, help=_HELP["tie_um"], help_by=_HELP_BY["tie_um"],
         min=0, max=100, step=1, slot="strip", tune=True, wire=_GEOMETRY,
         show={"method": _DISC_METHODS, "pathway": ("voxel", "wrap", "voxel2", "convolution", "ultraliser")},
         ids=_ids("tie-field", "tie-um"),
@@ -566,28 +752,28 @@ FIELDS: tuple[Field, ...] = (
         inert=_NO_PATHWAY,
     ),
     Field(
-        "voxel2_um", "float", "Detail µm", 0.0, help=_HELP["voxel2_um"],
+        "voxel2_um", "float", "Detail µm", 0.0, help=_HELP["voxel2_um"], help_by=_HELP_BY["voxel2_um"],
         min=0, max=0.3, step=0.01, slot="strip", tune=True, wire=_GEOMETRY,
         show={"method": _DISC_METHODS, "pathway": ("voxel2", "convolution", "ultraliser")},
         ids=_ids("voxel2-um-field", "voxel2-um"),
         inert=_NO_PATHWAY,
     ),
     Field(
-        "voxel2_faces", "int", "Face cap", 400_000, help=_HELP["voxel2_faces"],
+        "voxel2_faces", "int", "Face cap", 400_000, help=_HELP["voxel2_faces"], help_by=_HELP_BY["voxel2_faces"],
         min=0, max=5_000_000, step=10_000, slot="strip", tune=True, wire=_GEOMETRY,
         show={"method": _DISC_METHODS, "pathway": ("voxel2", "convolution", "ultraliser")},
         ids=_ids("voxel2-faces-field", "voxel2-faces"),
         inert=_NO_PATHWAY,
     ),
     Field(
-        "voxel2_blend_um", "float", "Junction fillet", 0.0, help=_HELP["voxel2_blend_um"],
+        "voxel2_blend_um", "float", "Junction fillet", 0.0, help=_HELP["voxel2_blend_um"], help_by=_HELP_BY["voxel2_blend_um"],
         min=0, max=1, step=0.05, slot="strip", tune=True, wire=_GEOMETRY,
         show={"method": _DISC_METHODS, "pathway": ("voxel2",)},
         ids=_ids("voxel2-blend-field", "voxel2-blend"),
         inert=_NO_PATHWAY,
     ),
     Field(
-        "exact_tube_deg", "float", "Exact tubes °", 0.0, help=_HELP["exact_tube_deg"],
+        "exact_tube_deg", "float", "Exact tubes °", 0.0, help=_HELP["exact_tube_deg"], help_by=_HELP_BY["exact_tube_deg"],
         min=0, max=60, step=5, slot="strip", tune=True, wire=_GEOMETRY,
         show={"method": _DISC_METHODS, "pathway": ("voxel2", "ultraliser")},
         ids=_ids("exact-tube-field", "exact-tube"),
@@ -596,7 +782,7 @@ FIELDS: tuple[Field, ...] = (
     # 2026-11-24: the user's c1178 report (Hybrid ballooned a fat slanted process,
     # Closed curve flattened the shallow ones).  Off by default in every method.
     Field(
-        "tube_depth_um", "float", "Tube depth µm", 0.0, help=_HELP["tube_depth_um"],
+        "tube_depth_um", "float", "Tube depth µm", 0.0, help=_HELP["tube_depth_um"], help_by=_HELP_BY["tube_depth_um"],
         min=0, max=5, step=0.1, slot="strip", tune=True, wire=_GEOMETRY,
         ids=_ids("tube-depth-field", "tube-depth"),
         inert=({"when": {"method": ("cylinder", "curvemesh", "hybrid"),
@@ -667,11 +853,11 @@ FIELDS: tuple[Field, ...] = (
         show={"meshlab": ("poisson",)},
     ),
     Field(
-        "reduce_fraction", "percent", "Decimate", 1.0, help=_HELP["reduce_fraction"],
+        "reduce_fraction", "percent", "Decimate", 1.0, help=_HELP["reduce_fraction"], help_by=_HELP_BY["reduce_fraction"],
         min=0.1, max=1, step=0.05, server=(("gt", 0), ("le", 1)), slot="strip", tune=True,
         wire=_GEOMETRY_ARGS,
         inert=({"when": {"method": ("closedcurve",)},
-                "why": "The closed-curve method ignores this; use Outline detail to control detail."},
+                "why": "Closed curve ignores this; Outline detail sets its triangles."},
                {"when": {"method": ("poisson",)},
                 "why": "Screened Poisson ignores this; its Face cap sets the triangles."}),
         ids=_ids("reduce-field", "reduce-frac", out="reduce-out"),
@@ -685,7 +871,7 @@ FIELDS: tuple[Field, ...] = (
     # 0.011); a small structure can go that far.  The server still accepts any
     # pixel above 0 (its refusals name the finest that fits).
     Field(
-        "pixel_size_um", "numchoice", "Outline detail", 0.05, help=_HELP["pixel_size_um"],
+        "pixel_size_um", "numchoice", "Outline detail", 0.05, help=_HELP["pixel_size_um"], help_by=_HELP_BY["pixel_size_um"],
         min=0.005, max=1, server=(("gt", 0), ("le", 1)), slot="strip", tune=True,
         wire=_GEOMETRY_ARGS,
         choices=((1, "1 µm (vessels)"), (0.25, "0.25 µm (whole cells)"), (0.1, "0.10 µm (coarse)"),
@@ -694,24 +880,24 @@ FIELDS: tuple[Field, ...] = (
         ids=_ids("pixel-field", "pixel-size", menu="pixel-size-menu"),
     ),
     Field(
-        "curve_avg_discs", "float", "Smooth discs ×r", 0.0, help=_HELP["curve_avg_discs"],
+        "curve_avg_discs", "float", "Smooth discs ×r", 0.0, help=_HELP["curve_avg_discs"], help_by=_HELP_BY["curve_avg_discs"],
         min=0, max=3, step=0.1, slot="strip", tune=True, wire=_GEOMETRY,
         show={"method": ("closedcurve", "cylinder", "curvemesh", "hybrid", "poisson")},
         ids=_ids("curve-avg-discs-field", "curve-avg-discs"),
     ),
     Field(
-        "curve_avg_paths", "float", "Smooth outlines µm", 0.0, help=_HELP["curve_avg_paths"],
+        "curve_avg_paths", "float", "Smooth outlines µm", 0.0, help=_HELP["curve_avg_paths"], help_by=_HELP_BY["curve_avg_paths"],
         min=0, max=2, step=0.05, slot="strip", tune=True, wire=_GEOMETRY,
         show={"method": ("closedcurve", "hybrid", "poisson")},
         ids=_ids("curve-avg-paths-field", "curve-avg-paths"),
     ),
     Field(
-        "surface_smooth_um", "float", "Smooth surface µm", 0.0, help=_HELP["surface_smooth_um"],
+        "surface_smooth_um", "float", "Smooth surface µm", 0.0, help=_HELP["surface_smooth_um"], help_by=_HELP_BY["surface_smooth_um"],
         min=0, max=2, step=0.05, slot="strip", tune=True, wire=_GEOMETRY,
         ids=_ids("surface-smooth-field", "surface-smooth"),
     ),
     Field(
-        "curve_links_um", "float", "Curve links µm", 0.0, help=_HELP["curve_links_um"],
+        "curve_links_um", "float", "Curve links µm", 0.0, help=_HELP["curve_links_um"], help_by=_HELP_BY["curve_links_um"],
         min=0, max=20, step=0.25, slot="strip", tune=True, wire=_GEOMETRY,
         show={"method": ("closedcurve", "poisson")},
         ids=_ids("curve-links-field", "curve-links"),
@@ -723,14 +909,14 @@ FIELDS: tuple[Field, ...] = (
         ids=_ids("curve-tie-field", "curve-tie"),
     ),
     Field(
-        "curve_bridge_um", "float", "Bridge skips µm", 1.0, help=_HELP["curve_bridge_um"],
+        "curve_bridge_um", "float", "Bridge skips µm", 1.0, help=_HELP["curve_bridge_um"], help_by=_HELP_BY["curve_bridge_um"],
         min=0, max=10, step=0.1, slot="more", tune=True, wire=_GEOMETRY,
         show={"method": ("closedcurve", "hybrid", "poisson")},
         ids=_ids("curve-bridge-field", "curve-bridge"),
     ),
     Field(
         "curve_link_bridge_um", "float", "Follow links µm", 5.0,
-        help=_HELP["curve_link_bridge_um"],
+        help=_HELP["curve_link_bridge_um"], help_by=_HELP_BY["curve_link_bridge_um"],
         min=0, max=50, step=0.5, slot="more", tune=True, wire=_GEOMETRY,
         show={"method": ("closedcurve", "hybrid", "poisson")},
         ids=_ids("curve-link-bridge-field", "curve-link-bridge"),
@@ -762,7 +948,7 @@ FIELDS: tuple[Field, ...] = (
     Field(
         "clip_ipl", "optfloat", "Clip IPL", None, help=_HELP["clip_ipl"], step=0.05,
         slot="more", scope="view", wire=_VIEW, companion="keep_above", placeholder="off",
-        ids=_ids("clip-field", "clip-ipl", side="clip-side"),
+        ids=_ids("clip-field", "clip-ipl", side="clip-side"), figure="clip",
     ),
     Field(
         "keep_above", "bool", "Keep above", True, scope="view", wire=_VIEW,
@@ -1018,6 +1204,60 @@ def field_state(
             title=REQUIRES[f.requires] if disabled and f.requires else "",
         )
     return out
+
+
+#: Techniques the help names other than by their label's first words.
+_HELP_NAMES = {"closedcurve": "Closed curve"}
+
+
+def technique_name(preset: Preset) -> str:
+    """A technique as the help names it: its short name, else its label without
+    the words in brackets ("Hybrid (discs + curves)" is Hybrid; "Closed curve
+    volume" is Closed curve, as every help text says)."""
+    return _HELP_NAMES.get(preset.id) or preset.short or preset.label.split(" (")[0]
+
+
+def techniques_of(f: Field) -> list[Preset]:
+    """The app's techniques that show ``f`` and read it, in the pickers' order.
+
+    Each technique at its defaults, with the field's own conditions that are not
+    the technique's met (Edge µm shows when Finish is isotropic): the field counts
+    when it is neither hidden nor greyed there.  What the help's first line says,
+    and what ``tests/unit/test_help_movies.py`` holds each movie to."""
+    out = []
+    for p in APP_PRESETS:
+        options = {**app_defaults(), "method": p.method, "pathway": p.pathway, **p.set}
+        for key, allowed in f.show.items():
+            if key not in ("method", "pathway") and options.get(key) not in allowed:
+                options[key] = allowed[0]
+        state = field_state(options)[f.key]
+        if not state.hidden and not state.inert:
+            out.append(p)
+    return out
+
+
+def applies_text(f: Field) -> str:
+    """The help's first line: which techniques use the option ("Used by Closed
+    curve, Hybrid and Screened Poisson."), from the rules that show and grey it,
+    so it cannot disagree with the panel.  Empty for an option no technique uses."""
+    names = [technique_name(p) for p in techniques_of(f)]
+    if not names:
+        return ""
+    if len(names) == len(APP_PRESETS):
+        return "Used by every technique."
+    listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return f"Used by {listed}."
+
+
+def help_for(f: Field, state: FieldState | None = None, technique: str | None = None) -> str:
+    """The hover help of ``f`` for a panel in ``state`` set to ``technique`` (a
+    preset id): why it is greyed, when it is; which techniques use it; the general
+    text; and what it does under ``technique``, when that has words of its own.
+    ``renderoptions.js``'s ``helpFor`` composes the same."""
+    inert = bool(state and state.inert)
+    parts = [state.why if inert and state else "", applies_text(f), f.help,
+             "" if inert or not technique else f.help_by.get(technique, "")]
+    return "\n\n".join(p for p in parts if p)
 
 
 def match_preset(options: Mapping[str, Any], retired: bool = False) -> Preset | None:

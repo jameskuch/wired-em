@@ -6,41 +6,47 @@
   "frames": 4,
   "width": 316,
   "height": 178,
-  "view": "Inferior c1178, the process leaving the soma's left end",
-  "label": "Smooth discs ×r",
+  "view": "Temporal c118, a branch point",
   "values": [
    0.0,
    0.5,
    1.0,
    2.0
   ],
+  "faces": [
+   400000,
+   400000,
+   400000,
+   400000
+  ],
+  "seconds": [
+   5.7,
+   6.0,
+   6.1,
+   6.1
+  ],
+  "deviation_um": [
+   0.106,
+   0.112,
+   0.138,
+   0.156
+  ],
+  "less": "the union of every annotated wobble",
+  "more": "tubes through the discs, moved toward their neighbors",
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2"
+  ],
+  "technique_names": [
+   "Voxel remesh"
+  ],
+  "label": "Smooth discs ×r",
   "labels": [
    "0",
    "0.5",
    "1",
    "2"
-  ],
-  "faces": [
-   829988,
-   829988,
-   829988,
-   829988
-  ],
-  "seconds": [
-   6.8,
-   7.0,
-   7.2,
-   7.1
-  ],
-  "deviation_um": [
-   0.154,
-   0.145,
-   0.145,
-   0.147
-  ],
-  "less": "the union of every annotated wobble",
-  "more": "tubes through the discs, moved toward their neighbors",
-  "technique": "Hybrid (discs + curves)"
+  ]
  },
  "curve_avg_discs@closedcurve": {
   "key": "curve_avg_discs",
@@ -50,18 +56,11 @@
   "width": 316,
   "height": 178,
   "view": "Temporal c118, the soma from the side",
-  "label": "Smooth discs ×r",
   "values": [
    0.0,
    0.5,
    1.0,
    2.0
-  ],
-  "labels": [
-   "0",
-   "0.5",
-   "1",
-   "2"
   ],
   "faces": [
    349288,
@@ -71,7 +70,7 @@
   ],
   "seconds": [
    2.1,
-   2.6,
+   2.5,
    2.6,
    2.5
   ],
@@ -83,7 +82,216 @@
   ],
   "less": "the stack of plates, as drawn",
   "more": "the discs moved: the staircase averaged out",
-  "technique": "Closed curve volume"
+  "technique": "Closed curve",
+  "techniques": [
+   "closedcurve"
+  ],
+  "technique_names": [
+   "Closed curve"
+  ],
+  "label": "Smooth discs ×r",
+  "labels": [
+   "0",
+   "0.5",
+   "1",
+   "2"
+  ]
+ },
+ "curve_avg_discs@hybrid": {
+  "key": "curve_avg_discs",
+  "variant": "hybrid",
+  "image": "curve_avg_discs_hybrid.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, the process leaving the soma's left end",
+  "values": [
+   0.0,
+   0.5,
+   1.0,
+   2.0
+  ],
+  "faces": [
+   853920,
+   853920,
+   853920,
+   853920
+  ],
+  "seconds": [
+   6.9,
+   7.1,
+   7.1,
+   7.3
+  ],
+  "deviation_um": [
+   0.127,
+   0.121,
+   0.121,
+   0.123
+  ],
+  "less": "the union of every annotated wobble",
+  "more": "tubes through the discs, moved toward their neighbors",
+  "technique": "Hybrid",
+  "techniques": [
+   "hybrid"
+  ],
+  "technique_names": [
+   "Hybrid"
+  ],
+  "label": "Smooth discs ×r",
+  "labels": [
+   "0",
+   "0.5",
+   "1",
+   "2"
+  ]
+ },
+ "curve_avg_discs@original": {
+  "key": "curve_avg_discs",
+  "variant": "original",
+  "image": "curve_avg_discs_original.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Temporal c118, a branch point",
+  "values": [
+   0.0,
+   0.5,
+   1.0,
+   2.0
+  ],
+  "faces": [
+   168360,
+   168360,
+   168360,
+   168360
+  ],
+  "seconds": [
+   3.5,
+   3.2,
+   3.2,
+   3.2
+  ],
+  "deviation_um": [
+   0.148,
+   0.169,
+   0.183,
+   0.207
+  ],
+  "less": "a tube through each disc as annotated",
+  "more": "the tubes swept through the moved centers",
+  "technique": "Original",
+  "techniques": [
+   "original"
+  ],
+  "technique_names": [
+   "Original"
+  ],
+  "label": "Smooth discs ×r",
+  "labels": [
+   "0",
+   "0.5",
+   "1",
+   "2"
+  ]
+ },
+ "curve_avg_discs@poisson": {
+  "key": "curve_avg_discs",
+  "variant": "poisson",
+  "image": "curve_avg_discs_poisson.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, the process leaving the soma's left end",
+  "values": [
+   0.0,
+   0.5,
+   1.0,
+   2.0
+  ],
+  "faces": [
+   1000000,
+   1000000,
+   1000000,
+   1000000
+  ],
+  "seconds": [
+   20.7,
+   19.4,
+   26.4,
+   23.6
+  ],
+  "deviation_um": [
+   0.062,
+   0.064,
+   0.065,
+   0.066
+  ],
+  "less": "fitted to the discs as annotated",
+  "more": "fitted to the moved discs",
+  "technique": "Screened Poisson",
+  "techniques": [
+   "poisson"
+  ],
+  "technique_names": [
+   "Screened Poisson"
+  ],
+  "label": "Smooth discs ×r",
+  "labels": [
+   "0",
+   "0.5",
+   "1",
+   "2"
+  ]
+ },
+ "curve_avg_discs@tube": {
+  "key": "curve_avg_discs",
+  "variant": "tube",
+  "image": "curve_avg_discs_tube.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Temporal c118, a branch point",
+  "values": [
+   0.0,
+   0.5,
+   1.0,
+   2.0
+  ],
+  "faces": [
+   70838,
+   70838,
+   70838,
+   70838
+  ],
+  "seconds": [
+   0.0,
+   0.2,
+   0.2,
+   0.2
+  ],
+  "deviation_um": [
+   0.136,
+   0.107,
+   0.136,
+   0.163
+  ],
+  "less": "one tube through the discs as annotated",
+  "more": "the tube swept through the moved centers",
+  "technique": "Tube",
+  "techniques": [
+   "tube"
+  ],
+  "technique_names": [
+   "Tube"
+  ],
+  "label": "Smooth discs ×r",
+  "labels": [
+   "0",
+   "0.5",
+   "1",
+   "2"
+  ]
  },
  "curve_avg_paths": {
   "key": "curve_avg_paths",
@@ -93,7 +301,6 @@
   "width": 316,
   "height": 178,
   "view": "Inferior c1178, the soma from the side",
-  "label": "Smooth outlines µm",
   "values": [
    0.0,
    0.1,
@@ -101,37 +308,142 @@
    0.5,
    1.0
   ],
+  "faces": [
+   1108520,
+   1098552,
+   1085780,
+   1081140,
+   1074204
+  ],
+  "seconds": [
+   4.7,
+   5.4,
+   5.5,
+   5.4,
+   5.3
+  ],
+  "deviation_um": [
+   0.07,
+   0.074,
+   0.082,
+   0.096,
+   0.123
+  ],
+  "less": "the traced outlines' staircase",
+  "more": "the outlines moved along their chain: smoothed",
+  "technique": "Closed curve",
+  "techniques": [
+   "closedcurve"
+  ],
+  "technique_names": [
+   "Closed curve"
+  ],
+  "label": "Smooth outlines µm",
   "labels": [
    "0",
    "0.1",
    "0.25",
    "0.5",
    "1"
+  ]
+ },
+ "curve_avg_paths@hybrid": {
+  "key": "curve_avg_paths",
+  "variant": "hybrid",
+  "image": "curve_avg_paths_hybrid.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, the process leaving the soma's left end",
+  "values": [
+   0.0,
+   0.25,
+   0.5,
+   1.0
   ],
   "faces": [
-   1106248,
-   1096516,
-   1084232,
-   1079556,
-   1072876
+   853920,
+   831052,
+   826280,
+   819328
   ],
   "seconds": [
-   4.4,
-   5.1,
-   5.7,
-   5.6,
-   5.6
+   6.9,
+   7.7,
+   7.7,
+   7.8
   ],
   "deviation_um": [
-   0.076,
-   0.079,
-   0.087,
-   0.1,
-   0.13
+   0.127,
+   0.138,
+   0.151,
+   0.176
   ],
-  "less": "the traced outlines' staircase",
-  "more": "the outlines moved along their chain: smoothed",
-  "technique": "Closed curve volume"
+  "less": "the outlines as traced",
+  "more": "the outlines moved along their chain, then joined to the discs",
+  "technique": "Hybrid",
+  "techniques": [
+   "hybrid"
+  ],
+  "technique_names": [
+   "Hybrid"
+  ],
+  "label": "Smooth outlines µm",
+  "labels": [
+   "0",
+   "0.25",
+   "0.5",
+   "1"
+  ]
+ },
+ "curve_avg_paths@poisson": {
+  "key": "curve_avg_paths",
+  "variant": "poisson",
+  "image": "curve_avg_paths_poisson.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, the process leaving the soma's left end",
+  "values": [
+   0.0,
+   0.25,
+   0.5,
+   1.0
+  ],
+  "faces": [
+   1000000,
+   1000000,
+   1000000,
+   1000000
+  ],
+  "seconds": [
+   23.4,
+   21.6,
+   22.4,
+   20.2
+  ],
+  "deviation_um": [
+   0.062,
+   0.083,
+   0.097,
+   0.123
+  ],
+  "less": "fitted to the outlines as traced",
+  "more": "fitted to the moved outlines",
+  "technique": "Screened Poisson",
+  "techniques": [
+   "poisson"
+  ],
+  "technique_names": [
+   "Screened Poisson"
+  ],
+  "label": "Smooth outlines µm",
+  "labels": [
+   "0",
+   "0.25",
+   "0.5",
+   "1"
+  ]
  },
  "curve_bridge_um": {
   "key": "curve_bridge_um",
@@ -141,21 +453,16 @@
   "width": 316,
   "height": 178,
   "view": "RPC2 c774, one section skipped between a thin process and the body above it",
-  "label": "Bridge skips µm",
   "values": [
    0.0,
    1.0
-  ],
-  "labels": [
-   "0 (none)",
-   "1"
   ],
   "faces": [
    179094,
    179074
   ],
   "seconds": [
-   1.0,
+   0.9,
    1.0
   ],
   "deviation_um": [
@@ -164,7 +471,96 @@
   ],
   "less": "a skipped section is a gap: the outlines either side stay apart",
   "more": "a skip this short is filled between the outlines either side",
-  "technique": "Closed curve volume"
+  "technique": "Closed curve",
+  "techniques": [
+   "closedcurve"
+  ],
+  "technique_names": [
+   "Closed curve"
+  ],
+  "label": "Bridge skips µm",
+  "labels": [
+   "0 (none)",
+   "1"
+  ]
+ },
+ "curve_bridge_um@hybrid": {
+  "key": "curve_bridge_um",
+  "variant": "hybrid",
+  "image": "curve_bridge_um_hybrid.webp",
+  "frames": 2,
+  "width": 316,
+  "height": 178,
+  "view": "RPC2 c774, where its traced outlines give way to discs",
+  "values": [
+   0.0,
+   1.0
+  ],
+  "faces": [
+   468878,
+   468770
+  ],
+  "seconds": [
+   4.9,
+   4.9
+  ],
+  "deviation_um": [
+   0.078,
+   0.079
+  ],
+  "less": "the traced outlines end; the discs carry on",
+  "more": "the outlines blended across the sections drawn with discs",
+  "technique": "Hybrid",
+  "techniques": [
+   "hybrid"
+  ],
+  "technique_names": [
+   "Hybrid"
+  ],
+  "label": "Bridge skips µm",
+  "labels": [
+   "0 (none)",
+   "1"
+  ]
+ },
+ "curve_bridge_um@poisson": {
+  "key": "curve_bridge_um",
+  "variant": "poisson",
+  "image": "curve_bridge_um_poisson.webp",
+  "frames": 2,
+  "width": 316,
+  "height": 178,
+  "view": "RPC2 c774, one section skipped between a thin process and the body above it",
+  "values": [
+   0.0,
+   1.0
+  ],
+  "faces": [
+   1000000,
+   1000000
+  ],
+  "seconds": [
+   11.8,
+   12.0
+  ],
+  "deviation_um": [
+   0.03,
+   0.031
+  ],
+  "less": "lids either side of the skipped section",
+  "more": "no lids: the solve carries the surface across",
+  "technique": "Screened Poisson",
+  "techniques": [
+   "poisson"
+  ],
+  "technique_names": [
+   "Screened Poisson"
+  ],
+  "label": "Bridge skips µm",
+  "labels": [
+   "0 (none)",
+   "1"
+  ]
  },
  "curve_link_bridge_um": {
   "key": "curve_link_bridge_um",
@@ -174,22 +570,17 @@
   "width": 316,
   "height": 178,
   "view": "Inferior c1178, two links across 22 untraced sections, from above",
-  "label": "Follow links µm",
   "values": [
    0.0,
    5.0
-  ],
-  "labels": [
-   "0 (none)",
-   "5"
   ],
   "faces": [
    1094596,
    1108520
   ],
   "seconds": [
-   4.7,
-   4.5
+   4.5,
+   4.7
   ],
   "deviation_um": [
    0.069,
@@ -197,7 +588,96 @@
   ],
   "less": "a link across untraced sections is not drawn: the process stops either side",
   "more": "each link drawn through the untraced sections, joining the pieces",
-  "technique": "Closed curve volume"
+  "technique": "Closed curve",
+  "techniques": [
+   "closedcurve"
+  ],
+  "technique_names": [
+   "Closed curve"
+  ],
+  "label": "Follow links µm",
+  "labels": [
+   "0 (none)",
+   "5"
+  ]
+ },
+ "curve_link_bridge_um@hybrid": {
+  "key": "curve_link_bridge_um",
+  "variant": "hybrid",
+  "image": "curve_link_bridge_um_hybrid.webp",
+  "frames": 2,
+  "width": 316,
+  "height": 178,
+  "view": "RPC1 c2628, a link across three sections other branches occupy",
+  "values": [
+   0.0,
+   5.0
+  ],
+  "faces": [
+   711763,
+   713827
+  ],
+  "seconds": [
+   14.7,
+   14.5
+  ],
+  "deviation_um": [
+   0.316,
+   0.304
+  ],
+  "less": "the outlines either side of the link stay apart",
+  "more": "the link followed through the sections between",
+  "technique": "Hybrid",
+  "techniques": [
+   "hybrid"
+  ],
+  "technique_names": [
+   "Hybrid"
+  ],
+  "label": "Follow links µm",
+  "labels": [
+   "0 (none)",
+   "5"
+  ]
+ },
+ "curve_link_bridge_um@poisson": {
+  "key": "curve_link_bridge_um",
+  "variant": "poisson",
+  "image": "curve_link_bridge_um_poisson.webp",
+  "frames": 2,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, two links across 22 untraced sections, from above",
+  "values": [
+   0.0,
+   5.0
+  ],
+  "faces": [
+   1000000,
+   1000000
+  ],
+  "seconds": [
+   19.5,
+   19.2
+  ],
+  "deviation_um": [
+   0.061,
+   0.062
+  ],
+  "less": "nothing fitted across the untraced sections: separate pieces",
+  "more": "the links' circles fitted through them, joining the pieces",
+  "technique": "Screened Poisson",
+  "techniques": [
+   "poisson"
+  ],
+  "technique_names": [
+   "Screened Poisson"
+  ],
+  "label": "Follow links µm",
+  "labels": [
+   "0 (none)",
+   "5"
+  ]
  },
  "curve_links_um": {
   "key": "curve_links_um",
@@ -207,35 +687,85 @@
   "width": 316,
   "height": 178,
   "view": "Inferior c1178, two links across 22 untraced sections, from above",
-  "label": "Curve links µm",
   "values": [
    0.0,
    1.0,
    3.0
   ],
-  "labels": [
-   "0 (straight)",
-   "1",
-   "3"
-  ],
   "faces": [
-   1106248,
-   1107208,
-   1106864
+   1108520,
+   1109244,
+   1108916
   ],
   "seconds": [
    4.4,
    4.6,
-   4.4
+   4.5
   ],
   "deviation_um": [
-   0.076,
-   0.076,
-   0.076
+   0.07,
+   0.07,
+   0.07
   ],
   "less": "a straight band from disc to disc",
   "more": "long links curve through the chain",
-  "technique": "Closed curve volume"
+  "technique": "Closed curve",
+  "techniques": [
+   "closedcurve"
+  ],
+  "technique_names": [
+   "Closed curve"
+  ],
+  "label": "Curve links µm",
+  "labels": [
+   "0 (straight)",
+   "1",
+   "3"
+  ]
+ },
+ "curve_links_um@poisson": {
+  "key": "curve_links_um",
+  "variant": "poisson",
+  "image": "curve_links_um_poisson.webp",
+  "frames": 3,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, two links across 22 untraced sections, from above",
+  "values": [
+   0.0,
+   1.0,
+   3.0
+  ],
+  "faces": [
+   1000000,
+   1000000,
+   1000000
+  ],
+  "seconds": [
+   20.8,
+   21.9,
+   20.0
+  ],
+  "deviation_um": [
+   0.062,
+   0.062,
+   0.062
+  ],
+  "less": "fitted to straight bands",
+  "more": "fitted to links curved through the chain",
+  "technique": "Screened Poisson",
+  "techniques": [
+   "poisson"
+  ],
+  "technique_names": [
+   "Screened Poisson"
+  ],
+  "label": "Curve links µm",
+  "labels": [
+   "0 (straight)",
+   "1",
+   "3"
+  ]
  },
  "curve_tie_um": {
   "key": "curve_tie_um",
@@ -245,21 +775,15 @@
   "width": 316,
   "height": 178,
   "view": "Inferior c1178, two dendrites the Voxel size breaks",
-  "label": "Join gaps µm",
   "values": [
    0.0,
    1.0,
    5.0
   ],
-  "labels": [
-   "0",
-   "1",
-   "5"
-  ],
   "faces": [
-   291646,
-   298428,
-   305728
+   292810,
+   299296,
+   306596
   ],
   "seconds": [
    1.7,
@@ -267,13 +791,25 @@
    2.2
   ],
   "deviation_um": [
-   0.105,
-   0.105,
-   0.1
+   0.1,
+   0.1,
+   0.097
   ],
   "less": "separate bodies stay apart",
   "more": "bodies this close are joined",
-  "technique": "Closed curve volume"
+  "technique": "Closed curve",
+  "techniques": [
+   "closedcurve"
+  ],
+  "technique_names": [
+   "Closed curve"
+  ],
+  "label": "Join gaps µm",
+  "labels": [
+   "0",
+   "1",
+   "5"
+  ]
  },
  "exact_tube_deg": {
   "key": "exact_tube_deg",
@@ -283,16 +819,10 @@
   "width": 316,
   "height": 178,
   "view": "Temporal c118, a branch point",
-  "label": "Exact tubes °",
   "values": [
    0.0,
    35.0,
    50.0
-  ],
-  "labels": [
-   "0 (round cones)",
-   "35°",
-   "50°"
   ],
   "faces": [
    400000,
@@ -301,8 +831,8 @@
   ],
   "seconds": [
    6.0,
-   5.5,
-   5.6
+   5.4,
+   5.5
   ],
   "deviation_um": [
    0.106,
@@ -311,7 +841,21 @@
   ],
   "less": "round cones: the outer edge of every wobble",
   "more": "steep stretches exact to each disc, with a ring at each section",
-  "technique": "Voxel remesh"
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2",
+   "hybrid"
+  ],
+  "technique_names": [
+   "Voxel remesh",
+   "Hybrid"
+  ],
+  "label": "Exact tubes °",
+  "labels": [
+   "0 (round cones)",
+   "35°",
+   "50°"
+  ]
  },
  "meshlab": {
   "key": "meshlab",
@@ -321,16 +865,10 @@
   "width": 316,
   "height": 178,
   "view": "Temporal c118, a branch point",
-  "label": "Finish",
   "values": [
    "none",
    "isotropic",
    "qem"
-  ],
-  "labels": [
-   "none",
-   "isotropic",
-   "quadric"
   ],
   "faces": [
    400000,
@@ -338,9 +876,9 @@
    100000
   ],
   "seconds": [
-   5.7,
-   27.9,
-   11.3
+   5.3,
+   26.7,
+   10.8
   ],
   "deviation_um": [
    0.106,
@@ -349,7 +887,29 @@
   ],
   "less": "the technique's own triangles",
   "more": "the same surface, its triangles remade by MeshLab",
-  "technique": "Voxel remesh"
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2",
+   "poisson",
+   "closedcurve",
+   "hybrid",
+   "original",
+   "tube"
+  ],
+  "technique_names": [
+   "Voxel remesh",
+   "Screened Poisson",
+   "Closed curve",
+   "Hybrid",
+   "Original",
+   "Tube"
+  ],
+  "label": "Finish",
+  "labels": [
+   "none",
+   "isotropic",
+   "quadric"
+  ]
  },
  "meshlab_edge_um": {
   "key": "meshlab_edge_um",
@@ -359,16 +919,10 @@
   "width": 316,
   "height": 178,
   "view": "Temporal c118, a branch point",
-  "label": "Edge µm",
   "values": [
    0.1,
    0.25,
    0.5
-  ],
-  "labels": [
-   "0.1",
-   "0.25",
-   "0.5"
   ],
   "faces": [
    219815,
@@ -376,9 +930,9 @@
    22287
   ],
   "seconds": [
-   25.0,
-   26.9,
-   27.8
+   25.2,
+   27.2,
+   27.9
   ],
   "deviation_um": [
    0.108,
@@ -387,7 +941,29 @@
   ],
   "less": "short edges: many triangles",
   "more": "long edges: few triangles",
-  "technique": "Voxel remesh"
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2",
+   "poisson",
+   "closedcurve",
+   "hybrid",
+   "original",
+   "tube"
+  ],
+  "technique_names": [
+   "Voxel remesh",
+   "Screened Poisson",
+   "Closed curve",
+   "Hybrid",
+   "Original",
+   "Tube"
+  ],
+  "label": "Edge µm",
+  "labels": [
+   "0.1",
+   "0.25",
+   "0.5"
+  ]
  },
  "meshlab_fraction": {
   "key": "meshlab_fraction",
@@ -397,16 +973,10 @@
   "width": 316,
   "height": 178,
   "view": "Temporal c118, a branch point",
-  "label": "Keep",
   "values": [
    0.05,
    0.25,
    0.6
-  ],
-  "labels": [
-   "5%",
-   "25%",
-   "60%"
   ],
   "faces": [
    20000,
@@ -414,9 +984,9 @@
    240000
   ],
   "seconds": [
-   11.6,
-   10.9,
-   9.5
+   12.1,
+   11.0,
+   9.7
   ],
   "deviation_um": [
    0.127,
@@ -425,7 +995,29 @@
   ],
   "less": "few triangles kept",
   "more": "most triangles kept",
-  "technique": "Voxel remesh"
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2",
+   "poisson",
+   "closedcurve",
+   "hybrid",
+   "original",
+   "tube"
+  ],
+  "technique_names": [
+   "Voxel remesh",
+   "Screened Poisson",
+   "Closed curve",
+   "Hybrid",
+   "Original",
+   "Tube"
+  ],
+  "label": "Keep",
+  "labels": [
+   "5%",
+   "25%",
+   "60%"
+  ]
  },
  "pixel_size_um": {
   "key": "pixel_size_um",
@@ -435,7 +1027,6 @@
   "width": 316,
   "height": 178,
   "view": "Inferior c1178, the soma from the side",
-  "label": "Outline detail",
   "values": [
    1.0,
    0.5,
@@ -443,37 +1034,93 @@
    0.1,
    0.05
   ],
+  "faces": [
+   38264,
+   130324,
+   306596,
+   1108520,
+   3376064
+  ],
+  "seconds": [
+   1.2,
+   1.9,
+   2.4,
+   4.8,
+   11.4
+  ],
+  "deviation_um": [
+   1.817,
+   0.192,
+   0.097,
+   0.07,
+   0.059
+  ],
+  "less": "a coarse raster: blocky, fast",
+  "more": "a fine raster: section-by-section detail",
+  "technique": "Closed curve",
+  "techniques": [
+   "closedcurve"
+  ],
+  "technique_names": [
+   "Closed curve"
+  ],
+  "label": "Outline detail",
   "labels": [
    "1",
    "0.5",
    "0.25",
    "0.1",
    "0.05"
+  ]
+ },
+ "pixel_size_um@hybrid": {
+  "key": "pixel_size_um",
+  "variant": "hybrid",
+  "image": "pixel_size_um_hybrid.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, the soma from the side",
+  "values": [
+   1.0,
+   0.5,
+   0.25,
+   0.1
   ],
   "faces": [
-   38216,
-   130436,
-   305728,
-   1106248,
-   3371608
+   424024,
+   453592,
+   527036,
+   853920
   ],
   "seconds": [
-   1.1,
-   1.7,
-   2.2,
-   4.3,
-   10.5
+   5.0,
+   6.2,
+   6.3,
+   7.0
   ],
   "deviation_um": [
-   2.023,
-   0.215,
-   0.1,
-   0.076,
-   0.066
+   0.181,
+   0.152,
+   0.138,
+   0.127
   ],
-  "less": "a coarse raster: blocky, fast",
-  "more": "a fine raster: section-by-section detail",
-  "technique": "Closed curve volume"
+  "less": "the traced outlines blocky; the discs' tubes as they were",
+  "more": "the traced outlines in section-by-section detail",
+  "technique": "Hybrid",
+  "techniques": [
+   "hybrid"
+  ],
+  "technique_names": [
+   "Hybrid"
+  ],
+  "label": "Outline detail",
+  "labels": [
+   "1",
+   "0.5",
+   "0.25",
+   "0.1"
+  ]
  },
  "poisson_faces": {
   "key": "poisson_faces",
@@ -483,40 +1130,46 @@
   "width": 316,
   "height": 178,
   "view": "Inferior c1178, 3 µm of the soma's traced wall, close up",
-  "label": "Face cap",
   "values": [
    50000,
    200000,
    1000000,
    0
   ],
+  "faces": [
+   50000,
+   200000,
+   1000000,
+   1882386
+  ],
+  "seconds": [
+   8.4,
+   8.4,
+   19.8,
+   18.5
+  ],
+  "deviation_um": [
+   0.157,
+   0.109,
+   0.062,
+   0.057
+  ],
+  "less": "few triangles: facets",
+  "more": "every triangle the solver drew",
+  "technique": "Screened Poisson",
+  "techniques": [
+   "poisson"
+  ],
+  "technique_names": [
+   "Screened Poisson"
+  ],
+  "label": "Face cap",
   "labels": [
    "50,000",
    "200,000",
    "1,000,000",
    "0 (no cap)"
-  ],
-  "faces": [
-   50000,
-   200000,
-   1000000,
-   1880814
-  ],
-  "seconds": [
-   9.1,
-   9.0,
-   20.2,
-   18.4
-  ],
-  "deviation_um": [
-   0.156,
-   0.109,
-   0.062,
-   0.056
-  ],
-  "less": "few triangles: facets",
-  "more": "every triangle the solver drew",
-  "technique": "Screened Poisson"
+  ]
  },
  "poisson_um": {
   "key": "poisson_um",
@@ -526,40 +1179,46 @@
   "width": 316,
   "height": 178,
   "view": "Inferior c1178, the process leaving the soma's left end",
-  "label": "Detail µm",
   "values": [
    0.4,
    0.2,
    0.1,
    0.0
   ],
+  "faces": [
+   71422,
+   280470,
+   1000000,
+   1000000
+  ],
+  "seconds": [
+   5.1,
+   6.8,
+   14.9,
+   19.1
+  ],
+  "deviation_um": [
+   0.186,
+   0.111,
+   0.068,
+   0.062
+  ],
+  "less": "coarse cells: thin processes rounded or lost",
+  "more": "cells sized to the thinnest processes",
+  "technique": "Screened Poisson",
+  "techniques": [
+   "poisson"
+  ],
+  "technique_names": [
+   "Screened Poisson"
+  ],
+  "label": "Detail µm",
   "labels": [
    "0.4",
    "0.2",
    "0.1",
    "0 (automatic)"
-  ],
-  "faces": [
-   71368,
-   279936,
-   1000000,
-   1000000
-  ],
-  "seconds": [
-   5.0,
-   6.8,
-   14.3,
-   20.3
-  ],
-  "deviation_um": [
-   0.185,
-   0.111,
-   0.069,
-   0.062
-  ],
-  "less": "coarse cells: thin processes rounded or lost",
-  "more": "cells sized to the thinnest processes",
-  "technique": "Screened Poisson"
+  ]
  },
  "poisson_weight": {
   "key": "poisson_weight",
@@ -569,18 +1228,11 @@
   "width": 316,
   "height": 178,
   "view": "Inferior c1178, thin processes climbing at a shallow angle, from the side",
-  "label": "Fit α",
   "values": [
    0.0,
    1.0,
    4.0,
    16.0
-  ],
-  "labels": [
-   "0 (unscreened)",
-   "1",
-   "4",
-   "16"
   ],
   "faces": [
    1000000,
@@ -589,10 +1241,10 @@
    1000000
   ],
   "seconds": [
-   17.6,
+   18.9,
    19.6,
-   20.5,
-   20.6
+   22.1,
+   19.0
   ],
   "deviation_um": [
    0.074,
@@ -602,7 +1254,20 @@
   ],
   "less": "averaged: thin processes thinned or broken",
   "more": "held to the outlines, their steps kept as ridges",
-  "technique": "Screened Poisson"
+  "technique": "Screened Poisson",
+  "techniques": [
+   "poisson"
+  ],
+  "technique_names": [
+   "Screened Poisson"
+  ],
+  "label": "Fit α",
+  "labels": [
+   "0 (unscreened)",
+   "1",
+   "4",
+   "16"
+  ]
  },
  "post_order": {
   "key": "post_order",
@@ -612,22 +1277,17 @@
   "width": 316,
   "height": 178,
   "view": "Temporal c118, a branch point",
-  "label": "Order",
   "values": [
    "smooth_first",
    "decimate_first"
-  ],
-  "labels": [
-   "smooth → decimate",
-   "decimate → smooth"
   ],
   "faces": [
    288714,
    288714
   ],
   "seconds": [
-   6.1,
-   5.5
+   5.4,
+   5.4
   ],
   "deviation_um": [
    0.107,
@@ -635,7 +1295,59 @@
   ],
   "less": "smoothing on the full mesh",
   "more": "cheaper, coarser facets",
-  "technique": "Voxel remesh"
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2",
+   "hybrid"
+  ],
+  "technique_names": [
+   "Voxel remesh",
+   "Hybrid"
+  ],
+  "label": "Order",
+  "labels": [
+   "smooth → decimate",
+   "decimate → smooth"
+  ]
+ },
+ "post_order@original": {
+  "key": "post_order",
+  "variant": "original",
+  "image": "post_order_original.webp",
+  "frames": 2,
+  "width": 316,
+  "height": 178,
+  "view": "Temporal c118, a branch point",
+  "values": [
+   "smooth_first",
+   "decimate_first"
+  ],
+  "faces": [
+   50507,
+   50508
+  ],
+  "seconds": [
+   3.4,
+   3.4
+  ],
+  "deviation_um": [
+   0.155,
+   0.157
+  ],
+  "less": "smoothing on the full mesh",
+  "more": "the Laplacian on fewer vertices: a different surface",
+  "technique": "Original",
+  "techniques": [
+   "original"
+  ],
+  "technique_names": [
+   "Original"
+  ],
+  "label": "Order",
+  "labels": [
+   "smooth → decimate",
+   "decimate → smooth"
+  ]
  },
  "reduce_fraction": {
   "key": "reduce_fraction",
@@ -645,18 +1357,11 @@
   "width": 316,
   "height": 178,
   "view": "Temporal c118, a branch point",
-  "label": "Decimate",
   "values": [
    1.0,
    0.3,
    0.1,
    0.03
-  ],
-  "labels": [
-   "100%",
-   "30%",
-   "10%",
-   "3%"
   ],
   "faces": [
    400000,
@@ -665,10 +1370,10 @@
    28872
   ],
   "seconds": [
-   6.2,
-   5.9,
-   5.9,
-   6.1
+   5.5,
+   5.6,
+   5.5,
+   5.8
   ],
   "deviation_um": [
    0.106,
@@ -678,7 +1383,110 @@
   ],
   "less": "every triangle",
   "more": "fewer, larger triangles; the shape holds until ~10%",
-  "technique": "Voxel remesh"
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2",
+   "hybrid"
+  ],
+  "technique_names": [
+   "Voxel remesh",
+   "Hybrid"
+  ],
+  "label": "Decimate",
+  "labels": [
+   "100%",
+   "30%",
+   "10%",
+   "3%"
+  ]
+ },
+ "reduce_fraction@original": {
+  "key": "reduce_fraction",
+  "variant": "original",
+  "image": "reduce_fraction_original.webp",
+  "frames": 3,
+  "width": 316,
+  "height": 178,
+  "view": "Temporal c118, a branch point",
+  "values": [
+   1.0,
+   0.3,
+   0.1
+  ],
+  "faces": [
+   168360,
+   50507,
+   16836
+  ],
+  "seconds": [
+   3.5,
+   3.4,
+   3.4
+  ],
+  "deviation_um": [
+   0.148,
+   0.155,
+   0.171
+  ],
+  "less": "every triangle of the ten-point rings",
+  "more": "fewer triangles: the tubes go faceted sooner",
+  "technique": "Original",
+  "techniques": [
+   "original"
+  ],
+  "technique_names": [
+   "Original"
+  ],
+  "label": "Decimate",
+  "labels": [
+   "100%",
+   "30%",
+   "10%"
+  ]
+ },
+ "reduce_fraction@tube": {
+  "key": "reduce_fraction",
+  "variant": "tube",
+  "image": "reduce_fraction_tube.webp",
+  "frames": 3,
+  "width": 316,
+  "height": 178,
+  "view": "Temporal c118, a branch point",
+  "values": [
+   1.0,
+   0.3,
+   0.1
+  ],
+  "faces": [
+   70838,
+   21251,
+   7082
+  ],
+  "seconds": [
+   0.0,
+   0.1,
+   0.1
+  ],
+  "deviation_um": [
+   0.136,
+   0.148,
+   0.174
+  ],
+  "less": "every triangle of the ten-point rings",
+  "more": "fewer triangles: the tubes go faceted sooner",
+  "technique": "Tube",
+  "techniques": [
+   "tube"
+  ],
+  "technique_names": [
+   "Tube"
+  ],
+  "label": "Decimate",
+  "labels": [
+   "100%",
+   "30%",
+   "10%"
+  ]
  },
  "smooth_iterations": {
   "key": "smooth_iterations",
@@ -688,20 +1496,12 @@
   "width": 316,
   "height": 178,
   "view": "Temporal c118, a thin dendrite",
-  "label": "Passes",
   "values": [
    0,
    1,
    2,
    5,
    10
-  ],
-  "labels": [
-   "0",
-   "1",
-   "2",
-   "5",
-   "10"
   ],
   "faces": [
    400000,
@@ -711,11 +1511,11 @@
    400000
   ],
   "seconds": [
-   5.1,
-   5.5,
+   5.4,
+   5.6,
+   5.4,
    5.8,
-   5.9,
-   6.0
+   6.2
   ],
   "deviation_um": [
    0.107,
@@ -726,7 +1526,72 @@
   ],
   "less": "the contour as marched",
   "more": "smoother facets; Taubin keeps the volume",
-  "technique": "Voxel remesh"
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2",
+   "hybrid"
+  ],
+  "technique_names": [
+   "Voxel remesh",
+   "Hybrid"
+  ],
+  "label": "Passes",
+  "labels": [
+   "0",
+   "1",
+   "2",
+   "5",
+   "10"
+  ]
+ },
+ "smooth_iterations@original": {
+  "key": "smooth_iterations",
+  "variant": "original",
+  "image": "smooth_iterations_original.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Temporal c118, a branch point",
+  "values": [
+   0,
+   1,
+   3,
+   5
+  ],
+  "faces": [
+   168360,
+   168360,
+   168360,
+   168360
+  ],
+  "seconds": [
+   3.3,
+   3.6,
+   3.4,
+   3.5
+  ],
+  "deviation_um": [
+   0.118,
+   0.148,
+   0.276,
+   0.394
+  ],
+  "less": "the tubes as swept",
+  "more": "MATLAB's Laplacian: smoother, and pulled in",
+  "technique": "Original",
+  "techniques": [
+   "original"
+  ],
+  "technique_names": [
+   "Original"
+  ],
+  "label": "Passes",
+  "labels": [
+   "0",
+   "1",
+   "3",
+   "5"
+  ]
  },
  "surface_smooth_um": {
   "key": "surface_smooth_um",
@@ -736,7 +1601,6 @@
   "width": 316,
   "height": 178,
   "view": "Inferior c1178, 3 µm of the soma's traced wall, close up",
-  "label": "Smooth surface µm",
   "values": [
    0.0,
    0.1,
@@ -744,75 +1608,424 @@
    0.5,
    1.0
   ],
+  "faces": [
+   1108520,
+   1108520,
+   1108520,
+   1108520,
+   1108520
+  ],
+  "seconds": [
+   4.5,
+   13.8,
+   13.7,
+   14.1,
+   14.2
+  ],
+  "deviation_um": [
+   0.07,
+   0.069,
+   0.069,
+   0.069,
+   0.069
+  ],
+  "less": "the surface as the method drew it: a pixel-wide grain",
+  "more": "the grain smoothed, the traced steps kept; from ~0.65 µm at this Outline detail, no further",
+  "technique": "Closed curve",
+  "techniques": [
+   "closedcurve"
+  ],
+  "technique_names": [
+   "Closed curve"
+  ],
+  "label": "Smooth surface µm",
   "labels": [
    "0",
    "0.1",
    "0.25",
    "0.5",
    "1"
+  ]
+ },
+ "surface_smooth_um@hybrid": {
+  "key": "surface_smooth_um",
+  "variant": "hybrid",
+  "image": "surface_smooth_um_hybrid.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, 3 µm of the soma's traced wall, close up",
+  "values": [
+   0.0,
+   0.25,
+   0.5,
+   1.0
   ],
   "faces": [
-   1106248,
-   1106248,
-   1106248,
-   1106248,
-   1106248
+   853920,
+   853920,
+   853920,
+   853920
   ],
   "seconds": [
-   4.5,
-   8.0,
-   8.3,
-   8.7,
-   9.0
+   6.7,
+   14.8,
+   15.2,
+   15.7
   ],
   "deviation_um": [
-   0.076,
-   0.076,
-   0.075,
-   0.076,
-   0.076
+   0.127,
+   0.126,
+   0.126,
+   0.127
   ],
-  "less": "the surface as the method drew it: a pixel-wide grain",
-  "more": "the grain smoothed, the traced steps kept; from ~0.65 µm at this Outline detail, no further",
-  "technique": "Closed curve volume"
+  "less": "the surface as built",
+  "more": "smoothed; the traced steps kept",
+  "technique": "Hybrid",
+  "techniques": [
+   "hybrid"
+  ],
+  "technique_names": [
+   "Hybrid"
+  ],
+  "label": "Smooth surface µm",
+  "labels": [
+   "0",
+   "0.25",
+   "0.5",
+   "1"
+  ]
+ },
+ "surface_smooth_um@original": {
+  "key": "surface_smooth_um",
+  "variant": "original",
+  "image": "surface_smooth_um_original.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Temporal c118, a branch point",
+  "values": [
+   0.0,
+   0.25,
+   0.5,
+   1.0
+  ],
+  "faces": [
+   168360,
+   168360,
+   168360,
+   168360
+  ],
+  "seconds": [
+   3.5,
+   3.7,
+   3.8,
+   3.8
+  ],
+  "deviation_um": [
+   0.148,
+   0.148,
+   0.149,
+   0.15
+  ],
+  "less": "the Laplacian's surface",
+  "more": "little more: it is smooth already",
+  "technique": "Original",
+  "techniques": [
+   "original"
+  ],
+  "technique_names": [
+   "Original"
+  ],
+  "label": "Smooth surface µm",
+  "labels": [
+   "0",
+   "0.25",
+   "0.5",
+   "1"
+  ]
+ },
+ "surface_smooth_um@poisson": {
+  "key": "surface_smooth_um",
+  "variant": "poisson",
+  "image": "surface_smooth_um_poisson.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, 3 µm of the soma's traced wall, close up",
+  "values": [
+   0.0,
+   0.25,
+   0.5,
+   1.0
+  ],
+  "faces": [
+   1000000,
+   1000000,
+   1000000,
+   1000000
+  ],
+  "seconds": [
+   22.0,
+   28.3,
+   29.1,
+   29.7
+  ],
+  "deviation_um": [
+   0.062,
+   0.062,
+   0.064,
+   0.065
+  ],
+  "less": "the solve's surface, decimated",
+  "more": "what the decimation left, smoothed",
+  "technique": "Screened Poisson",
+  "techniques": [
+   "poisson"
+  ],
+  "technique_names": [
+   "Screened Poisson"
+  ],
+  "label": "Smooth surface µm",
+  "labels": [
+   "0",
+   "0.25",
+   "0.5",
+   "1"
+  ]
+ },
+ "surface_smooth_um@tube": {
+  "key": "surface_smooth_um",
+  "variant": "tube",
+  "image": "surface_smooth_um_tube.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Temporal c118, a branch point",
+  "values": [
+   0.0,
+   0.25,
+   0.5,
+   1.0
+  ],
+  "faces": [
+   70838,
+   70838,
+   70838,
+   70838
+  ],
+  "seconds": [
+   0.0,
+   0.1,
+   0.1,
+   0.1
+  ],
+  "deviation_um": [
+   0.136,
+   0.156,
+   0.156,
+   0.176
+  ],
+  "less": "the tube as swept: its only smoothing",
+  "more": "the ten-point rings rounded",
+  "technique": "Tube",
+  "techniques": [
+   "tube"
+  ],
+  "technique_names": [
+   "Tube"
+  ],
+  "label": "Smooth surface µm",
+  "labels": [
+   "0",
+   "0.25",
+   "0.5",
+   "1"
+  ]
+ },
+ "surface_smooth_um@voxel2": {
+  "key": "surface_smooth_um",
+  "variant": "voxel2",
+  "image": "surface_smooth_um_voxel2.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Temporal c118, a branch point",
+  "values": [
+   0.0,
+   0.25,
+   0.5,
+   1.0
+  ],
+  "faces": [
+   400000,
+   400000,
+   400000,
+   400000
+  ],
+  "seconds": [
+   5.2,
+   5.7,
+   6.0,
+   5.9
+  ],
+  "deviation_um": [
+   0.104,
+   0.104,
+   0.104,
+   0.104
+  ],
+  "less": "with Exact tubes at 35°: a ring at each section",
+  "more": "the sharpest creases softened; each hull's bulge stays",
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2",
+   "hybrid"
+  ],
+  "technique_names": [
+   "Voxel remesh",
+   "Hybrid"
+  ],
+  "label": "Smooth surface µm",
+  "labels": [
+   "0",
+   "0.25",
+   "0.5",
+   "1"
+  ]
+ },
+ "technique": {
+  "key": "technique",
+  "variant": null,
+  "image": "technique.webp",
+  "frames": 6,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, the soma's top: traced outlines below, discs above",
+  "values": [
+   "voxel2",
+   "poisson",
+   "closedcurve",
+   "hybrid",
+   "original",
+   "tube"
+  ],
+  "faces": [
+   400000,
+   1000000,
+   306596,
+   527036,
+   193620,
+   77326
+  ],
+  "seconds": [
+   5.2,
+   19.9,
+   2.2,
+   5.9,
+   3.6,
+   0.1
+  ],
+  "deviation_um": [
+   0.645,
+   0.062,
+   0.097,
+   0.138,
+   0.593,
+   0.624
+  ],
+  "less": "Voxel remesh: one smooth surface over the discs",
+  "more": "Tube: MATLAB's tubes, overlapping where outlines were traced",
+  "technique": "each technique at its defaults",
+  "techniques": [],
+  "technique_names": [],
+  "label": "Technique",
+  "labels": [
+   "Voxel remesh",
+   "Screened Poisson",
+   "Closed curve",
+   "Hybrid",
+   "Original",
+   "Tube"
+  ]
  },
  "tie_um": {
   "key": "tie_um",
   "variant": null,
   "image": "tie_um.webp",
-  "frames": 3,
+  "frames": 2,
   "width": 316,
   "height": 178,
-  "view": "Inferior c1178, the gap between two pieces Viking never linked",
-  "label": "Join gaps µm",
+  "view": "Inferior c1178, the process leaving the soma's left end",
   "values": [
    0.0,
-   0.5,
    20.0
   ],
-  "labels": [
-   "0",
-   "0.5",
-   "20"
-  ],
   "faces": [
-   829988,
-   829988,
-   829988
+   400000,
+   400000
   ],
   "seconds": [
-   6.6,
-   6.6,
-   6.5
+   4.9,
+   5.5
   ],
   "deviation_um": [
-   0.154,
-   0.154,
-   0.154
+   0.691,
+   0.645
   ],
-  "less": "pieces Viking never linked stay apart",
+  "less": "the pieces apart",
   "more": "gaps up to this wide are tied",
-  "technique": "Hybrid (discs + curves)"
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2"
+  ],
+  "technique_names": [
+   "Voxel remesh"
+  ],
+  "label": "Join gaps µm",
+  "labels": [
+   "0 (none)",
+   "20"
+  ]
+ },
+ "tie_um@hybrid": {
+  "key": "tie_um",
+  "variant": "hybrid",
+  "image": "tie_um_hybrid.webp",
+  "frames": 2,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, two links across 22 untraced sections, from above",
+  "values": [
+   0.0,
+   20.0
+  ],
+  "faces": [
+   853920,
+   853920
+  ],
+  "seconds": [
+   6.3,
+   7.0
+  ],
+  "deviation_um": [
+   0.126,
+   0.127
+  ],
+  "less": "the pieces apart",
+  "more": "gaps up to this wide are tied",
+  "technique": "Hybrid",
+  "techniques": [
+   "hybrid"
+  ],
+  "technique_names": [
+   "Hybrid"
+  ],
+  "label": "Join gaps µm",
+  "labels": [
+   "0 (none)",
+   "20"
+  ]
  },
  "tube_depth_um": {
   "key": "tube_depth_um",
@@ -822,40 +2035,46 @@
   "width": 316,
   "height": 178,
   "view": "Inferior c1178, the process leaving the soma's left end",
-  "label": "Tube depth µm",
   "values": [
    0.2,
    0.4,
    0.8,
    0.0
   ],
+  "faces": [
+   400000,
+   400000,
+   400000,
+   400000
+  ],
+  "seconds": [
+   5.5,
+   5.4,
+   5.6,
+   5.5
+  ],
+  "deviation_um": [
+   0.631,
+   0.639,
+   0.644,
+   0.645
+  ],
+  "less": "the tubes near their stacked discs",
+  "more": "off: round tubes, a radius above and below",
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2"
+  ],
+  "technique_names": [
+   "Voxel remesh"
+  ],
+  "label": "Tube depth µm",
   "labels": [
    "0.2",
    "0.4",
    "0.8",
    "0 (round)"
-  ],
-  "faces": [
-   854116,
-   854116,
-   854115,
-   854115
-  ],
-  "seconds": [
-   6.4,
-   6.4,
-   6.4,
-   6.4
-  ],
-  "deviation_um": [
-   0.083,
-   0.097,
-   0.116,
-   0.127
-  ],
-  "less": "the tubes near their stacked discs",
-  "more": "off: round tubes, a radius above and below",
-  "technique": "Hybrid (discs + curves)"
+  ]
  },
  "tube_depth_um@closedcurve": {
   "key": "tube_depth_um",
@@ -865,30 +2084,23 @@
   "width": 316,
   "height": 178,
   "view": "Inferior c1178, thin processes climbing at a shallow angle, from the side",
-  "label": "Tube depth µm",
   "values": [
    0.0,
    0.2,
    0.4,
    0.8
   ],
-  "labels": [
-   "0 (off)",
-   "0.2",
-   "0.4",
-   "0.8"
-  ],
   "faces": [
-   1107328,
-   1140752,
-   1233668,
-   1342668
+   1108520,
+   1141944,
+   1234892,
+   1343500
   ],
   "seconds": [
-   4.3,
-   5.7,
-   6.8,
-   8.3
+   4.7,
+   6.0,
+   7.1,
+   8.4
   ],
   "deviation_um": [
    0.07,
@@ -898,7 +2110,118 @@
   ],
   "less": "each link on its own two sections: a ribbon",
   "more": "round tubes as deep as they are wide",
-  "technique": "Closed curve volume"
+  "technique": "Closed curve",
+  "techniques": [
+   "closedcurve"
+  ],
+  "technique_names": [
+   "Closed curve"
+  ],
+  "label": "Tube depth µm",
+  "labels": [
+   "0 (off)",
+   "0.2",
+   "0.4",
+   "0.8"
+  ]
+ },
+ "tube_depth_um@hybrid": {
+  "key": "tube_depth_um",
+  "variant": "hybrid",
+  "image": "tube_depth_um_hybrid.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, the process leaving the soma's left end",
+  "values": [
+   0.2,
+   0.4,
+   0.8,
+   0.0
+  ],
+  "faces": [
+   853919,
+   853920,
+   853920,
+   853920
+  ],
+  "seconds": [
+   6.8,
+   7.1,
+   7.1,
+   6.9
+  ],
+  "deviation_um": [
+   0.082,
+   0.096,
+   0.116,
+   0.127
+  ],
+  "less": "the tubes near their stacked discs",
+  "more": "off: round tubes, a radius above and below",
+  "technique": "Hybrid",
+  "techniques": [
+   "hybrid"
+  ],
+  "technique_names": [
+   "Hybrid"
+  ],
+  "label": "Tube depth µm",
+  "labels": [
+   "0.2",
+   "0.4",
+   "0.8",
+   "0 (round)"
+  ]
+ },
+ "tube_depth_um@poisson": {
+  "key": "tube_depth_um",
+  "variant": "poisson",
+  "image": "tube_depth_um_poisson.webp",
+  "frames": 4,
+  "width": 316,
+  "height": 178,
+  "view": "Inferior c1178, thin processes climbing at a shallow angle, from the side",
+  "values": [
+   0.0,
+   0.2,
+   0.4,
+   0.8
+  ],
+  "faces": [
+   1000000,
+   1000000,
+   1000000,
+   1000000
+  ],
+  "seconds": [
+   22.0,
+   25.9,
+   37.9,
+   76.1
+  ],
+  "deviation_um": [
+   0.062,
+   0.064,
+   0.08,
+   0.108
+  ],
+  "less": "fitted to each link's ribbon",
+  "more": "fitted to tubes as deep as they are wide",
+  "technique": "Screened Poisson",
+  "techniques": [
+   "poisson"
+  ],
+  "technique_names": [
+   "Screened Poisson"
+  ],
+  "label": "Tube depth µm",
+  "labels": [
+   "0 (off)",
+   "0.2",
+   "0.4",
+   "0.8"
+  ]
  },
  "voxel2_blend_um": {
   "key": "voxel2_blend_um",
@@ -908,18 +2231,11 @@
   "width": 316,
   "height": 178,
   "view": "Temporal c118, a branch point",
-  "label": "Junction fillet",
   "values": [
    0.0,
    0.2,
    0.4,
    0.8
-  ],
-  "labels": [
-   "0",
-   "0.2",
-   "0.4",
-   "0.8"
   ],
   "faces": [
    400000,
@@ -928,10 +2244,10 @@
    295608
   ],
   "seconds": [
+   6.2,
+   7.8,
    5.8,
-   8.0,
-   5.8,
-   4.5
+   4.3
   ],
   "deviation_um": [
    0.106,
@@ -941,7 +2257,22 @@
   ],
   "less": "an exact crease where branches meet",
   "more": "a rounded fillet, the way tissue joins",
-  "technique": "Voxel remesh"
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2",
+   "hybrid"
+  ],
+  "technique_names": [
+   "Voxel remesh",
+   "Hybrid"
+  ],
+  "label": "Junction fillet",
+  "labels": [
+   "0",
+   "0.2",
+   "0.4",
+   "0.8"
+  ]
  },
  "voxel2_faces": {
   "key": "voxel2_faces",
@@ -951,20 +2282,12 @@
   "width": 316,
   "height": 178,
   "view": "Temporal c118, a branch point",
-  "label": "Face cap",
   "values": [
    25000,
    60000,
    150000,
    400000,
    0
-  ],
-  "labels": [
-   "25 k",
-   "60 k",
-   "150 k",
-   "400 k",
-   "no cap"
   ],
   "faces": [
    25000,
@@ -974,11 +2297,11 @@
    1684640
   ],
   "seconds": [
-   3.2,
-   3.2,
-   3.1,
-   6.0,
-   9.9
+   3.4,
+   3.4,
+   3.4,
+   5.9,
+   9.0
   ],
   "deviation_um": [
    0.125,
@@ -989,7 +2312,23 @@
   ],
   "less": "few triangles, kept where the shape bends",
   "more": "every triangle the grid made",
-  "technique": "Voxel remesh"
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2",
+   "hybrid"
+  ],
+  "technique_names": [
+   "Voxel remesh",
+   "Hybrid"
+  ],
+  "label": "Face cap",
+  "labels": [
+   "25 k",
+   "60 k",
+   "150 k",
+   "400 k",
+   "no cap"
+  ]
  },
  "voxel2_um": {
   "key": "voxel2_um",
@@ -999,20 +2338,12 @@
   "width": 316,
   "height": 178,
   "view": "Temporal c118, a thin dendrite",
-  "label": "Detail µm",
   "values": [
    0.3,
    0.2,
    0.12,
    0.08,
    0.0
-  ],
-  "labels": [
-   "0.3",
-   "0.2",
-   "0.12",
-   "0.08",
-   "auto"
   ],
   "faces": [
    31406,
@@ -1023,10 +2354,10 @@
   ],
   "seconds": [
    1.3,
-   1.4,
-   1.6,
-   2.7,
-   5.8
+   1.3,
+   1.5,
+   3.1,
+   5.9
   ],
   "deviation_um": [
    0.138,
@@ -1037,7 +2368,23 @@
   ],
   "less": "a coarse grid: thin processes go lumpy",
   "more": "a fine grid follows the thinnest discs",
-  "technique": "Voxel remesh"
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2",
+   "hybrid"
+  ],
+  "technique_names": [
+   "Voxel remesh",
+   "Hybrid"
+  ],
+  "label": "Detail µm",
+  "labels": [
+   "0.3",
+   "0.2",
+   "0.12",
+   "0.08",
+   "auto"
+  ]
  },
  "voxel_smooth_um": {
   "key": "voxel_smooth_um",
@@ -1047,20 +2394,12 @@
   "width": 316,
   "height": 178,
   "view": "Temporal c118, the soma from the side",
-  "label": "Envelope σ",
   "values": [
    0.0,
    0.25,
    0.5,
    1.0,
    2.0
-  ],
-  "labels": [
-   "0",
-   "0.25",
-   "0.5",
-   "1",
-   "2"
   ],
   "faces": [
    400000,
@@ -1070,10 +2409,10 @@
    400000
   ],
   "seconds": [
-   6.6,
-   6.0,
-   5.8,
-   5.8,
+   6.3,
+   5.6,
+   5.6,
+   5.6,
    6.1
   ],
   "deviation_um": [
@@ -1085,6 +2424,22 @@
   ],
   "less": "the literal disc stack: terraces",
   "more": "a smooth envelope; past 1 µm features soften",
-  "technique": "Voxel remesh"
+  "technique": "Voxel remesh",
+  "techniques": [
+   "voxel2",
+   "hybrid"
+  ],
+  "technique_names": [
+   "Voxel remesh",
+   "Hybrid"
+  ],
+  "label": "Envelope σ",
+  "labels": [
+   "0",
+   "0.25",
+   "0.5",
+   "1",
+   "2"
+  ]
  }
 }

@@ -8660,6 +8660,12 @@ function syncQuickTechnique() {
     if (!picker) continue;
     picker.value = match ? match.id : 'custom';
   }
+  // The picker's hover movie (one piece of a cell under each technique) marks this one.
+  const label = $('rp-technique')?.closest('.rp-technique');
+  if (label) {
+    label.dataset.helpValue = match ? match.id : '';
+    label.dataset.helpTechnique = match ? match.id : '';
+  }
   // The closed picker is capped in width and clips the end of a long name, which is the part
   // that says which MeshLab mode is on: hover names it in full.
   const picker = $('quick-technique');

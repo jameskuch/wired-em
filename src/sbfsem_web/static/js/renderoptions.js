@@ -264,9 +264,18 @@ export function visibleKeys(options, ctx = {}) {
   return RENDER_FIELDS.filter((f) => f.ui && !state[f.key].hidden).map((f) => f.key);
 }
 
-/** A field's help, led by why it is grayed out when it is. */
-export const helpFor = (field, state) => (
-  state?.inert ? `${state.why}\n\n${field.help}` : field.help);
+/**
+ * A field's hover help for a panel set to `technique` (a preset id): why it is grayed
+ * out when it is, which techniques use it, its general text, then what it does under
+ * `technique` when that has words of its own (2.67.0).  The schema's `help_for`
+ * composes the same.
+ */
+export const helpFor = (field, state, technique = null) => [
+  state?.inert ? state.why : '',
+  field.applies ?? '',
+  field.help,
+  !state?.inert && technique ? (field.helpBy?.[technique] ?? '') : '',
+].filter(Boolean).join('\n\n');
 
 // -- technique defaults -------------------------------------------------------
 // Every technique has its own best parameters, so "Defaults" must never

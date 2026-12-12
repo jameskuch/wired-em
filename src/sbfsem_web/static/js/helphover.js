@@ -77,9 +77,10 @@ class Hover {
     // A render option's movie (helpmovies.js): real renders of a cell at a sweep of the
     // option's values, above the words like a figure.
     const spec = target.dataset.helpMovie
-      ? movieFor(movieManifest(), target.dataset.helpMovie, target.dataset.helpMethod) : null;
+      ? movieFor(movieManifest(), target.dataset.helpMovie, target.dataset.helpTechnique) : null;
     const movie = spec ? buildMovie(spec, {
       current: target.dataset.helpValue,
+      technique: target.dataset.helpTechnique || null,
       doc,
       reducedMotion: win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
     }) : null;

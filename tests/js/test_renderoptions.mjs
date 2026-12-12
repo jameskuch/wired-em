@@ -210,7 +210,10 @@ test('fieldState: the measured rules, by hand', () => {
   // 1.2 to 1.6 um under Voxel remesh orig and Wrap); Ultraliser smooths itself.
   const passes = (options) => s(options).smooth_iterations;
   assert.equal(passes({ method: 'curvemesh', pathway: 'original' }).inert, true);
-  assert.match(passes({ method: 'curvemesh', pathway: 'original' }).why, /Original pathway/);
+  assert.match(passes({ method: 'curvemesh', pathway: 'original' }).why, /^Tube is not smoothed/);
+  // Nor is Order read there: one surface either way (2.67.0, Temporal c118 at 30 %).
+  assert.equal(s({ method: 'curvemesh', pathway: 'original' }).post_order.inert, true);
+  assert.equal(s({ method: 'cylinder', pathway: 'original' }).post_order.inert, false);
   for (const pathway of ['adaptive_taubin', 'voxel', 'wrap', 'voxel2', 'convolution']) {
     assert.equal(passes({ method: 'curvemesh', pathway }).inert, false, `tube + ${pathway}`);
   }
@@ -264,8 +267,14 @@ test('a hidden field is never inert, and its help is its own', () => {
   const field = RENDER_FIELDS.find((f) => f.key === 'smooth_iterations');
   const state = ro.fieldState({ method: 'curvemesh', pathway: 'original' }).smooth_iterations;
   assert.equal(state.inert, true);
-  assert.equal(ro.helpFor(field, state), `${state.why}\n\n${field.help}`);
-  assert.equal(ro.helpFor(field, ro.fieldState({}).smooth_iterations), field.help);
+  // The reason first, then which techniques use it, then its help (2.67.0).
+  assert.equal(ro.helpFor(field, state), `${state.why}\n\n${field.applies}\n\n${field.help}`);
+  assert.equal(ro.helpFor(field, ro.fieldState({}).smooth_iterations), `${field.applies}\n\n${field.help}`);
+  // The technique's own paragraph last, only where the option is read.
+  assert.equal(ro.helpFor(field, ro.fieldState({}).smooth_iterations, 'original'),
+    `${field.applies}\n\n${field.help}\n\n${field.helpBy.original}`);
+  assert.equal(ro.helpFor(field, state, 'original'), `${state.why}\n\n${field.applies}\n\n${field.help}`);
+  assert.equal(ro.helpFor(field, ro.fieldState({}).smooth_iterations, 'poisson'), `${field.applies}\n\n${field.help}`);
   for (const c of FIXTURE) {
     for (const k of c.hidden) assert.ok(!(k in c.inert), k);
   }
@@ -413,17 +422,22 @@ test('fieldPlan: hidden, grayed with the reason first, disabled with the title',
   const plan = (key, options, ctx) => form.fieldPlan(field(key), ro.fieldState(options, ctx)[key]);
   const tube = plan('smooth_iterations', { method: 'curvemesh', pathway: 'original' });
   assert.equal(tube.inert, true);
-  assert.ok(tube.help.startsWith('The tube method under the Original pathway is not smoothed'));
-  assert.ok(tube.help.includes('and ignores this.\n\n'));
+  assert.ok(tube.help.startsWith('Tube is not smoothed'));
+  assert.ok(tube.help.includes('and ignores this.\n\nUsed by Voxel remesh, Hybrid and Original.\n\n'));
   assert.ok(tube.help.endsWith(field('smooth_iterations').help));
-  assert.equal(plan('smooth_iterations', {}).help, field('smooth_iterations').help);
+  assert.equal(plan('smooth_iterations', {}).help,
+    `Used by Voxel remesh, Hybrid and Original.\n\n${field('smooth_iterations').help}`);
+  const underOriginal = form.fieldPlan(field('smooth_iterations'),
+    ro.fieldState({ method: 'cylinder', pathway: 'original' }).smooth_iterations, 'original');
+  assert.ok(underOriginal.help.endsWith(field('smooth_iterations').helpBy.original));
   assert.equal(plan('pixel_size_um', { method: 'cylinder' }).hidden, true);
   assert.equal(plan('pixel_size_um', { method: 'hybrid' }).hidden, false);
   const off = plan('meshlab', {}, { meshlabOff: true });
   assert.equal(off.disabled, true);
   assert.match(off.title, /pymeshlab/);
   assert.deepEqual(plan('meshlab', {}, {}), {
-    hidden: false, inert: false, help: field('meshlab').help, disabled: false, title: '' });
+    hidden: false, inert: false, help: `Used by every technique.\n\n${field('meshlab').help}`,
+    disabled: false, title: '' });
 });
 
 test('readValue and writeValue keep the panel\'s coercions', () => {

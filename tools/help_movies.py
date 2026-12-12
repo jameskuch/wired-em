@@ -54,7 +54,14 @@ from check_dropdowns import Chrome, find_chrome  # noqa: E402
 
 from sbfsem.geometry.meshdiff import annotation_deviation  # noqa: E402
 from sbfsem.service.facade import SbfsemService, annotation_ground_truth  # noqa: E402
-from sbfsem.service.render_schema import app_defaults, field_by_key, match_preset  # noqa: E402
+from sbfsem.service.render_schema import (  # noqa: E402
+    APP_PRESETS,
+    app_defaults,
+    field_by_key,
+    match_preset,
+    preset_by_id,
+    technique_name,
+)
 
 OUT = ROOT / "src" / "sbfsem_web" / "static" / "help"
 #: What a frame is drawn at (CSS pixels) and the device-pixel ratio it is stored at.
@@ -94,6 +101,7 @@ class View:
 
 INFERIOR = "NeitzInferiorMonkey"
 TEMPORAL = "NeitzTemporalMonkey"
+RPC1 = "RPC1"
 RPC2 = "RPC2"
 #: Inferior c1178 (dM1 ipRGC): its soma is 130 traced outlines with a disc-drawn top,
 #: its arbor discs.  Temporal c118: a soma and arbor drawn with discs alone.
@@ -129,6 +137,16 @@ VIEWS = {
     # discs fill every section, so its bridges change nothing).
     "c774-skip": View(774, RPC2, (52.0, 63.9, 51.0), (0.35, 1.0, -0.12), 6.0,
                       "RPC2 c774, one section skipped between a thin process and the body above it"),
+    # Hybrid's outline raster counts only the traced sections, so it bridges from the
+    # outlines on section 1108 across the discs drawn on 1109 to 1121 (measured
+    # 2026-12-12: 0.59 µm at Bridge skips 0).
+    "c774-hybrid": View(774, RPC2, (57.0, 63.6, 77.7), (0.35, 1.0, -0.12), 5.0,
+                        "RPC2 c774, where its traced outlines give way to discs", rings=True),
+    # A link between traced outlines across sections other branches occupy: 144100 on
+    # section 1121 to 144101 on 1125, beside 133347/133348 and 140663/140664, which
+    # fill 1122 to 1124, so Bridge skips cannot fill it.  From +Y, the branches behind.
+    "c2628-link": View(2628, RPC1, (42.2, 42.0, 78.6), (0.3, -1.0, -0.15), 8.0,
+                       "RPC1 c2628, a link across three sections other branches occupy"),
 }
 
 
@@ -179,7 +197,14 @@ class Movie:
     """A knob swept over ``values`` on one view.  ``base`` sets the technique (method,
     pathway and any other option the knob needs to act); every option not named is
     the viewer's default.  ``less``/``more`` say in words what the frames at each end
-    show.  ``variant`` is the method the movie is for when a knob has one per method."""
+    show.  ``variant`` is the technique (a preset id) the movie is for when a knob has
+    one per technique (2.67.0; the method before, which Voxel remesh and Original
+    share).  ``also`` names the other techniques it stands for: where the knob does
+    the same to their surface (a disc-only cell's Hybrid is its Voxel remesh, and
+    MeshLab's Finish remeshes any surface alike); ``tests/unit/test_help_movies.py``
+    holds every technique that uses a knob to a movie built under it or standing
+    for it.  The ``technique`` movie sweeps the technique picker itself: its values
+    are preset ids."""
 
     key: str
     view: str
@@ -189,71 +214,152 @@ class Movie:
     more: str = ""
     labels: tuple | None = None
     variant: str | None = None
+    also: tuple[str, ...] = ()
 
+
+#: The technique picker's own movie: one piece of a cell under each technique.
+TECHNIQUE = "technique"
 
 V2 = {"method": "cylinder", "pathway": "voxel2"}
 CC = {"method": "closedcurve"}
 #: c1178 is traced with outlines and discs: the viewer loads it on Hybrid.
 HY = {"method": "hybrid", "pathway": "voxel2", "pixel_size_um": 0.1}
 PO = {"method": "poisson"}
+#: Hybrid on a cell drawn with discs alone is its Voxel remesh, byte for byte (Temporal
+#: c118, measured 2026-12-12), so the Voxel remesh movies on c118 stand for Hybrid.
+SAME_ON_DISCS = ("hybrid",)
+#: MeshLab's Finish remeshes whatever surface a technique built, alike.
+EVERY_OTHER = ("poisson", "closedcurve", "hybrid", "original", "tube")
+OR = {"method": "cylinder", "pathway": "original"}
+TU = {"method": "curvemesh", "pathway": "original"}
 MOVIES: tuple[Movie, ...] = (
-    Movie("smooth_iterations", "c118-thin", (0, 1, 2, 5, 10), V2,
+    # Every movie was rebuilt on 2026-12-12 (2.67.0), when each technique that uses an
+    # option got a movie built under it or one that stands for it.
+    Movie("smooth_iterations", "c118-thin", (0, 1, 2, 5, 10), V2, also=SAME_ON_DISCS,
           less="the contour as marched", more="smoother facets; Taubin keeps the volume"),
-    Movie("reduce_fraction", "c118-fork", (1.0, 0.3, 0.1, 0.03), V2,
+    Movie("smooth_iterations", "c118-fork", (0, 1, 3, 5), OR, variant="original",
+          less="the tubes as swept", more="MATLAB's Laplacian: smoother, and pulled in"),
+    Movie("reduce_fraction", "c118-fork", (1.0, 0.3, 0.1, 0.03), V2, also=SAME_ON_DISCS,
           labels=("100%", "30%", "10%", "3%"),
           less="every triangle", more="fewer, larger triangles; the shape holds until ~10%"),
+    Movie("reduce_fraction", "c118-fork", (1.0, 0.3, 0.1), OR, variant="original",
+          labels=("100%", "30%", "10%"),
+          less="every triangle of the ten-point rings", more="fewer triangles: the tubes go faceted sooner"),
+    Movie("reduce_fraction", "c118-fork", (1.0, 0.3, 0.1), TU, variant="tube",
+          labels=("100%", "30%", "10%"),
+          less="every triangle of the ten-point rings", more="fewer triangles: the tubes go faceted sooner"),
     Movie("post_order", "c118-fork", ("smooth_first", "decimate_first"),
-          {**V2, "reduce_fraction": 0.3}, labels=("smooth → decimate", "decimate → smooth"),
+          {**V2, "reduce_fraction": 0.3}, also=SAME_ON_DISCS,
+          labels=("smooth → decimate", "decimate → smooth"),
           less="smoothing on the full mesh", more="cheaper, coarser facets"),
-    Movie("voxel_smooth_um", "c118-soma", (0.0, 0.25, 0.5, 1.0, 2.0), V2,
+    Movie("post_order", "c118-fork", ("smooth_first", "decimate_first"),
+          {**OR, "reduce_fraction": 0.3}, variant="original",
+          labels=("smooth → decimate", "decimate → smooth"),
+          less="smoothing on the full mesh", more="the Laplacian on fewer vertices: a different surface"),
+    Movie("voxel_smooth_um", "c118-soma", (0.0, 0.25, 0.5, 1.0, 2.0), V2, also=SAME_ON_DISCS,
           less="the literal disc stack: terraces", more="a smooth envelope; past 1 µm features soften"),
-    Movie("tie_um", "c1178-tie", (0.0, 0.5, 20.0), HY,
-          less="pieces Viking never linked stay apart", more="gaps up to this wide are tied"),
-    Movie("voxel2_um", "c118-thin", (0.3, 0.2, 0.12, 0.08, 0.0), V2,
+    # Join gaps µm: c1178 under Voxel remesh is three pieces without ties, tied at the
+    # soma's left end (3.8 µm); under Hybrid two, tied across sections 916 to 935.
+    Movie("tie_um", "c1178-left", (0.0, 20.0), V2, labels=("0 (none)", "20"),
+          less="the pieces apart", more="gaps up to this wide are tied"),
+    Movie("tie_um", "c1178-links", (0.0, 20.0), HY, variant="hybrid", labels=("0 (none)", "20"),
+          less="the pieces apart", more="gaps up to this wide are tied"),
+    Movie("voxel2_um", "c118-thin", (0.3, 0.2, 0.12, 0.08, 0.0), V2, also=SAME_ON_DISCS,
           labels=("0.3", "0.2", "0.12", "0.08", "auto"),
           less="a coarse grid: thin processes go lumpy", more="a fine grid follows the thinnest discs"),
-    Movie("voxel2_faces", "c118-fork", (25_000, 60_000, 150_000, 400_000, 0), V2,
+    Movie("voxel2_faces", "c118-fork", (25_000, 60_000, 150_000, 400_000, 0), V2, also=SAME_ON_DISCS,
           labels=("25 k", "60 k", "150 k", "400 k", "no cap"),
           less="few triangles, kept where the shape bends", more="every triangle the grid made"),
-    Movie("voxel2_blend_um", "c118-fork", (0.0, 0.2, 0.4, 0.8), V2,
+    Movie("voxel2_blend_um", "c118-fork", (0.0, 0.2, 0.4, 0.8), V2, also=SAME_ON_DISCS,
           less="an exact crease where branches meet", more="a rounded fillet, the way tissue joins"),
-    Movie("exact_tube_deg", "c118-fork", (0.0, 35.0, 50.0), V2, labels=("0 (round cones)", "35°", "50°"),
+    Movie("exact_tube_deg", "c118-fork", (0.0, 35.0, 50.0), V2, also=SAME_ON_DISCS,
+          labels=("0 (round cones)", "35°", "50°"),
           less="round cones: the outer edge of every wobble",
           more="steep stretches exact to each disc, with a ring at each section"),
-    Movie("tube_depth_um", "c1178-left", (0.2, 0.4, 0.8, 0.0), HY,
+    Movie("tube_depth_um", "c1178-left", (0.2, 0.4, 0.8, 0.0), V2,
+          labels=("0.2", "0.4", "0.8", "0 (round)"),
+          less="the tubes near their stacked discs", more="off: round tubes, a radius above and below"),
+    Movie("tube_depth_um", "c1178-left", (0.2, 0.4, 0.8, 0.0), HY, variant="hybrid",
           labels=("0.2", "0.4", "0.8", "0 (round)"),
           less="the tubes near their stacked discs", more="off: round tubes, a radius above and below"),
     Movie("tube_depth_um", "c1178-level", (0.0, 0.2, 0.4, 0.8), {**CC, "pixel_size_um": 0.1},
           variant="closedcurve", labels=("0 (off)", "0.2", "0.4", "0.8"),
           less="each link on its own two sections: a ribbon", more="round tubes as deep as they are wide"),
+    Movie("tube_depth_um", "c1178-level", (0.0, 0.2, 0.4, 0.8), PO,
+          variant="poisson", labels=("0 (off)", "0.2", "0.4", "0.8"),
+          less="fitted to each link's ribbon", more="fitted to tubes as deep as they are wide"),
     Movie("pixel_size_um", "c1178-soma", (1.0, 0.5, 0.25, 0.1, 0.05), CC,
           less="a coarse raster: blocky, fast", more="a fine raster: section-by-section detail"),
-    Movie("curve_avg_discs", "c1178-left", (0.0, 0.5, 1.0, 2.0), HY,
+    Movie("pixel_size_um", "c1178-soma", (1.0, 0.5, 0.25, 0.1), HY, variant="hybrid",
+          less="the traced outlines blocky; the discs' tubes as they were",
+          more="the traced outlines in section-by-section detail"),
+    Movie("curve_avg_discs", "c118-fork", (0.0, 0.5, 1.0, 2.0), V2,
+          less="the union of every annotated wobble", more="tubes through the discs, moved toward their neighbors"),
+    Movie("curve_avg_discs", "c1178-left", (0.0, 0.5, 1.0, 2.0), HY, variant="hybrid",
           less="the union of every annotated wobble", more="tubes through the discs, moved toward their neighbors"),
     Movie("curve_avg_discs", "c118-soma", (0.0, 0.5, 1.0, 2.0), {**CC, "pixel_size_um": 0.1},
           variant="closedcurve",
           less="the stack of plates, as drawn", more="the discs moved: the staircase averaged out"),
+    Movie("curve_avg_discs", "c118-fork", (0.0, 0.5, 1.0, 2.0), OR, variant="original",
+          less="a tube through each disc as annotated", more="the tubes swept through the moved centers"),
+    Movie("curve_avg_discs", "c118-fork", (0.0, 0.5, 1.0, 2.0), TU, variant="tube",
+          less="one tube through the discs as annotated", more="the tube swept through the moved centers"),
+    Movie("curve_avg_discs", "c1178-left", (0.0, 0.5, 1.0, 2.0), PO, variant="poisson",
+          less="fitted to the discs as annotated", more="fitted to the moved discs"),
     Movie("curve_avg_paths", "c1178-soma", (0.0, 0.1, 0.25, 0.5, 1.0), {**CC, "pixel_size_um": 0.1},
           less="the traced outlines' staircase", more="the outlines moved along their chain: smoothed"),
+    Movie("curve_avg_paths", "c1178-left", (0.0, 0.25, 0.5, 1.0), HY, variant="hybrid",
+          less="the outlines as traced", more="the outlines moved along their chain, then joined to the discs"),
+    Movie("curve_avg_paths", "c1178-left", (0.0, 0.25, 0.5, 1.0), PO, variant="poisson",
+          less="fitted to the outlines as traced", more="fitted to the moved outlines"),
     Movie("surface_smooth_um", "c1178-wall", (0.0, 0.1, 0.25, 0.5, 1.0), {**CC, "pixel_size_um": 0.1},
           less="the surface as the method drew it: a pixel-wide grain",
           more="the grain smoothed, the traced steps kept; from ~0.65 µm at this Outline detail, no further"),
+    Movie("surface_smooth_um", "c118-fork", (0.0, 0.25, 0.5, 1.0), {**V2, "exact_tube_deg": 35.0},
+          variant="voxel2", also=SAME_ON_DISCS,
+          less="with Exact tubes at 35°: a ring at each section", more="the sharpest creases softened; each hull's bulge stays"),
+    Movie("surface_smooth_um", "c1178-wall", (0.0, 0.25, 0.5, 1.0), HY, variant="hybrid",
+          less="the surface as built", more="smoothed; the traced steps kept"),
+    Movie("surface_smooth_um", "c118-fork", (0.0, 0.25, 0.5, 1.0), OR, variant="original",
+          less="the Laplacian's surface", more="little more: it is smooth already"),
+    Movie("surface_smooth_um", "c118-fork", (0.0, 0.25, 0.5, 1.0), TU, variant="tube",
+          less="the tube as swept: its only smoothing", more="the ten-point rings rounded"),
+    Movie("surface_smooth_um", "c1178-wall", (0.0, 0.25, 0.5, 1.0), PO, variant="poisson",
+          less="the solve's surface, decimated", more="what the decimation left, smoothed"),
     Movie("curve_links_um", "c1178-links", (0.0, 1.0, 3.0), {**CC, "pixel_size_um": 0.1},
           labels=("0 (straight)", "1", "3"),
           less="a straight band from disc to disc", more="long links curve through the chain"),
+    Movie("curve_links_um", "c1178-links", (0.0, 1.0, 3.0), PO, variant="poisson",
+          labels=("0 (straight)", "1", "3"),
+          less="fitted to straight bands", more="fitted to links curved through the chain"),
     Movie("curve_tie_um", "c1178-ties", (0.0, 1.0, 5.0), {**CC, "pixel_size_um": 0.25},
           less="separate bodies stay apart", more="bodies this close are joined"),
     Movie("curve_bridge_um", "c774-skip", (0.0, 1.0), {**CC, "pixel_size_um": 0.1},
           labels=("0 (none)", "1"),
           less="a skipped section is a gap: the outlines either side stay apart",
           more="a skip this short is filled between the outlines either side"),
+    Movie("curve_bridge_um", "c774-hybrid", (0.0, 1.0), HY, variant="hybrid",
+          labels=("0 (none)", "1"),
+          less="the traced outlines end; the discs carry on",
+          more="the outlines blended across the sections drawn with discs"),
+    Movie("curve_bridge_um", "c774-skip", (0.0, 1.0), PO, variant="poisson",
+          labels=("0 (none)", "1"),
+          less="lids either side of the skipped section", more="no lids: the solve carries the surface across"),
     # Follow links µm (2.62.0, asked for 2026-12-12): c1178's two disc links across the
     # 22 untraced sections 916 to 935, 1.98 µm in Z, the longest of its skips; any setting
-    # under 1.98 drops them as 0 does here.
+    # under 1.98 drops them as 0 does here.  Hybrid follows only links between traced
+    # outlines: RPC1 c2628's across sections other branches occupy.
     Movie("curve_link_bridge_um", "c1178-links", (0.0, 5.0), {**CC, "pixel_size_um": 0.1},
           labels=("0 (none)", "5"),
           less="a link across untraced sections is not drawn: the process stops either side",
           more="each link drawn through the untraced sections, joining the pieces"),
+    Movie("curve_link_bridge_um", "c2628-link", (0.0, 5.0), {**HY, "pixel_size_um": 0.25},
+          variant="hybrid", labels=("0 (none)", "5"),
+          less="the outlines either side of the link stay apart", more="the link followed through the sections between"),
+    Movie("curve_link_bridge_um", "c1178-links", (0.0, 5.0), PO, variant="poisson",
+          labels=("0 (none)", "5"),
+          less="nothing fitted across the untraced sections: separate pieces",
+          more="the links' circles fitted through them, joining the pieces"),
     # Screened Poisson (2.55.0): its finest cell, its fit to the annotations, its triangles.
     Movie("poisson_um", "c1178-left", (0.4, 0.2, 0.1, 0.0), PO,
           labels=("0.4", "0.2", "0.1", "0 (automatic)"),
@@ -266,13 +372,19 @@ MOVIES: tuple[Movie, ...] = (
           less="few triangles: facets", more="every triangle the solver drew"),
     # Finish (2.57.0): MeshLab's two remeshes of any technique's surface; its Poisson
     # finish is retired with the Voxel remesh + MeshLab Poisson technique.
-    Movie("meshlab", "c118-fork", ("none", "isotropic", "qem"), V2,
+    Movie("meshlab", "c118-fork", ("none", "isotropic", "qem"), V2, also=EVERY_OTHER,
           labels=("none", "isotropic", "quadric"),
           less="the technique's own triangles", more="the same surface, its triangles remade by MeshLab"),
     Movie("meshlab_edge_um", "c118-fork", (0.1, 0.25, 0.5), {**V2, "meshlab": "isotropic"},
-          less="short edges: many triangles", more="long edges: few triangles"),
+          also=EVERY_OTHER, less="short edges: many triangles", more="long edges: few triangles"),
     Movie("meshlab_fraction", "c118-fork", (0.05, 0.25, 0.6), {**V2, "meshlab": "qem"},
-          labels=("5%", "25%", "60%"), less="few triangles kept", more="most triangles kept"),
+          also=EVERY_OTHER, labels=("5%", "25%", "60%"), less="few triangles kept", more="most triangles kept"),
+    # The technique picker: the soma's top, traced outlines below and discs above, under
+    # each of the six at its defaults.
+    Movie(TECHNIQUE, "c1178-top", tuple(p.id for p in APP_PRESETS), {},
+          labels=tuple(technique_name(p) for p in APP_PRESETS),
+          less="Voxel remesh: one smooth surface over the discs",
+          more="Tube: MATLAB's tubes, overlapping where outlines were traced"),
 )
 
 
@@ -287,7 +399,12 @@ def _options(movie: Movie, value) -> tuple[str, int, float, float, dict]:
     opts: dict[str, Any] = {k: v for k, v in app_defaults().items()
                             if field_by_key(k).scope == "geometry"}
     opts.update(movie.base)
-    opts[movie.key] = value
+    if movie.key == TECHNIQUE:
+        # A frame per technique: the preset's method, pathway and own settings.
+        preset = preset_by_id(value)
+        opts.update({"method": preset.method, "pathway": preset.pathway, **preset.set})
+    else:
+        opts[movie.key] = value
     method = str(opts.pop("method"))
     passes = int(opts.pop("smooth_iterations"))
     reduce = float(opts.pop("reduce_fraction"))
@@ -480,16 +597,13 @@ def render(movies: list[tuple[Movie, list[dict]]], work: Path, chrome_path: str 
                 sheet.paste(im, (i * w, 0))
             name = f"{movie_id.replace('@', '_')}.webp"
             sheet.save(OUT / name, "WEBP", quality=WEBP_QUALITY, method=6)
-            f = field_by_key(movie.key)
-            labels = list(movie.labels) if movie.labels else [_label(v) for v in movie.values]
             manifest[movie_id] = {
                 "key": movie.key, "variant": movie.variant, "image": name, "frames": len(frames),
-                "width": FRAME_W, "height": FRAME_H, "view": view.name, "label": f.label,
-                "values": list(movie.values), "labels": labels,
+                "width": FRAME_W, "height": FRAME_H, "view": view.name,
+                "values": list(movie.values),
                 "faces": [fr["faces"] for fr in frames], "seconds": [fr["seconds"] for fr in frames],
                 "deviation_um": [fr["deviation_um"] for fr in frames],
-                "less": movie.less, "more": movie.more,
-                "technique": _technique(movie),
+                **_words(movie),
             }
             log.info("wrote %s (%d frames, %d KB)", name, len(frames), (OUT / name).stat().st_size // 1024)
         (OUT / "movies.json").write_text(json.dumps(dict(sorted(manifest.items())), indent=1,
@@ -505,18 +619,51 @@ def _label(value) -> str:
     return str(value)
 
 
-def _technique(movie: Movie) -> str:
-    """What the frames were built under: the app's technique, as its picker names it
-    (2.57.0; method and pathway before, which the panel no longer shows)."""
+def _built_under(movie: Movie):
+    """The app's technique the frames were built under (2.57.0; method and pathway
+    before, which the panel no longer shows)."""
     preset = match_preset({**app_defaults(), **movie.base})
     if preset is None:
         raise ValueError(f"{_movie_id(movie)} is built under a technique the app does not offer")
-    return preset.short or preset.label
+    if movie.variant is not None and movie.variant != preset.id:
+        raise ValueError(f"{_movie_id(movie)} is built under {preset.id}, not its variant")
+    return preset
+
+
+def _technique(movie: Movie) -> str:
+    """What the caption names: the technique the frames were built under, as the
+    help names it; every technique for the picker's own movie."""
+    if movie.key == TECHNIQUE:
+        return "each technique at its defaults"
+    return technique_name(_built_under(movie))
+
+
+def _techniques(movie: Movie) -> list[str]:
+    """The techniques the movie stands for: the one it was built under, then ``also``."""
+    if movie.key == TECHNIQUE:
+        return []
+    ids = [_built_under(movie).id, *movie.also]
+    for i in ids:
+        preset_by_id(i)  # a name that is not a technique fails here
+    return ids
+
+
+def _words(movie: Movie) -> dict[str, Any]:
+    """What the manifest says of a movie besides its frames."""
+    ids = _techniques(movie)
+    return {"less": movie.less, "more": movie.more, "technique": _technique(movie),
+            "techniques": ids, "technique_names": [technique_name(preset_by_id(i)) for i in ids],
+            "label": _movie_label(movie),
+            "labels": list(movie.labels) if movie.labels else [_label(v) for v in movie.values]}
+
+
+def _movie_label(movie: Movie) -> str:
+    return "Technique" if movie.key == TECHNIQUE else field_by_key(movie.key).label
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("keys", nargs="*", help="movies to build (an option key, or key@method)")
+    parser.add_argument("keys", nargs="*", help="movies to build (an option key, or key@technique)")
     parser.add_argument("--list", action="store_true", help="list the movies and exit")
     parser.add_argument("--chrome", help="Chrome for Testing's binary")
     parser.add_argument("--texts", action="store_true",
@@ -535,9 +682,7 @@ def main(argv: list[str] | None = None) -> int:
             entry = manifest.get(_movie_id(movie))
             if entry is None:
                 continue
-            entry.update({"less": movie.less, "more": movie.more, "technique": _technique(movie),
-                          "label": field_by_key(movie.key).label,
-                          "labels": list(movie.labels) if movie.labels else [_label(v) for v in movie.values]})
+            entry.update(_words(movie))
         path.write_text(json.dumps(dict(sorted(manifest.items())), indent=1, ensure_ascii=False) + "\n",
                         encoding="utf-8")
         return 0

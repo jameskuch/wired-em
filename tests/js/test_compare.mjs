@@ -1377,9 +1377,13 @@ test('the panel has the same controls as the 3D render, minus Clip IPL, in its o
   for (const f of ro.RENDER_FIELDS.filter((f) => !f.ui && f.scope === 'geometry')) {
     assert.equal(control(view, f.key), null, `${f.key} has no control`);
   }
-  // Same label and help as the schema gives the main panel.
+  // Same label and help as the schema gives the main panel: which techniques use it, its
+  // help, and the pane's technique's own paragraph after it.
   for (const key of keys) {
-    assert.equal(label(view, key).dataset.help.endsWith(ro.FIELD_BY_KEY[key].help), true, key);
+    const f = ro.FIELD_BY_KEY[key];
+    const help = label(view, key).dataset.help;
+    assert.ok(help.includes(f.help), key);
+    assert.ok(help.endsWith(f.help) || Object.values(f.helpBy ?? {}).some((p) => help.endsWith(p)), key);
   }
   // Nothing in it has an id: it lives beside the main panel's controls.
   for (const key of keys) assert.ok(!control(view, key).id, key);
@@ -1654,11 +1658,13 @@ test('Copy tuning goes only to the technique panes that use each knob, and never
   assert.equal(original.pathway, 'original');
   const tube = view.panes[2].layers[0].config.options;
   assert.equal(tube.smooth_iterations, ro.DEFAULT_RENDER.smooth_iterations, 'greyed out for a Tube: dead');
-  assert.equal(tube.post_order, 'decimate_first', 'but the order is shared');
+  // Tube is not smoothed, so Order is dead there too (2.67.0: one surface either way).
+  assert.equal(tube.post_order, ro.DEFAULT_RENDER.post_order, 'greyed out for a Tube: dead');
   assert.equal(tube.method, 'curvemesh');
   assert.equal(view.panes[3].layers[0].config.tech, 'diff');
-  // The panes it changed are out of date (and the Difference that uses them); the source is not touched.
-  assert.deepEqual(view.panes.map((p) => p.state), ['ready', 'stale', 'stale', 'stale']);
+  // The panes it changed are out of date (and the Difference that uses them); the source is not
+  // touched, nor the Tube, which uses none of these knobs.
+  assert.deepEqual(view.panes.map((p) => p.state), ['ready', 'stale', 'ready', 'stale']);
   assert.equal(view.panes[0].layers[0].config.options.tie_um, 7);
   // Nothing was rebuilt by it.
   assert.equal(meshJobs().length, 3);

@@ -10,9 +10,11 @@
 // the value, the label, the whole build's triangles, seconds and mean distance from
 // the annotations, and in words what the two ends of the sweep show.
 //
-// A render panel field carries `data-help-movie` (its option's key), `data-help-method`
-// (the method its form shows) and `data-help-value` (what the option is set to); the
-// help pop puts the movie above the words.  Frames cross-fade in a back-and-forth
+// A render panel field carries `data-help-movie` (its option's key),
+// `data-help-technique` (the technique its form is set to, a preset id) and
+// `data-help-value` (what the option is set to); the help pop puts the movie above the
+// words.  A movie is built under one technique and says which others it stands for
+// (`techniques`), where the option does the same to their surface (2.67.0).  Frames cross-fade in a back-and-forth
 // loop; with reduced motion the frames are laid out as a still strip instead.
 //
 // Pure apart from `buildMovie` and `loadMovies`: node tests the rest
@@ -69,15 +71,34 @@ function isManifest(doc) {
 }
 
 /**
- * The movie for option `key` under `method`: the method's own (`key@method`) when there
- * is one, else the option's general movie; null when the option has none.
+ * The movie for option `key` under `technique` (a preset id): the technique's own
+ * (`key@technique`) when there is one, else one of the option's movies that stands for
+ * the technique (`techniques`), else the option's general movie; null when the option
+ * has none.
  */
-export function movieFor(doc, key, method) {
+export function movieFor(doc, key, technique) {
   if (!doc || !key) return null;
-  const own = method ? doc[`${key}@${method}`] : null;
+  const own = technique ? doc[`${key}@${technique}`] : null;
   if (own && validMovie(own)) return own;
+  if (technique) {
+    const standing = Object.values(doc).find((m) => m?.key === key
+      && Array.isArray(m.techniques) && m.techniques.includes(technique) && validMovie(m));
+    if (standing) return standing;
+  }
   const general = doc[key];
   return general && validMovie(general) ? general : null;
+}
+
+/**
+ * The line over a movie: the piece of the cell and the technique it was built under,
+ * and, shown for another technique it stands for, that the option does the same there.
+ */
+export function movieCaption(movie, technique = null) {
+  const ids = Array.isArray(movie.techniques) ? movie.techniques : [];
+  const names = Array.isArray(movie.technique_names) ? movie.technique_names : [];
+  const i = technique ? ids.indexOf(technique) : -1;
+  const same = i > 0 && names[i] ? `; the same under ${names[i]}` : '';
+  return `${movie.view} · ${movie.technique}${same}`;
 }
 
 /** A movie the page can show: frames, an image of this site, one value and label a frame. */
@@ -142,15 +163,18 @@ function div(doc, cls, text) {
 
 /**
  * The movie as an element of `doc`: `{ el, stop }`.  `current` is the option's value
- * now (its tick is marked); `reducedMotion` lays the frames out still.
+ * now (its tick is marked); `technique` the panel's (the caption says when the movie
+ * stands for it); `reducedMotion` lays the frames out still.
  */
-export function buildMovie(movie, { current = null, doc = globalThis.document, reducedMotion = false } = {}) {
+export function buildMovie(movie, {
+  current = null, technique = null, doc = globalThis.document, reducedMotion = false,
+} = {}) {
   const n = movie.frames;
   const url = `${IMAGE_BASE}${movie.image}`;
   const root = div(doc, 'help-movie');
   const head = div(doc, 'hm-head');
   head.append(div(doc, 'hm-title', 'What it does to the surface'),
-    div(doc, 'hm-view', `${movie.view} · ${movie.technique}`));
+    div(doc, 'hm-view', movieCaption(movie, technique)));
   root.append(head);
   const marked = frameOf(movie, current);
 

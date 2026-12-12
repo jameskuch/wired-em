@@ -1130,7 +1130,8 @@
    "poisson_faces"
   ],
   "inert": {
-   "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
+   "smooth_iterations": "Tube is not smoothed (MATLAB's curveToMesh never was) and ignores this.",
+   "post_order": "Tube is not smoothed, so there is nothing to put before or after the decimation: either order builds the same surface.",
    "tube_depth_um": "Only Voxel remesh, Hybrid's one field and Closed curve draw tubes this can flatten; this technique ignores it."
   },
   "disabled": {}
@@ -1174,7 +1175,8 @@
    "poisson_faces"
   ],
   "inert": {
-   "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
+   "smooth_iterations": "Tube is not smoothed (MATLAB's curveToMesh never was) and ignores this.",
+   "post_order": "Tube is not smoothed, so there is nothing to put before or after the decimation: either order builds the same surface.",
    "tube_depth_um": "Only Voxel remesh, Hybrid's one field and Closed curve draw tubes this can flatten; this technique ignores it."
   },
   "disabled": {}
@@ -1218,7 +1220,8 @@
    "poisson_faces"
   ],
   "inert": {
-   "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
+   "smooth_iterations": "Tube is not smoothed (MATLAB's curveToMesh never was) and ignores this.",
+   "post_order": "Tube is not smoothed, so there is nothing to put before or after the decimation: either order builds the same surface.",
    "tube_depth_um": "Only Voxel remesh, Hybrid's one field and Closed curve draw tubes this can flatten; this technique ignores it."
   },
   "disabled": {}
@@ -1262,7 +1265,8 @@
    "poisson_faces"
   ],
   "inert": {
-   "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
+   "smooth_iterations": "Tube is not smoothed (MATLAB's curveToMesh never was) and ignores this.",
+   "post_order": "Tube is not smoothed, so there is nothing to put before or after the decimation: either order builds the same surface.",
    "tube_depth_um": "Only Voxel remesh, Hybrid's one field and Closed curve draw tubes this can flatten; this technique ignores it."
   },
   "disabled": {}
@@ -2219,11 +2223,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2260,11 +2264,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2301,11 +2305,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2342,11 +2346,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2383,12 +2387,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2424,12 +2428,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2465,12 +2469,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2506,12 +2510,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2549,11 +2553,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2590,11 +2594,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2631,11 +2635,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2672,11 +2676,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2714,11 +2718,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2755,11 +2759,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2796,11 +2800,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2837,11 +2841,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2878,12 +2882,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "conv_support": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "conv_support": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2919,12 +2923,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "conv_support": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "conv_support": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -2960,12 +2964,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "conv_support": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "conv_support": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -3001,12 +3005,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "conv_support": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "conv_support": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -3040,15 +3044,15 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_soma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_smooth": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_lambda": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_inflate": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_soma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_smooth": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_lambda": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_inflate": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -3081,15 +3085,15 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_soma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_smooth": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_lambda": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_inflate": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_soma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_smooth": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_lambda": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_inflate": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -3122,15 +3126,15 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_soma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_smooth": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_lambda": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_inflate": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_soma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_smooth": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_lambda": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_inflate": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -3163,15 +3167,15 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_soma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_smooth": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_lambda": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_inflate": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_soma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_smooth": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_lambda": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_inflate": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -3204,16 +3208,16 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_blend": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_passes": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_spacing_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_blend": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_reject_sigma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_passes": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -3245,16 +3249,16 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_blend": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_passes": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_spacing_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_blend": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_reject_sigma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_passes": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -3286,16 +3290,16 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_blend": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_passes": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_spacing_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_blend": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_reject_sigma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_passes": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -3327,16 +3331,16 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_blend": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_passes": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_spacing_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_blend": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_reject_sigma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_passes": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {}
  },
@@ -4352,10 +4356,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4392,10 +4396,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4432,10 +4436,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4472,10 +4476,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4512,11 +4516,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4552,11 +4556,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4592,11 +4596,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4632,11 +4636,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4674,10 +4678,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4714,10 +4718,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4754,10 +4758,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4794,10 +4798,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4835,10 +4839,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4875,10 +4879,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4915,10 +4919,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4955,10 +4959,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -4995,11 +4999,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -5035,11 +5039,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -5075,11 +5079,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -5115,11 +5119,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -5153,14 +5157,14 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -5193,14 +5197,14 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -5233,14 +5237,14 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -5273,14 +5277,14 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -5313,15 +5317,15 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -5353,15 +5357,15 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -5393,15 +5397,15 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -5433,15 +5437,15 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {}
@@ -6633,7 +6637,8 @@
    "poisson_faces"
   ],
   "inert": {
-   "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
+   "smooth_iterations": "Tube is not smoothed (MATLAB's curveToMesh never was) and ignores this.",
+   "post_order": "Tube is not smoothed, so there is nothing to put before or after the decimation: either order builds the same surface.",
    "tube_depth_um": "Only Voxel remesh, Hybrid's one field and Closed curve draw tubes this can flatten; this technique ignores it."
   },
   "disabled": {
@@ -6679,7 +6684,8 @@
    "poisson_faces"
   ],
   "inert": {
-   "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
+   "smooth_iterations": "Tube is not smoothed (MATLAB's curveToMesh never was) and ignores this.",
+   "post_order": "Tube is not smoothed, so there is nothing to put before or after the decimation: either order builds the same surface.",
    "tube_depth_um": "Only Voxel remesh, Hybrid's one field and Closed curve draw tubes this can flatten; this technique ignores it."
   },
   "disabled": {
@@ -6725,7 +6731,8 @@
    "poisson_faces"
   ],
   "inert": {
-   "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
+   "smooth_iterations": "Tube is not smoothed (MATLAB's curveToMesh never was) and ignores this.",
+   "post_order": "Tube is not smoothed, so there is nothing to put before or after the decimation: either order builds the same surface.",
    "tube_depth_um": "Only Voxel remesh, Hybrid's one field and Closed curve draw tubes this can flatten; this technique ignores it."
   },
   "disabled": {
@@ -6771,7 +6778,8 @@
    "poisson_faces"
   ],
   "inert": {
-   "smooth_iterations": "The tube method under the Original pathway is not smoothed (MATLAB skipped it for curveToMesh) and ignores this.",
+   "smooth_iterations": "Tube is not smoothed (MATLAB's curveToMesh never was) and ignores this.",
+   "post_order": "Tube is not smoothed, so there is nothing to put before or after the decimation: either order builds the same surface.",
    "tube_depth_um": "Only Voxel remesh, Hybrid's one field and Closed curve draw tubes this can flatten; this technique ignores it."
   },
   "disabled": {
@@ -7778,11 +7786,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -7821,11 +7829,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -7864,11 +7872,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -7907,11 +7915,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -7950,12 +7958,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -7993,12 +8001,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8036,12 +8044,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8079,12 +8087,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8124,11 +8132,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8167,11 +8175,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8210,11 +8218,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8253,11 +8261,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8297,11 +8305,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8340,11 +8348,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8383,11 +8391,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8426,11 +8434,11 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8469,12 +8477,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "conv_support": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "conv_support": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8512,12 +8520,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "conv_support": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "conv_support": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8555,12 +8563,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "conv_support": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "conv_support": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8598,12 +8606,12 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "conv_support": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "conv_support": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8639,15 +8647,15 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_soma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_smooth": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_lambda": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_inflate": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_soma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_smooth": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_lambda": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_inflate": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8682,15 +8690,15 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_soma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_smooth": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_lambda": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_inflate": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_soma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_smooth": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_lambda": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_inflate": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8725,15 +8733,15 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_soma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_smooth": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_lambda": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_inflate": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_soma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_smooth": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_lambda": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_inflate": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8768,15 +8776,15 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_soma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_smooth": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_lambda": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ultra_inflate": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_soma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_smooth": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_lambda": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ultra_inflate": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8811,16 +8819,16 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_blend": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_passes": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_spacing_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_blend": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_reject_sigma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_passes": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8854,16 +8862,16 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_blend": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_passes": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_spacing_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_blend": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_reject_sigma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_passes": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8897,16 +8905,16 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_blend": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_passes": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_spacing_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_blend": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_reject_sigma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_passes": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -8940,16 +8948,16 @@
    "poisson_faces"
   ],
   "inert": {
-   "pathway": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "smooth_iterations": "The closed-curve method builds its surface from a voxel grid and ignores this.",
-   "post_order": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "voxel_detail": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "ring_arc_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_blend": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "wrap_passes": "The closed-curve method builds its surface from a voxel grid, so it has no pathway and ignores this.",
-   "reduce_fraction": "The closed-curve method ignores this; use Outline detail to control detail."
+   "pathway": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "smooth_iterations": "Closed curve builds its surface from a voxel grid of the outlines and ignores this; Smooth surface µm smooths it.",
+   "post_order": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "voxel_detail": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "ring_arc_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_spacing_um": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_blend": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_reject_sigma": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "wrap_passes": "Closed curve builds its surface from a voxel grid of the outlines and ignores this.",
+   "reduce_fraction": "Closed curve ignores this; Outline detail sets its triangles."
   },
   "disabled": {
    "meshlab": "This server does not have pymeshlab installed (pip install \"sbfsem[meshlab]\")"
@@ -10023,10 +10031,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10065,10 +10073,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10107,10 +10115,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10149,10 +10157,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10191,11 +10199,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10233,11 +10241,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10275,11 +10283,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10317,11 +10325,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10361,10 +10369,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10403,10 +10411,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10445,10 +10453,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10487,10 +10495,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10530,10 +10538,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10572,10 +10580,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10614,10 +10622,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10656,10 +10664,10 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10698,11 +10706,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10740,11 +10748,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10782,11 +10790,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10824,11 +10832,11 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "conv_support": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "conv_support": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10864,14 +10872,14 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10906,14 +10914,14 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10948,14 +10956,14 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -10990,14 +10998,14 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_soma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_soma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_smooth": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_lambda": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ultra_inflate": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -11032,15 +11040,15 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -11074,15 +11082,15 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -11116,15 +11124,15 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {
@@ -11158,15 +11166,15 @@
    "curve_tie_um"
   ],
   "inert": {
-   "pathway": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "pathway": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "smooth_iterations": "Screened Poisson fits its surface to the annotations and ignores this; Fit α sets how closely.",
-   "post_order": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "voxel_detail": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_blend": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
-   "wrap_passes": "Screened Poisson fits its surface to points on the annotations, so it has no pathway and ignores this.",
+   "post_order": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "voxel_detail": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "ring_arc_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_spacing_um": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_blend": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_reject_sigma": "Screened Poisson fits its surface to points on the annotations and ignores this.",
+   "wrap_passes": "Screened Poisson fits its surface to points on the annotations and ignores this.",
    "reduce_fraction": "Screened Poisson ignores this; its Face cap sets the triangles."
   },
   "disabled": {

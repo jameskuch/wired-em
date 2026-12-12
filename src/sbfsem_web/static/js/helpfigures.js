@@ -359,9 +359,45 @@ function through() {
   return el('svg', { viewBox: '0 0 300 112' }, panel(6, true), panel(154, false));
 }
 
+/**
+ * "Clip IPL" (2.67.0): a bistratified cell cut at depth 0.5, the side Above keeps and
+ * the side Below keeps.  Depth runs up the drawing, INL (0) at the bottom and GCL (1) at
+ * the top, so Above (depth from the cut to 1, `meshops.clip_mesh_by_stratification`)
+ * is drawn above the cut.
+ */
+function clip() {
+  const CELL = '#c9b13c';
+  const y = (depth) => r1(80 - 56 * depth);
+  const cut = 0.5;
+  const panel = (ox, keepAbove) => {
+    const kept = (depth) => (keepAbove ? depth >= cut : depth <= cut);
+    const shade = (depth) => (kept(depth) ? 1 : 0.18);
+    const branch = (x1, d1, x2, d2, width) => line(x1, y(d1), x2, y(d2), '', {
+      stroke: CELL, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-opacity': shade((d1 + d2) / 2),
+    });
+    return g({ transform: `translate(${ox} 0)` },
+      viewport(0, 6, 140, 88),
+      line(6, y(1), 134, y(1), '', { stroke: VP_MUTED, 'stroke-width': 1 }),
+      line(6, y(0), 134, y(0), '', { stroke: VP_MUTED, 'stroke-width': 1 }),
+      el('text', { x: 8, y: y(1) - 3, class: 'hf-vp-label' }, 'GCL 1'),
+      el('text', { x: 8, y: y(0) + 11, class: 'hf-vp-label' }, 'INL 0'),
+      // The trunk in two halves, so each takes its side's shade; an ON arbor near the
+      // GCL and an OFF arbor near the INL.
+      branch(70, 1.1, 70, cut, 3), branch(70, cut, 70, 0.27, 3),
+      branch(26, 0.78, 114, 0.72, 2.4), branch(34, 0.25, 106, 0.29, 2.4),
+      el('text', { x: 118, y: y(0.75) + 3, class: 'hf-vp-label' }, 'ON'),
+      el('text', { x: 110, y: y(0.27) + 3, class: 'hf-vp-label' }, 'OFF'),
+      circle(70, y(1.18), 6, '', { fill: CELL, 'fill-opacity': shade(1.18) }),
+      line(4, y(cut), 136, y(cut), 'hf-accent', { 'stroke-width': 1.5, 'stroke-dasharray': '5 3' }),
+      el('text', { x: 8, y: y(cut) - 3, class: 'hf-vp-label' }, 'cut 0.5'),
+      small(70, 108, keepAbove ? 'above: toward the GCL' : 'below: toward the INL', 'middle'));
+  };
+  return el('svg', { viewBox: '0 0 300 112' }, panel(6, true), panel(154, false));
+}
+
 const FIGURES = Object.freeze({
   transforms, correction, pair, arrow: arrowFigure, scale, rings, threshold, slice,
-  color, ramp, through,
+  color, ramp, through, clip,
 });
 
 /** Every figure's name. */

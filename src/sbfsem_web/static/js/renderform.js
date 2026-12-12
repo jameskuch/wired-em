@@ -14,7 +14,7 @@
 // place of the browser's native one would be one change here.
 
 import {
-  RENDER_SLOTS, FIELD_BY_KEY, DEFAULT_RENDER, normalizeRender, fieldState, helpFor,
+  RENDER_SLOTS, FIELD_BY_KEY, DEFAULT_RENDER, normalizeRender, fieldState, helpFor, matchPreset,
 } from './renderoptions.js';
 
 /** The readout beside a percent slider. */
@@ -133,12 +133,15 @@ export function describeControls(field) {
   }
 }
 
-/** What a field's state asks of its element: hidden, greyed with a reason, disabled. */
-export function fieldPlan(field, state) {
+/**
+ * What a field's state asks of its element: hidden, greyed with a reason, disabled,
+ * and its help for a panel set to `technique` (a preset id; null: Custom).
+ */
+export function fieldPlan(field, state, technique = null) {
   return {
     hidden: state.hidden,
     inert: state.inert,
-    help: helpFor(field, state),
+    help: helpFor(field, state, technique),
     disabled: state.disabled,
     title: state.title,
   };
@@ -267,7 +270,8 @@ function buildField(field, legacy) {
   label.className = 'field';
   if (legacy) label.id = field.ids.wrapper;
   label.dataset.key = field.key;
-  label.dataset.help = field.help;
+  label.dataset.help = helpFor(field, null);
+  if (field.figure) label.dataset.helpFigure = field.figure;
   label.append(document.createTextNode(field.label));
   const built = { field, label };
   // A size box and its list sit together, with their unit after them.
@@ -404,16 +408,18 @@ export function buildRenderForm({
     /** Hide, grey out and disable fields for `options` (default: what is shown now). */
     refresh(options = form.read(), ctx = {}) {
       const state = fieldState(options, ctx);
+      // The technique the panel is set to: its help's own words and its movie.
+      const technique = matchPreset(options)?.id ?? '';
       for (const [key, b] of fields) {
-        const plan = fieldPlan(b.field, state[key]);
+        const plan = fieldPlan(b.field, state[key], technique);
         // Method and Pathway are the technique picker's (2.57.0): read and written, never shown.
         b.label.hidden = plan.hidden || b.field.carried;
         b.label.classList.toggle('inert', plan.inert);
         b.label.dataset.help = plan.help;
-        // The hover help's movie (helpmovies.js): which option, under which method,
+        // The hover help's movie (helpmovies.js): which option, under which technique,
         // set to what (its frame is marked).
         b.label.dataset.helpMovie = key;
-        b.label.dataset.helpMethod = String(options.method ?? '');
+        b.label.dataset.helpTechnique = technique;
         b.label.dataset.helpValue = String(options[key] ?? '');
         if (b.field.requires) {
           b.control.disabled = plan.disabled;

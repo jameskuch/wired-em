@@ -2528,7 +2528,10 @@ select[aria-expanded="true"] { border-color: var(--accent); }
   background: rgb(0 0 0 / 0.55); color: #e8edf2; font-size: 11px; font-variant-numeric: tabular-nums;
 }
 .help-movie .hm-scale { display: flex; justify-content: space-between; gap: 4px; margin-top: 5px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.help-movie .hm-tick { padding: 0 3px; border-radius: 3px; border-bottom: 2px solid transparent; }
+.help-movie .hm-tick { padding: 0 3px; border-radius: 3px; border-bottom: 2px solid transparent;
+  /* Words, not letters: the technique movie's six names wrap between words, never in one
+     ("Origi nal" under .help-pop's overflow-wrap: anywhere, 2.67.0). */
+  overflow-wrap: normal; text-align: center; }
 .help-movie .hm-tick.on { color: var(--ink); border-bottom-color: var(--accent); }
 .help-movie .hm-tick.now::after, .help-movie .hm-thumb-label.now::after { content: " ●"; color: var(--accent); }
 .help-movie .hm-ends { display: flex; justify-content: space-between; gap: 10px; margin-top: 3px; font-size: 11px; color: var(--muted); line-height: 1.35; }
