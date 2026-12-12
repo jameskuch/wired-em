@@ -1,11 +1,11 @@
-# Contributing to Wired
+# Contributing to Heimdall
 
 Thank you for looking.
 
 ## Issues
 
 Bug reports, questions and ideas are welcome as
-[GitHub issues](https://github.com/jameskuch/wired-em/issues). For a bug,
+[GitHub issues](https://github.com/jameskuch/heimdall/issues). For a bug,
 please give:
 
 - the build: the site's **Settings** tab shows it, as does

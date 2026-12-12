@@ -1,13 +1,13 @@
-# Wired
+# Heimdall
 
 <sub>Visual tools for connectomics</sub>
 
-Wired renders and analyzes connectomes reconstructed from serial-section
+Heimdall renders and analyzes connectomes reconstructed from serial-section
 electron microscopy, SEM or TEM, of any species and tissue: cells in 3D in the
 browser, their synapses and partners, paths through the network, and the
 measurements behind them. The live instance is <https://sbfsem-tools.com>.
 
-Wired began as a Python port of [SBFSEM-tools][sbfsem], the MATLAB connectomics
+Heimdall began as a Python port of [SBFSEM-tools][sbfsem], the MATLAB connectomics
 toolbox for serial block-face electron microscopy annotations, developed by
 [Sara Patterson][mysite] in the [Neitz Lab][neitz] at the University of
 Washington, and the library keeps its name (`sbfsem`) and its MATLAB-faithful
@@ -28,7 +28,7 @@ The port has two halves:
 
 Development happens in a private repository that also holds the development
 notes (`CLAUDE.md`, `docs/context/`). The public repository,
-<https://github.com/jameskuch/wired-em>, is published from it at each release
+<https://github.com/jameskuch/heimdall>, is published from it at each release
 and leaves those notes out, so a few references to them have no file behind
 them there. User-visible history: [CHANGELOG.md](CHANGELOG.md); departures from
 MATLAB: [DEVIATIONS.md](DEVIATIONS.md); how to report a bug or offer a change:
@@ -155,7 +155,7 @@ instance sizing rationale, and what multiple concurrent users will require.
 ## Contributing
 
 Bug reports, questions and ideas are welcome as
-[issues](https://github.com/jameskuch/wired-em/issues). Pull requests are
+[issues](https://github.com/jameskuch/heimdall/issues). Pull requests are
 welcome too: each one is read, though not every one is merged. See
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -166,7 +166,7 @@ MATLAB API.
 
 ## Citation
 
-To cite Wired itself, use [CITATION.cff](CITATION.cff) (GitHub's *Cite this
+To cite Heimdall itself, use [CITATION.cff](CITATION.cff) (GitHub's *Cite this
 repository*). If you use it in your research, please also cite the original
 toolbox:
 

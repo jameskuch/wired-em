@@ -1,12 +1,12 @@
 cff-version: 1.2.0
-message: "If you use Wired, please cite it as below, and cite the original SBFSEM-tools as its README describes."
-title: "Wired: visual tools for connectomics"
+message: "If you use Heimdall, please cite it as below, and cite the original SBFSEM-tools as its README describes."
+title: "Heimdall: visual tools for connectomics"
 type: software
 authors:
   - family-names: Kuchenbecker
     given-names: James A.
 license: MIT
-repository-code: "https://github.com/jameskuch/wired-em"
+repository-code: "https://github.com/jameskuch/heimdall"
 url: "https://sbfsem-tools.com"
 keywords:
   - connectomics

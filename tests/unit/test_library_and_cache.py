@@ -647,15 +647,19 @@ def test_a_joined_job_is_cancelled_only_when_nobody_waits():
 
 def test_a_job_is_given_its_result_before_it_is_called_done(monkeypatch):
     """A poll takes no lock: one that saw "done" while the result was still unset
-    answered a finished render with null; "error" without its reason, likewise."""
+    answered a finished render with null; "error" without its reason, likewise.
+
+    Each write is kept with its job: a job of an earlier test's store can still finish
+    on its own thread while this one runs (``release.wait(2)`` sets ``result`` True,
+    then ``status`` done), and read together they made this fail now and then."""
     from sbfsem_web.jobs import MeshJob
 
-    order = []
+    writes: list[tuple[object, str, object]] = []
     real = MeshJob.__setattr__
 
     def spy(self, name, value):
         if name in ("status", "result", "detail", "failed_stage"):
-            order.append((name, value))
+            writes.append((self, name, value))
         real(self, name, value)
 
     monkeypatch.setattr(MeshJob, "__setattr__", spy)
@@ -671,9 +675,11 @@ def test_a_job_is_given_its_result_before_it_is_called_done(monkeypatch):
             break
         time.sleep(0.02)
     store.close()
-    assert order.index(("result", "built")) < order.index(("status", "done"))
-    assert order.index(("detail", "boom")) < order.index(("status", "error"))
-    assert order.index(("failed_stage", "")) < order.index(("status", "error"))
+    ok_order = [(name, value) for job, name, value in writes if job is ok]
+    bad_order = [(name, value) for job, name, value in writes if job is bad]
+    assert ok_order.index(("result", "built")) < ok_order.index(("status", "done"))
+    assert bad_order.index(("detail", "boom")) < bad_order.index(("status", "error"))
+    assert bad_order.index(("failed_stage", "")) < bad_order.index(("status", "error"))
 
 
 def test_a_finished_job_is_let_go_after_its_time_without_another_job_being_asked_for(monkeypatch):

@@ -5,7 +5,7 @@
     .venv/bin/python tools/publish_public.py --push     # ... then commit it and push it
 
 Development happens in the private repository: full history, development notes
-and the AI-session files.  The public copy (github.com/jameskuch/wired-em) is
+and the AI-session files.  The public copy (github.com/jameskuch/heimdall) is
 the committed tree at HEAD with the paths in ``.public-exclude`` left out and
 the literals in ``.public-scrub`` replaced, checked so that nothing private is
 left, and committed on the public repository as one commit per publish.
@@ -37,8 +37,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-REMOTE = "git@github.com:jameskuch/wired-em.git"
-CLONE_NAME = "wired-em-public"  # beside the main checkout of this repository
+REMOTE = "git@github.com:jameskuch/heimdall.git"
+CLONE_NAME = "heimdall-public"  # beside the main checkout of this repository
 MAX_FILE_BYTES = 50 * 1024 * 1024  # GitHub warns above 50 MB and refuses 100 MB
 
 # Shapes of credentials that must never be published, whatever the lists say.

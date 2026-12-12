@@ -433,16 +433,23 @@ def test_what_the_schema_greys_out_is_what_the_build_ignores(c943):
     """Each ``inert`` rule is a claim about the build, so it is tested as one: under
     the rule's conditions the mesh is vertex-for-vertex and face-for-face the same
     with the option at another value (the browser treats such an option as not a
-    difference, and the panel greys it out)."""
+    difference, and the panel greys it out).
+
+    Without the optional pymeshlab (the public copy's CI installs ``[web,dev]``
+    only) a rule whose state needs MeshLab, Screened Poisson's, cannot be built and
+    is left out; ``test_poisson.py`` and ``test_meshlab.py`` skip the same way."""
     import numpy as np
 
+    from sbfsem.geometry import meshlab
+
+    has_meshlab = meshlab.available()
     svc = SbfsemService(offline=True)
     try:
         def build(options):
             mesh = svc.build_mesh(c943, **{"pixel_size_um": 0.25, **options})
             return np.asarray(mesh.vertices), np.asarray(mesh.faces)
 
-        bases: dict[str, tuple[Any, Any]] = {}
+        bases: dict[str, tuple[Any, Any] | None] = {}
         checked = 0
         for f in schema.FIELDS:
             for rule in f.inert:
@@ -452,8 +459,16 @@ def test_what_the_schema_greys_out_is_what_the_build_ignores(c943):
                 change = {"pathway": "voxel2"} if f.key == "pathway" else {f.key: _other_value(f)}
                 where = json.dumps(state, sort_keys=True)
                 if where not in bases:
-                    bases[where] = build(state)
-                vertices, faces = bases[where]
+                    try:
+                        bases[where] = build(state)
+                    except meshlab.MeshlabUnavailable:
+                        if has_meshlab:
+                            raise
+                        bases[where] = None
+                base = bases[where]
+                if base is None:
+                    continue
+                vertices, faces = base
                 got_vertices, got_faces = build({**state, **change})
                 assert got_vertices.shape == vertices.shape and np.array_equal(got_vertices, vertices), \
                     f"{change} changes the mesh under {state}: {f.key} is not inert there"
