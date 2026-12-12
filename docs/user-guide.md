@@ -1195,9 +1195,9 @@ million until 2.71.0. Either change is announced in the viewport's upper right.
 **Expert** lists one more size, **0.0125 µm (expert)**, for the finest a whole
 traced cell is worth (2.71.0, at the request of a user who found RC1 c9025 most
 faithful at the finest size the list had). It is minutes of the server and most of
-its memory: c9025 at 0.0125 µm is 13.4 million voxel faces, about 19.5 million
-triangles, 6.1 GB to build and 6.7 GB with sending it, about two and a half
-minutes on production, with **Join gaps** off (at the app's 5 µm, joining its bodies keeps the 10 million faces and needs more memory than the server gives; the row under the controls offers *Join gaps off*). Apply asks first for any outline build estimated at more
+its memory: c9025 at 0.0125 µm is 13.4 million voxel faces and 18.9 million
+triangles, built on production in 96 s with the service at 4.3 GB at its peak
+(the estimate says 6.5 GB and 141 s), and a 340 MB download, with **Join gaps** off (at the app's 5 µm, joining its bodies keeps the 10 million faces and needs more memory than the server gives; the row under the controls offers *Join gaps off*). Apply asks first for any outline build estimated at more
 than half the memory the server gives builds, saying what each needs and what the
 server is building now; such a build waits until the server's other builds and the
 machine itself have its memory free (a heavy build also waits for the machine, as
