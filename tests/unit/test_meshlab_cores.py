@@ -44,11 +44,23 @@ def test_a_second_run_takes_what_is_left(four_cores):
         assert (first, second) == (3, 1)
 
 
-def test_a_run_waits_while_every_core_is_held_and_says_so(four_cores):
+def test_a_run_waits_while_every_core_is_held_and_says_so(four_cores, monkeypatch):
+    """The holder lets its four cores go one at a time, and a waiter that looks
+    between two of them takes the ones already free, as it should (on GitHub's
+    macOS runner it took 3, 2026-12-12).  So the waiter's next look, the stop
+    check before each wait, comes only once the holder has let all four go."""
     stages: list[str] = []
     got: list[int] = []
     holding = threading.Event()
     release = threading.Event()
+    waiting = threading.Event()
+    let_go = threading.Event()
+
+    def check_stop() -> None:
+        waiting.set()
+        assert let_go.wait(5)
+
+    monkeypatch.setattr(meshlab, "check_stop", check_stop)
 
     def hold() -> None:
         with meshlab._cores(4, "solving"):
@@ -65,11 +77,14 @@ def test_a_run_waits_while_every_core_is_held_and_says_so(four_cores):
     assert holding.wait(5)
     waiter = threading.Thread(target=wait_for_cores)
     waiter.start()
-    time.sleep(0.2)
+    assert waiting.wait(5)
+    time.sleep(0.05)
     assert got == []                       # still waiting: every core is held
     assert stages == [meshlab.WAITING_STAGE]
     release.set()
     holder.join(5)
+    assert not holder.is_alive()
+    let_go.set()
     waiter.join(5)
     assert got == [4]                      # all four, once they were let go
     assert stages == [meshlab.WAITING_STAGE, "solving the screened Poisson equation"]
