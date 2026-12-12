@@ -25,6 +25,7 @@ import {
   registrationChoiceDiffers, singleFlight, sameOptions, paneCountMessage,
   StatusHold, extrasWanted, startExtras, adoptExtras, sharedRequest, sameCamera,
   extrasWeight, keptRequest, KEPT_EXTRAS_LIMIT, WORKSPACE_VERSION, workspaceProblem,
+  workspacePage, workspacePageField, seedsSavedRender,
 } from './appcore.js';
 import { buildRenderForm } from './renderform.js';
 import {
@@ -237,14 +238,14 @@ let recorder;
 // The surfaces this tab has, by meshCacheKey (the cell, its copy and stamp, the
 // render options), least recently used first out (MeshCache).  A cell that is
 // unloaded keeps its surfaces here for Undo; they go when the cell is loaded as
-// other data (forgetDrawn, dropOtherCopies), when a workspace replaces the
-// cells, or when newer ones need the room.
+// other data (forgetDrawn, dropOtherCopies), after a redeploy, or when newer ones
+// need the room.  A workspace that replaces the cells keeps them (2.77.0).
 const meshCache = new MeshCache();
 // The outlines, annotations and skeletons this tab was answered, kept past the load
 // they came with by the state of the copy they are of (appcore `extrasKey`), least
 // recently used first out: the per-cell caches hold the current load's and are emptied
 // with it (forgetDrawn), these are what a later load at the same state is drawn from
-// (askKept).  Let go of with the surfaces after a redeploy and when a workspace opens.
+// (askKept).  Let go of with the surfaces after a redeploy.
 const keptExtras = new MeshCache(KEPT_EXTRAS_LIMIT, extrasWeight);
 const skeletonCache = new Map();
 /** key -> { method, data }: a cell's skeleton on the flattened IPL (the 3D render's; GraphApp's is the other). */
@@ -1188,7 +1189,8 @@ async function restoreSession(saved, { workspace = false } = {}) {
         // disc-only technique for a cell partly or wholly traced as closed
         // curves -- the stored voxel-on-c1 state that re-broke on every
         // restore. Re-seed exactly those; a stored Hybrid or Closed-curve
-        // choice (possibly hand-tuned) is the user's and is kept.
+        // choice (possibly hand-tuned) is the user's and is kept, and so is a
+        // disc technique saved on a cell that was traced then (2.77.0).
         // A technique the app no longer offers (2.57.0) loads as the one it is read as.
         // A cell drawn with other settings than it asked for keeps them while its
         // annotations are the ones they drew (2.59.0).
@@ -1197,7 +1199,7 @@ async function restoreSession(saved, { workspace = false } = {}) {
         if (retired) statusEl.textContent = `c${entry.id}: ${retired}`;
         let render = kept.render && keptHybrid(normalizeRender(kept.render), detail.summary);
         const method = (render && render.method) || 'cylinder';
-        if (method === 'cylinder' || method === 'curvemesh') {
+        if (seedsSavedRender(entry, method)) {
           const seeded = renderForAnnotations(detail.summary, render);
           if (seeded.note) {
             render = seeded.render;
@@ -1644,11 +1646,7 @@ function bindEvents() {
   // Mark damaged sections: the page's alone (not in the session), so off at every load,
   // even where a browser would put a ticked box back after a reload.
   $('ctx-damaged').checked = false;
-  $('ctx-damaged').addEventListener('change', (e) => {
-    damagedOn = e.target.checked;
-    for (const record of state.neurons.values()) refreshDamaged(record);
-    compare?.setDamaged(damagedOn);
-  });
+  $('ctx-damaged').addEventListener('change', (e) => setDamaged(e.target.checked));
   $('pivot-chip').addEventListener('click', () => {
     hideHelp();
     renderer.clearPivot('off');
@@ -3977,6 +3975,14 @@ function nearestNode(nodes, point) {
 function askNodes(record) {
   return sharedRequest(nodesAsked, record.key, loadGeneration(record.key),
     () => askKept(record, 'nodes', () => api.nodes(record.source, record.id)));
+}
+
+/** Display → Mark damaged sections ticked or not (the box, or a workspace that opens with it). */
+function setDamaged(on) {
+  damagedOn = !!on;
+  $('ctx-damaged').checked = damagedOn;
+  for (const record of state.neurons.values()) refreshDamaged(record);
+  compare?.setDamaged(damagedOn);
 }
 
 /**
@@ -9959,7 +9965,13 @@ function currentDocument() {
   // cells instead of jumping to a stored camera.
   if (!$('save-camera').checked) snap.camera = null;
   // Not Hold: it is the page's, and opened elsewhere it left new cells off screen.
-  return { kind: 'sbfsem-workspace', version: WORKSPACE_VERSION, ...session.withoutPageState(snap) };
+  return {
+    kind: 'sbfsem-workspace',
+    version: WORKSPACE_VERSION,
+    ...session.withoutPageState(snap),
+    // What the browser's own session leaves off at every load, but someone saved (2.77.0).
+    page: workspacePageField({ flatten: iplFlat, damaged: damagedOn, iplMethod: currentIplMethod() }),
+  };
 }
 
 function describeDocument() {
@@ -10264,19 +10276,37 @@ async function openWorkspace(doc, label) {
     fail(new Error(`${label} ${problem}`));
     return;
   }
+  const page = workspacePage(doc.page);
+  // Flattening is refused while annotations are being moved; the document waits
+  // too, rather than open half as it was saved.
+  if (page.flatten && moves?.active) {
+    fail(new Error(`${label} opens with the IPL flattened: leave move mode (Esc), then open it again`));
+    return;
+  }
   const replaced = [...state.neurons.values()];
+  // Their surfaces and extras stay in the tab's caches (bounded, least recently used
+  // out; 2.77.0): each is keyed by its cell, copy, annotations and render options, so
+  // a cell the document names again at the same state is drawn without a download.
   for (const record of replaced) forgetCell(record);
-  meshCache.clear();
-  keptExtras.clear();
   // The cells the document does not bring back are let go of on the server as
   // well, as their ✕ would; the ones it names are loaded again just below.
   const kept = new Set(doc.neurons.map((n) => keyOf(n.source, n.id)));
   for (const record of replaced) {
     if (!kept.has(record.key)) api.unload(record.source, record.id).catch(() => {});
   }
+  // Before the cells, so each is built flattened or not once.  With no cells
+  // listed, these draw nothing yet.
+  if (page.flatten !== undefined) await setIplFlat(page.flatten);
+  if (page.damaged !== undefined) setDamaged(page.damaged);
   // A document saved before 2.30.2 can carry Hold; this page's own stays as it is.
   await restoreSession(session.withoutPageState(doc), { workspace: true });
-  statusEl.textContent = `Opened ${label}`;
+  // The method is this browser's Settings choice; a flattened view measured the
+  // other way is named, not changed.
+  const method = page.flatten && page.iplMethod && page.iplMethod !== currentIplMethod()
+    ? `; saved with IPL depth measured ${iplMethodWords(page.iplMethod)}, shown here `
+      + `${iplMethodWords()} (Settings)`
+    : '';
+  statusEl.textContent = `Opened ${label}${method}`;
   statusEl.className = 'status';
 }
 

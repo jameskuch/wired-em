@@ -78,6 +78,18 @@ test('a cell drawn with other settings is saved with them, what it asked for and
   assert.equal('fallback' in own, false, 'a cell drawn as asked stores none');
 });
 
+test('each cell is saved with whether it had traced outlines, so a restore keeps a chosen technique', () => {
+  const cell = (id, curves) => ({
+    id, source: 'RPC2', color: '#fff', visible: true, opacity: 1,
+    render: { method: 'cylinder', pathway: 'voxel2' }, display: {},
+    summary: { n_curve_annotations: curves, n_disc_annotations: 769 },
+  });
+  const cells = { ...state, neurons: new Map([['a', cell(774, 363)], ['b', cell(943, 0)], ['c', { ...cell(1, 0), summary: undefined }]]) };
+  local.clear();
+  session.saveNow(cells, renderer, ui());
+  assert.deepEqual(stored().neurons.map((n) => [n.id, n.traced]), [[774, true], [943, false], [1, false]]);
+});
+
 test('a session stored with Hold ticked (before 2.30.2) is read back without it', () => {
   local.clear();
   tab.clear();

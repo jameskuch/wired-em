@@ -143,6 +143,9 @@ export function snapshot(state, renderer, ui = {}) {
       ...(r.manualMoves && Object.keys(r.manualMoves).length ? { manualMoves: r.manualMoves } : {}),
       // Drawn with other settings than it asked for, and why (2.59.0; state.js savedFallback).
       ...(r.fallback ? { fallback: r.fallback } : {}),
+      // Whether it had traced outlines: a disc technique on a cell that had them
+      // was chosen, and a restore keeps it (2.77.0; appcore.js seedsSavedRender).
+      traced: (r.summary?.n_curve_annotations || 0) > 0,
     })),
     camera: renderer ? renderer.cameraState() : null,
     ui,

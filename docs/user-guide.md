@@ -374,6 +374,14 @@ with other settings because the asked ones failed shows *auto* instead of ◆
 (*When a render fails*, below). Remembered renders are kept per volume and ID,
 since an ID is numbered per volume.
 
+A reload, a Restore and an opened workspace bring each cell back with the render it
+was saved with. Before 2.77.0 they seeded Voxel remesh, Original and Tube again on
+a cell with traced outlines, so one chosen on such a cell came back as Hybrid or
+Closed curve every time. A session or workspace saved before 2.77.0 does not say
+which cells had outlines when it was saved, so it is seeded as before once, and
+saved with the mark from then on. A cell traced in Viking since it was saved, under
+a disc technique, is still seeded for its outlines, with a note.
+
 **Most accurate.** At the Expert level a **Most accurate** button sits at the
 panel's foot, under Remember and Reset to default. It sets every render option
 for the surface closest to the annotations, whatever it costs: Screened Poisson,
@@ -591,7 +599,8 @@ under the picture; an export of a flattened cell is flattened too, its file name
 ending `-ipl-flat-<µm>um` and its comments (OBJ, PLY, STL header, GLB extras,
 DAE) saying what Z is. The pick readout gives the depth from the INL. It starts
 off at every page load and is off in Cped, RPC1 and RPC2, which have no boundary
-markers.
+markers. A workspace saved while it is on opens flattened (since 2.77.0); the
+browser's own session still starts with it off.
 
 **Mark damaged sections** (since 2.43.0) draws a thin magenta ring where each
 cell crosses a damaged section of its volume. A damaged section is one the
@@ -614,7 +623,7 @@ Cped, 23 for RPC1, 22 for Inferior Monkey and 2 for Temporal Monkey. Render
 compare's panes draw the same rings, each from the copy it draws (a Difference
 pane draws none). The marking is not drawn on the flattened IPL. It is off at
 every page load and is not saved with the session; while it is off nothing is
-asked for or drawn.
+asked for or drawn. A workspace saved with it on opens with it on (since 2.77.0).
 
 ### Volume offsets
 
@@ -4147,6 +4156,17 @@ whether a viewport was captured) before you commit. Opening replaces whatever
 is on screen. A document saved by a newer version of the site than the page you
 have open is not opened (since 2.60.0): the banner says so and asks you to reload
 the page, and the cells on screen stay.
+
+A workspace also keeps what the browser's own session leaves off at every page
+load (since 2.77.0, workspace version 2): Display's **Flatten IPL** and **Mark
+damaged sections** open as they were saved. It records how IPL depth was measured
+but does not change Settings → *IPL depth measured*, which is this browser's: when
+a flattened workspace was measured the other way, the status line says so. Expert
+render mode, the technique and startup defaults, remembered renders and Looks are
+this browser's too, and are not in a workspace. A document saved before 2.77.0
+leaves Flatten IPL and the damaged marks as the page has them. The surfaces the
+page already holds are kept across Open, so a cell the document names again at the
+same settings is drawn without a new download.
 
 The annotations themselves are *not* copied. They are already on the server's
 cache, and a workspace records the volume and id, so a saved file is a couple

@@ -435,15 +435,12 @@ export function pickHelpLayout(layouts, limit, heightAt) {
 // -- Import -------------------------------------------------------------------
 
 /**
- * What a file given to Import is.  A neuron export or a workspace is a JSON
- * object; anything else is a structure list in the ID box's grammar (IDs,
- * ranges and labels), loaded into the selected volume.  A list of one ID --
- * `1178` -- is also valid JSON (a number), which is why "parses as JSON" is not
- * the test: it was sent to the neuron importer and failed.
- * Returns `{ kind: 'workspace' | 'neuron' | 'structures', doc }`.
+ * The workspace document this page writes (`kind: 'sbfsem-workspace'`).  Version 2
+ * (2.77.0) adds `page`, what the page showed that its own session does not keep
+ * (`workspacePage`).  A version 1 document opens as before: it says nothing about
+ * them, so the page's own are left as they are.
  */
-/** The workspace document this page writes (`kind: 'sbfsem-workspace'`). */
-export const WORKSPACE_VERSION = 1;
+export const WORKSPACE_VERSION = 2;
 // The browser session inside it (session.js SCHEMA).
 const WORKSPACE_SESSION_SCHEMA = 1;
 
@@ -471,6 +468,56 @@ export function workspaceProblem(doc) {
   return null;
 }
 
+/**
+ * What a workspace document brings back that a browser's own session does not:
+ * Display's Flatten IPL and Mark damaged sections, off at every page load (a box
+ * ticked once came back on every later load) but part of what someone saved.
+ * `iplMethod` is how the saved view measured IPL depth.  It is recorded, not
+ * applied: the method is this browser's Settings choice.
+ *
+ * Written by `workspacePageField` as the document's `page`; read back here as
+ * `{ flatten, damaged, iplMethod }`, each `undefined` where the document does not
+ * say (version 1, or a value of the wrong type), which Open leaves as the page has it.
+ */
+export function workspacePage(stored) {
+  const page = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+  const flag = (value) => (typeof value === 'boolean' ? value : undefined);
+  return {
+    flatten: flag(page.flatten_ipl),
+    damaged: flag(page.damaged_sections),
+    iplMethod: typeof page.ipl_method === 'string' ? page.ipl_method : undefined,
+  };
+}
+
+/** `workspacePage(...)` as a document stores it, under `page`. */
+export function workspacePageField({ flatten, damaged, iplMethod }) {
+  return { flatten_ipl: !!flatten, damaged_sections: !!damaged, ipl_method: String(iplMethod) };
+}
+
+/**
+ * Whether a restore seeds a saved cell's render again for its annotations
+ * (app.js `renderForAnnotations`: Hybrid where it has discs and traced outlines,
+ * Closed curve where it has outlines only).  Only a disc technique is: `cylinder`
+ * (Voxel remesh, Original) or `curvemesh` (Tube).  A session or workspace saved
+ * since 2.77.0 says, per cell, whether the cell had traced outlines then
+ * (`traced`, session.js).  A disc technique on a cell that had them was chosen,
+ * and is kept: before 2.77.0 every reload and every Open turned it back into
+ * Hybrid (RPC2 c774, Voxel remesh, 2026-12-12).  Without the mark (saved before)
+ * or on a cell traced since, it is seeded as it always was.
+ */
+export function seedsSavedRender(entry, method) {
+  if (method !== 'cylinder' && method !== 'curvemesh') return false;
+  return entry?.traced !== true;
+}
+
+/**
+ * What a file given to Import is.  A neuron export or a workspace is a JSON
+ * object; anything else is a structure list in the ID box's grammar (IDs,
+ * ranges and labels), loaded into the selected volume.  A list of one ID --
+ * `1178` -- is also valid JSON (a number), which is why "parses as JSON" is not
+ * the test: it was sent to the neuron importer and failed.
+ * Returns `{ kind: 'workspace' | 'neuron' | 'structures', doc }`.
+ */
 export function importKind(text) {
   let doc = null;
   try {

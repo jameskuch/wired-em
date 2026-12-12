@@ -611,6 +611,81 @@ def save(c: Chrome, r: Report, ctx):
         _delete(base)
 
 
+def workspace(c: Chrome, r: Report, ctx):
+    r.start('workspace: Open brings back a chosen technique, Flatten IPL and the damaged marks, from the tab\'s surfaces')
+    boot(c, ctx.url)
+    home = load(c, ctx.cell)        # discs only, in a volume with IPL boundary markers
+    traced = load(c, ctx.traced, source=ctx.traced_source)
+    rec = f'{STATE}.neurons.get({json.dumps(traced)})'
+    seeded = js(c, f'{rec}.render.method')
+    r.check('a cell with traced outlines starts as Hybrid or Closed curve', seeded in ('hybrid', 'closedcurve'),
+            seeded)
+    # Voxel remesh chosen for both, as the technique picker and Apply to all would.
+    js(c, """(() => { const s = document.getElementById('rp-technique'); s.value = 'voxel2';
+        s.dispatchEvent(new Event('change', { bubbles: true }));
+        document.getElementById('apply-all').click(); })()""")
+    chosen = c.wait_for(f"{rec}.render.method === 'cylinder' && {rec}.render.pathway === 'voxel2'", 30)
+    c.wait_for("document.getElementById('status').textContent.startsWith('Rebuilt')", 240)
+    c.settle(2)
+    r.check('Voxel remesh is chosen for it', bool(chosen))
+
+    def box(name: str, on: bool) -> None:
+        js(c, """(() => { const b = document.getElementById(%s); b.checked = %s;
+            b.dispatchEvent(new Event('change', { bubbles: true })); })()"""
+           % (json.dumps(name), 'true' if on else 'false'))
+        c.wait_for("!/Flattening|Unflattening|meshing/.test(document.getElementById('status').textContent)", 240)
+        c.settle(2)
+
+    box('ctx-flatten', True)
+    box('ctx-damaged', True)
+    folder = f'check-app-ws-{int(time.time())}'
+    try:
+        js(c, "document.getElementById('save-store').click()")
+        c.wait_for("document.getElementById('save-dialog').open", 10)
+        js(c, """(() => { document.getElementById('save-new-folder').value = %s;
+            document.getElementById('save-create-folder').click(); })()""" % json.dumps(folder))
+        c.wait_for("!!document.querySelector('#save-folder-list li.active, #save-folder-list li.selected')", 10)
+        time.sleep(0.5)
+        js(c, "document.getElementById('save-name').value = 'ws'; document.getElementById('save-confirm').click()")
+        c.wait_for("!document.getElementById('save-dialog').open", 15)
+        doc = js(c, "fetch('/api/saves/%s/ws').then((r) => r.json())" % folder, wait=True)
+        r.check('the document is workspace version 2', doc.get('version') == 2, doc.get('version'))
+        r.check('it keeps Flatten IPL, the damaged marks and how IPL depth was measured',
+                doc.get('page', {}).get('flatten_ipl') is True and doc['page'].get('damaged_sections') is True
+                and isinstance(doc['page'].get('ipl_method'), str), doc.get('page'))
+        marks = {n['id']: n.get('traced') for n in doc.get('neurons', [])}
+        r.check('and says which cells had traced outlines', marks == {ctx.cell: False, ctx.traced: True}, marks)
+        # As a page load has them, then Open (Import… takes the same path), counting the surfaces asked for.
+        box('ctx-flatten', False)
+        box('ctx-damaged', False)
+        js(c, """(() => { window.__meshAsks = 0; const real = window.fetch;
+            window.fetch = (url, init) => { if (String(url).includes('/mesh-job')) window.__meshAsks += 1;
+              return real(url, init); }; })()""")
+        js(c, """(() => { const input = document.getElementById('import-file'); const dt = new DataTransfer();
+            dt.items.add(new File([%s], 'ws.json', { type: 'application/json' }));
+            input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true })); })()"""
+           % json.dumps(json.dumps(doc)))
+        opened = c.wait_for("document.getElementById('status').textContent.startsWith('Opened ws.json')"
+                            f" && {STATE}.neurons.size === 2"
+                            f" && window.sbfsem.renderer.meshes.has({json.dumps(home)})"
+                            f" && window.sbfsem.renderer.meshes.has({json.dumps(traced)})", 240)
+        c.settle(2)
+        r.check('the workspace opens', bool(opened), js(c, "document.getElementById('status').textContent"))
+        got = js(c, f'[{rec}.render.method, {rec}.render.pathway]')
+        r.check('the cell with traced outlines is still Voxel remesh (it came back as Hybrid before 2.77.0)',
+                got == ['cylinder', 'voxel2'], got)
+        r.check('Flatten IPL is on again', js(c, "document.getElementById('ctx-flatten').checked") is True)
+        r.check('and so are the damaged marks', js(c, 'window.sbfsem.damaged().on') is True
+                and js(c, "document.getElementById('ctx-damaged').checked") is True)
+        asks = js(c, 'window.__meshAsks')
+        r.check('both surfaces come from the tab (none asked for: Open kept them, 2.77.0)', asks == 0,
+                f'{asks} asked')
+    finally:
+        base = ctx.url.rstrip('/') + '/api/saves/' + folder
+        _delete(f'{base}/ws')
+        _delete(base)
+
+
 def _delete(url: str) -> None:
     # Tidying up: the check has said what it found.
     with suppress(Exception):
@@ -6158,6 +6233,7 @@ SECTIONS = {
     'damaged': damaged,
     'accurate': accurate,
     'blur': blur,
+    'workspace': workspace,
 }
 
 
@@ -6171,6 +6247,9 @@ def main() -> int:
     parser.add_argument('--source', default='NeitzInferiorMonkey')
     parser.add_argument('--other', type=int, default=410, help='a cell of --other-source')
     parser.add_argument('--other-source', default='RC1')
+    parser.add_argument('--traced', type=int, default=774,
+                        help='a small cell of --traced-source with discs and traced outlines')
+    parser.add_argument('--traced-source', default='RPC2')
     parser.add_argument('--big', type=int, default=2628,
                         help='a large traced cell of --big-source, too big for a fine Outline detail')
     parser.add_argument('--big-source', default='RPC1')

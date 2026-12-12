@@ -20,7 +20,7 @@ const {
   helpLayouts, pickHelpLayout, paneCountMessage, StatusHold, FLARE_HOLD_MS,
   extrasWanted, startExtras, adoptExtras, sharedRequest, sameCamera,
   extrasKey, extrasWeight, keptAnswer, keptRequest, KEPT_EXTRAS_LIMIT,
-  WORKSPACE_VERSION, workspaceProblem,
+  WORKSPACE_VERSION, workspaceProblem, workspacePage, workspacePageField, seedsSavedRender,
 } = await load('appcore.js');
 
 const cases = [];
@@ -125,12 +125,14 @@ test('Import: a workspace, a neuron export and structure lists', () => {
 
 test('Open: a workspace from a newer build is refused before the cells on screen go', () => {
   const cells = [{ id: 1, source: 'NeitzInferiorMonkey' }];
-  assert.equal(WORKSPACE_VERSION, 1);
-  assert.equal(workspaceProblem({ kind: 'sbfsem-workspace', version: 1, schema: 1, neurons: cells }), null);
+  assert.equal(WORKSPACE_VERSION, 2);
+  assert.equal(workspaceProblem({ kind: 'sbfsem-workspace', version: 2, schema: 1, neurons: cells }), null);
+  assert.equal(workspaceProblem({ kind: 'sbfsem-workspace', version: 1, schema: 1, neurons: cells }), null,
+    'a version 1 document still opens');
   assert.equal(workspaceProblem({ schema: 1, neurons: cells }), null, 'a browser session as a document');
   assert.equal(workspaceProblem({ kind: 'sbfsem-workspace', neurons: [] }), null, 'no cells is still a workspace');
-  const newer = workspaceProblem({ kind: 'sbfsem-workspace', version: 2, neurons: cells });
-  assert.match(newer, /newer version of this site \(workspace version 2; this page reads 1\)\. Reload the page/);
+  const newer = workspaceProblem({ kind: 'sbfsem-workspace', version: 3, neurons: cells });
+  assert.match(newer, /newer version of this site \(workspace version 3; this page reads 2\)\. Reload the page/);
   assert.match(workspaceProblem({ kind: 'sbfsem-workspace', version: 1, schema: 3, neurons: cells }),
     /workspace version 1/, 'a newer session inside');
   assert.ok(workspaceProblem({ kind: 'sbfsem-workspace', version: '1', neurons: cells }), 'a version is a number');
@@ -141,6 +143,39 @@ test('Open: a workspace from a newer build is refused before the cells on screen
   assert.equal(workspaceProblem({ neurons: [null] }), 'is not a workspace document (it has no list of cells)');
   assert.equal(workspaceProblem([cells]), 'is not a workspace document');
   assert.equal(workspaceProblem(null), 'is not a workspace document');
+});
+
+test('a workspace carries Flatten IPL and Mark damaged sections, and how it measured IPL depth', () => {
+  const field = workspacePageField({ flatten: true, damaged: false, iplMethod: 'column' });
+  assert.deepEqual(field, { flatten_ipl: true, damaged_sections: false, ipl_method: 'column' });
+  // Through JSON, as Save and Open pass it.
+  assert.deepEqual(workspacePage(JSON.parse(JSON.stringify(field))),
+    { flatten: true, damaged: false, iplMethod: 'column' });
+  // A version 1 document says nothing: the page's own are left as they are.
+  const unsaid = { flatten: undefined, damaged: undefined, iplMethod: undefined };
+  for (const page of [undefined, null, [], 'flat', {}]) {
+    assert.deepEqual(workspacePage(page), unsaid, JSON.stringify(page));
+  }
+  // A value of the wrong type is not read as on.
+  assert.deepEqual(workspacePage({ flatten_ipl: 'yes', damaged_sections: 1, ipl_method: 2 }), unsaid);
+  assert.deepEqual(workspacePage({ damaged_sections: true }),
+    { flatten: undefined, damaged: true, iplMethod: undefined });
+});
+
+test('a restore keeps a disc technique chosen on a traced cell, and seeds one saved before the mark', () => {
+  // RPC2 c774 (769 discs, 363 outlines) set to Voxel remesh came back as Hybrid at every
+  // reload and Open before 2.77.0.
+  for (const method of ['cylinder', 'curvemesh']) {
+    assert.equal(seedsSavedRender({ traced: true }, method), false, `${method} chosen on a traced cell`);
+    assert.equal(seedsSavedRender({ traced: false }, method), true, `${method} on a cell traced since`);
+    assert.equal(seedsSavedRender({}, method), true, `${method} saved before the mark`);
+    assert.equal(seedsSavedRender(undefined, method), true);
+  }
+  // The outline techniques were never seeded again.
+  for (const method of ['hybrid', 'closedcurve', 'poisson']) {
+    assert.equal(seedsSavedRender({}, method), false, method);
+    assert.equal(seedsSavedRender({ traced: false }, method), false, method);
+  }
 });
 
 test('Import: a list of one ID is valid JSON (a number) and is still a list', () => {
