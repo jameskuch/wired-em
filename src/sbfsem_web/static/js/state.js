@@ -263,14 +263,37 @@ export function dataKey(record) {
  * the cell: Update, Refresh all and a Registration click re-fetch a cell that is
  * already listed, and used to tick the box the user had unticked.
  */
+/** Which annotations a cell was drawn from: what a fallback is kept for (upsertNeuron). */
+export function annotationsMark(summary) {
+  return `${summary?.data_stamp ?? ''}|${summary?.n_nodes ?? ''}`;
+}
+
+/**
+ * A saved cell's render, and the settings it fell back to (2.59.0).  A cell whose
+ * own settings failed keeps the ones that drew it until its annotations change
+ * (upsertNeuron).  Saved with the annotations they were found on (`data`), they
+ * come back with the cell, its "auto" mark, its reason and "Build as I set it"
+ * included, while those annotations are the same; once they are not, the settings
+ * it asked for come back, to be built again.  Before 2.59.0 a save or a workspace
+ * kept only the settings drawn, as though the cell had asked for them.
+ */
+export function savedFallback(entry, summary) {
+  const fallback = entry?.fallback;
+  if (!fallback || typeof fallback !== 'object' || !fallback.asked
+      || typeof fallback.asked !== 'object') {
+    return { render: entry?.render, fallback: null };
+  }
+  if (fallback.data !== annotationsMark(summary)) return { render: fallback.asked, fallback: null };
+  return { render: entry.render ?? fallback.used, fallback };
+}
+
 export function upsertNeuron(detail, { render, display, select = true } = {}) {
   const { summary } = detail;
   const key = keyOf(summary.source, summary.id);
   const existing = state.neurons.get(key);
   // Drawn with other settings because the ones asked for failed (renderfallback.js),
   // a cell keeps them until its annotations change; new data is built as asked again.
-  const sameData = existing?.summary?.data_stamp === summary.data_stamp
-    && existing?.summary?.n_nodes === summary.n_nodes;
+  const sameData = !!existing && annotationsMark(existing.summary) === annotationsMark(summary);
   const fallback = render === undefined && sameData ? existing?.fallback ?? null : null;
   const prior = existing?.fallback && !sameData ? existing.fallback.asked : existing?.render;
   const record = {
@@ -286,7 +309,8 @@ export function upsertNeuron(detail, { render, display, select = true } = {}) {
     // An explicit `render` wins (a restored session), then whatever the record
     // already had, then the defaults.
     render: normalizeRender(render ?? prior),
-    // `{ asked, failure, used, text, detail }` while it is drawn with other settings.
+    // `{ asked, failure, used, text, detail, data }` while it is drawn with other
+    // settings; `data` is annotationsMark of the annotations it was found for.
     fallback,
     // The render attached to the cell on the server (Attach render), or null: what
     // Reset to default goes back to, and what a render of its own is told from.

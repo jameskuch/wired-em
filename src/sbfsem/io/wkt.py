@@ -6,7 +6,12 @@ which disagreed with each other: the class version sliced ``str(3:end)`` and lef
 the trailing parentheses in place, then indexed a char array as a cell (F024, F025).
 
 Viking sends ``CURVEPOLYGON(...)`` / ``POLYGON(...)`` strings.  The first ring is
-the outer boundary; any further rings are cut-outs (holes).
+the outer boundary; any further rings are cut-outs (holes).  A ``MULTIPOLYGON`` of
+two or more parts cannot be told apart in that list: its second outline would
+read as a cut-out of the first and be lost.  None was found among the 61,982
+traced outlines cached from all eight volumes (2026-12-12; the 3,378 further
+rings there are all holes inside their outline), so such a shape is logged by
+:func:`rings_in_volume_frame`, naming the Location, rather than read another way.
 
 WKT rings are explicitly closed — the last coordinate repeats the first — but the
 *control points* of a closed curve are the distinct vertices.  The duplicate is
@@ -16,6 +21,7 @@ it in would give ``close_spline`` a doubled knot and a flat spot in the curve.
 
 from __future__ import annotations
 
+import logging
 import re
 
 import numpy as np
@@ -23,6 +29,7 @@ from shapely import wkt as shapely_wkt
 from shapely.geometry import MultiPolygon, Polygon
 
 __all__ = [
+    "outline_parts",
     "parse_closed_curve",
     "rings_in_volume_frame",
     "volume_frame_shift_um",
@@ -34,6 +41,8 @@ __all__ = [
 ClosedCurveRings = list[np.ndarray]
 
 _RING_RE = re.compile(r"\(([^()]*)\)")
+
+log = logging.getLogger(__name__)
 
 
 def parse_closed_curve(text: str, volume_scale=None) -> ClosedCurveRings:
@@ -111,10 +120,12 @@ def rings_in_volume_frame(row, volume_scale) -> tuple[ClosedCurveRings, bool]:
     if text:
         rings = parse_closed_curve(text, volume_scale)
         if rings:
+            _note_parts(row, text)
             return rings, True
     text = _shape_text(row, "MosaicShape")
     if not text:
         return [], False
+    _note_parts(row, text)
     shift = volume_frame_shift_um(row, volume_scale)
     return [ring + shift for ring in parse_closed_curve(text, volume_scale)], False
 
@@ -152,6 +163,28 @@ def _rings_from_shapely(geom) -> ClosedCurveRings:
         for interior in poly.interiors:
             rings.append(_open_ring(np.asarray(interior.coords, dtype=float)[:, :2]))
     return rings
+
+
+def outline_parts(text: str) -> int:
+    """How many separate outlines a shape holds: 1 but for a ``MULTIPOLYGON``."""
+    if not text.lstrip().upper().startswith("MULTIPOLYGON"):
+        return 1
+    try:
+        geom = shapely_wkt.loads(text)
+    except Exception:  # noqa: BLE001 - unreadable text is read by the manual parser
+        return 1
+    if not isinstance(geom, MultiPolygon):
+        return 1
+    return sum(1 for part in geom.geoms if not part.is_empty) or 1
+
+
+def _note_parts(row, text: str) -> None:
+    """Log a Location whose shape is two outlines or more (see the module notes)."""
+    parts = outline_parts(text)
+    if parts > 1:
+        log.warning("Location %s on section %s is %d separate outlines; only the first "
+                    "is drawn, the rest read as its cut-outs", row.get("ID"), row.get("Z"),
+                    parts)
 
 
 def _open_ring(points: np.ndarray) -> np.ndarray:

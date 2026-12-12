@@ -56,9 +56,10 @@ import {
 import { buildShiftStrip } from './shiftpanel.js';
 import { ShiftLegend, legendBlocks } from './shiftlegend.js';
 import {
-  RENDER_PRESETS, RENDER_REQUIRES, MESH_OPTION_KEYS, CURVE_METHODS, matchPreset, presetOptions,
-  curvePixelSeed, techniqueDefaults, DEFAULT_RENDER,
+  RENDER_REQUIRES, MESH_OPTION_KEYS, CURVE_METHODS, matchPreset, presetOptions,
+  curvePixelSeed, techniqueDefaults, hybridPathwayFor, DEFAULT_RENDER,
 } from './renderoptions.js';
+import { techniqueGroups } from './renderpanel.js';
 import {
   OptionsPanel, paneOptions, presetById, geometryOf, techniqueName, copyTuning, resetOptions,
   saveTuning,
@@ -233,10 +234,12 @@ export class CompareView {
    * is too fine for the cell: the layer is then built at `pixel` (both optional).
    * `onPivotOff()` is told when the last pane lets go of its pivot point and the label that
    * said so goes (the app takes its hover help down with it).
+   * `level` is the 3D render panel's level, `{ get(), set(n) }`: the options panel shows
+   * as many options as that panel does, and its own level buttons change both.
    */
   constructor(grid, {
     onStatus, summary, onRunningChange, shiftHost, caps, cell, mainSettings, sendToMain, panel,
-    errorToggle, onContextMenu, volumeInfo, estimates, fitPixel, onPivotOff,
+    errorToggle, onContextMenu, volumeInfo, estimates, fitPixel, onPivotOff, level,
   } = {}) {
     this.grid = grid;
     this.volumeInfo = volumeInfo || (() => null);
@@ -261,6 +264,7 @@ export class CompareView {
       onBridge: (id) => this._bridge(id),
       onPick: (set) => this._fixPicked(set),
       onClose: () => this._closeFromPanel(),
+      level: level || null,
     }) : null;
     // The toolbar's one-line account of every pane (ready, working, failed).
     this.summaryEl = summary || grid.parentElement?.querySelector('.compare-summary') || null;
@@ -1525,11 +1529,17 @@ export class CompareView {
 
   // -- a layer's technique and options -----------------------------------------
 
-  /** The technique list every layer's select shows: the shared presets, then
-   * Custom… (options no preset names) and Difference.  A MeshLab preset is
+  /** The technique list every layer's select shows: the shared presets by family, as
+   * the 3D render's pickers group them (Smooth, Held to the annotations, MATLAB),
+   * then Custom… (options no preset names) and Difference.  A MeshLab preset is
    * disabled, with the reason, on a server without pymeshlab. */
   _fillTechniques(select, value, layer = null) {
-    for (const p of RENDER_PRESETS) select.append(new Option(p.short || p.label, p.id));
+    for (const [label, presets] of techniqueGroups()) {
+      const group = document.createElement('optgroup');
+      group.label = label;
+      group.append(...presets.map((p) => new Option(p.short || p.label, p.id)));
+      select.append(group);
+    }
     select.append(new Option('Custom…', 'custom'));
     select.append(new Option('Difference', 'diff'));
     this._gateTechniques(select, layer);
@@ -1559,6 +1569,9 @@ export class CompareView {
     if (shown && this.optionsPanel?.open) this.optionsPanel.refreshCaps(this._layerOptions(shown));
   }
 
+  /** The 3D render panel's level changed: the options panel shows as many options. */
+  levelChanged() { this.optionsPanel?.levelChanged(); }
+
   /** The cell the next Compare builds: the one the picker names, else the last one compared. */
   _compareRecord() { return this.cell() || this.record || null; }
 
@@ -1569,6 +1582,31 @@ export class CompareView {
     const { pane } = layer;
     if (pane.techSelect && this._editingLayer(pane) === layer) pane.techSelect.value = layer.config.tech;
     this._renderChip(layer);
+  }
+
+  /**
+   * A layer made ready for the cell it builds, as the 3D render makes a cell's
+   * render: Hybrid's pathway (`_seedHybrid`) and the outline raster
+   * (`_seedRaster`).  True when either changed.
+   */
+  _seedForCell(layer, record) {
+    const hybrid = this._seedHybrid(layer, record);
+    return this._seedRaster(layer, record) || hybrid;
+  }
+
+  /**
+   * Hybrid's pathway follows the cell, as in the 3D render (renderoptions.js
+   * hybridPathwayFor): the one field, but a blood vessel's discs swept as
+   * Adaptive ring + Taubin tubes, seconds where the field takes 11+ minutes on
+   * RC2 c1.  The technique is Hybrid either way.  True when it changed.
+   */
+  _seedHybrid(layer, record) {
+    const { config } = layer;
+    if (config.options.method !== 'hybrid') return false;
+    const pathway = hybridPathwayFor(record.summary);
+    if (config.options.pathway === pathway) return false;
+    config.options = { ...config.options, pathway };
+    return true;
   }
 
   /**
@@ -1621,7 +1659,7 @@ export class CompareView {
       config.seededPixel = null;
       config.pixelChosen = false;
       const record = this._compareRecord();
-      if (record) this._seedRaster(layer, record);
+      if (record) this._seedForCell(layer, record);
       this._deriveTech(layer);
     }
     // A Difference pane and a technique pane hold different kinds of
@@ -1752,7 +1790,7 @@ export class CompareView {
       // A new method is seeded (or given back its own raster) as picking the technique would,
       // so the box and the cost chip show what Compare will build.
       const record = this._compareRecord();
-      if (record && this._seedRaster(layer, record)) {
+      if (record && this._seedForCell(layer, record)) {
         layer.config.options = paneOptions(layer.config.options);
         this.optionsPanel.write(layer.config.options);
       }
@@ -1803,7 +1841,7 @@ export class CompareView {
     layer.config.pixelChosen = pixelChosen && (CURVE_METHODS.has(layer.config.options.method)
       || layer.config.options.pixel_size_um !== DEFAULT_RENDER.pixel_size_um);
     const record = this._compareRecord();
-    if (record) this._seedRaster(layer, record);
+    if (record) this._seedForCell(layer, record);
     this._deriveTech(layer);
     this._touch(layer);
     this._syncOptions();
@@ -3695,7 +3733,7 @@ export class CompareView {
     const layers = this._allLayers();
     for (const layer of layers) {
       // The raster a curve technique will use on this cell, shown before it is built.
-      if (layer.config.tech !== 'diff') this._seedRaster(layer, record);
+      if (layer.config.tech !== 'diff') this._seedForCell(layer, record);
       // A different cell or load makes a Difference's map wrong the moment
       // the build starts; it must never keep the OLD cell's map if its own
       // measurement later fails.

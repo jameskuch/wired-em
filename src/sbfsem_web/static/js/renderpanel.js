@@ -82,8 +82,11 @@ export function sameValue(a, b) {
  * level, so a setting a level hides is never out of sight.  One the build
  * ignores (the schema's `inert`: grayed, with the reason in its help) shows only
  * from Advanced up, so Simple and Standard list what the technique reads.
+ *
+ * `offered` (optional) is the options a panel builds: the others are left out of
+ * every answer, `more` included.  Render compare's panel offers all but Clip IPL.
  */
-export function levelPlan(options, level, defaults = DEFAULT_RENDER, ctx = {}) {
+export function levelPlan(options, level, defaults = DEFAULT_RENDER, ctx = {}, offered = null) {
   const o = normalizeRender(options);
   const d = normalizeRender(defaults);
   const state = fieldState(o, ctx);
@@ -93,6 +96,7 @@ export function levelPlan(options, level, defaults = DEFAULT_RENDER, ctx = {}) {
   for (const [step, rows] of Object.entries(RENDER_LAYOUT)) {
     steps[step] = false;
     for (const [key, at] of rows) {
+      if (offered && !offered.has(key)) continue;
       // Method and Pathway: the technique picker sets them, and they never show (2.57.0).
       if (FIELD_BY_KEY[key].carried) {
         fields[key] = { shown: false, raised: false, level: at };

@@ -104,6 +104,16 @@ test('a setting a level would hide shows anyway, marked raised', () => {
   }
 });
 
+test('a panel that offers fewer options hears only of those (Render compare: no Clip IPL)', () => {
+  const all = rp.levelPlan(DEFAULT_RENDER, 0, DEFAULT_RENDER);
+  const offered = new Set(Object.keys(all.fields).filter((k) => k !== 'clip_ipl'));
+  const some = rp.levelPlan(DEFAULT_RENDER, 0, DEFAULT_RENDER, {}, offered);
+  assert.equal('clip_ipl' in some.fields, false);
+  assert.equal(some.more[1], all.more[1] - 1);
+  assert.equal(some.steps.view, false);
+  for (const key of offered) assert.deepEqual(some.fields[key], all.fields[key], key);
+});
+
 test('a step with nothing to show is empty, and the levels above say what they add', () => {
   const plan = rp.levelPlan({ ...DEFAULT_RENDER, method: 'closedcurve', pathway: 'original' }, 0, DEFAULT_RENDER);
   assert.equal(plan.steps.detail, true);

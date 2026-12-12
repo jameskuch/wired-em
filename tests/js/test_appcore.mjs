@@ -20,6 +20,7 @@ const {
   helpLayouts, pickHelpLayout, paneCountMessage, StatusHold, FLARE_HOLD_MS,
   extrasWanted, startExtras, adoptExtras, sharedRequest, sameCamera,
   extrasKey, extrasWeight, keptAnswer, keptRequest, KEPT_EXTRAS_LIMIT,
+  WORKSPACE_VERSION, workspaceProblem,
 } = await load('appcore.js');
 
 const cases = [];
@@ -120,6 +121,26 @@ test('Import: a workspace, a neuron export and structure lists', () => {
   assert.equal(importKind('1178, 1179, 1180-1190').kind, 'structures');
   assert.equal(importKind('ON bipolar').kind, 'structures');
   assert.equal(importKind('').kind, 'structures');
+});
+
+test('Open: a workspace from a newer build is refused before the cells on screen go', () => {
+  const cells = [{ id: 1, source: 'NeitzInferiorMonkey' }];
+  assert.equal(WORKSPACE_VERSION, 1);
+  assert.equal(workspaceProblem({ kind: 'sbfsem-workspace', version: 1, schema: 1, neurons: cells }), null);
+  assert.equal(workspaceProblem({ schema: 1, neurons: cells }), null, 'a browser session as a document');
+  assert.equal(workspaceProblem({ kind: 'sbfsem-workspace', neurons: [] }), null, 'no cells is still a workspace');
+  const newer = workspaceProblem({ kind: 'sbfsem-workspace', version: 2, neurons: cells });
+  assert.match(newer, /newer version of this site \(workspace version 2; this page reads 1\)\. Reload the page/);
+  assert.match(workspaceProblem({ kind: 'sbfsem-workspace', version: 1, schema: 3, neurons: cells }),
+    /workspace version 1/, 'a newer session inside');
+  assert.ok(workspaceProblem({ kind: 'sbfsem-workspace', version: '1', neurons: cells }), 'a version is a number');
+  assert.equal(workspaceProblem({ kind: 'sbfsem-looks', neurons: cells }),
+    'is not a workspace document (it is "sbfsem-looks")');
+  assert.equal(workspaceProblem({ kind: 'sbfsem-workspace', version: 1 }),
+    'is not a workspace document (it has no list of cells)');
+  assert.equal(workspaceProblem({ neurons: [null] }), 'is not a workspace document (it has no list of cells)');
+  assert.equal(workspaceProblem([cells]), 'is not a workspace document');
+  assert.equal(workspaceProblem(null), 'is not a workspace document');
 });
 
 test('Import: a list of one ID is valid JSON (a number) and is still a list', () => {
@@ -598,6 +619,8 @@ test('a kept extra weighs its numbers: outline points two each, annotations ten,
   assert.equal(extrasWeight([{ id: 1, xyz_um: [0, 0, 0] }, { id: 2, xyz_um: [1, 1, 1] }]), 20);
   assert.equal(extrasWeight({ segments: [{ points_um: [[0, 0, 0], [1, 1, 1]] }, { points_um: [[2, 2, 2]] }] }), 4 + 15);
   assert.equal(extrasWeight([]), 0, 'a cell traced only as discs');
+  // A synapse type's markers, a mesh as the surfaces are (2.60.0).
+  assert.equal(extrasWeight({ name: 'Ribbon', vertices: [0, 0, 0, 1, 1, 1], faces: [0, 1, 0] }), 9);
   // RPC1 c430's three as production answered them (2026-10-20: 897 outlines of 185,771 points
   // and 77 cutouts, 2,487 annotations, 2,697 skeleton points) weigh 425,916.
   assert.ok(425_916 * 7 < KEPT_EXTRAS_LIMIT, 'seven of its copies fit');

@@ -13,10 +13,11 @@
 
 import { buildRenderForm } from './renderform.js';
 import {
-  FIELD_BY_KEY, TECH_KNOBS, RENDER_PRESETS, RENDER_SLOTS, normalizeRender, matchPreset,
+  FIELD_BY_KEY, TECH_KNOBS, RENDER_PRESETS, normalizeRender, matchPreset,
   fieldState, estimateBuildSeconds, techniqueDefaults, techKey, loadTechDefaults,
   storeTechDefaults, pick, MESH_OPTION_KEYS, CURVE_METHODS,
 } from './renderoptions.js';
+import { STEP_KEYS, LEVEL_OF, LEVELS, clampLevel, levelPlan, moreText } from './renderpanel.js';
 import { estimateChip, interim, LONG_WAIT_S } from './renderestimate.js';
 import { renderConflicts, buildsField, fieldNotes } from './renderconflicts.js';
 import { ConflictPanel } from './conflictpanel.js';
@@ -30,6 +31,15 @@ import { ConflictPanel } from './conflictpanel.js';
  * to their defaults.
  */
 export const VIEW_FIELDS = Object.freeze({ clip_ipl: undefined, keep_above: true, color_by_strata: false });
+
+/**
+ * The options the panel offers, in the 3D render panel's order (its steps:
+ * Technique, Detail and fit, Connection, Triangles and finishing; 2.59.0), all
+ * but Clip IPL.  Method and Pathway are built and never shown, as there: the
+ * technique picker in the pane's header sets them.
+ */
+export const PANE_KEYS = Object.freeze(
+  Object.values(STEP_KEYS).flat().filter((key) => !Object.hasOwn(VIEW_FIELDS, key)));
 
 /** The options a layer builds: complete, clamped to what the server accepts, view fields pinned. */
 export const paneOptions = (options) => ({ ...normalizeRender(options), ...VIEW_FIELDS });
@@ -174,20 +184,26 @@ const el = (tag, className, text) => {
 };
 
 /**
- * The options panel a pane's header arrow opens: the render schema's strip
- * and More controls for the layer being edited in the focused pane, the cost
- * chip, a More menu with the bridges, and the 3D render panel's row for
- * settings that will not build as set (conflictpanel.js).  One panel serves
- * every layer; `bind()` points it at one.
+ * The options panel a pane's header arrow opens: the 3D render panel's options,
+ * in its order and at its level (Simple to Expert), for the layer being edited
+ * in the focused pane; the cost chip, a More menu with the bridges, and the 3D
+ * render panel's row for settings that will not build as set
+ * (conflictpanel.js).  One panel serves every layer; `bind()` points it at one.
  *
  * `onInput(key, event)` hears every edit of a control, `onBridge(id)` a press of
  * a bridge, `onPick(set)` a press of one of the row's fixes (the options it
- * changes), `onClose()` the close button.
+ * changes), `onClose()` the close button.  `level` is the 3D render panel's
+ * level, `{ get(), set(n) }`: one setting for both panels.  Without it the panel
+ * keeps a level of its own.
  */
 export class OptionsPanel {
-  constructor(host, { caps = () => ({}), onInput, onBridge, onPick, onClose, estimates = null }) {
+  constructor(host, {
+    caps = () => ({}), onInput, onBridge, onPick, onClose, estimates = null, level = null,
+  }) {
     this.host = host;
     this.caps = caps;
+    this._ownLevel = 0;
+    this.level = level || { get: () => this._ownLevel, set: (n) => { this._ownLevel = clampLevel(n); } };
     // The server's estimates (renderestimate.js), for the chip of an outline method
     // and the settings that will not build as set.
     this.estimates = estimates;
@@ -212,7 +228,6 @@ export class OptionsPanel {
     this.menu = el('div', 'menu-pop');
     this.menu.hidden = true;
     const rule = () => el('hr');
-    this.menu.append(rule());
     const buttons = new Map();
     BRIDGES.forEach(([id, label, text], i) => {
       if (i === 3) this.menu.append(rule());
@@ -232,18 +247,43 @@ export class OptionsPanel {
     this.close.setAttribute('aria-label', 'Close the pane options');
     this.close.dataset.help = 'Close this panel. The settings stay with the layer.';
     this.close.addEventListener('click', () => onClose?.());
-    host.append(this.title, this.chip, divider, menuWrap, this.close);
+    // The level, as the 3D render panel's buttons say it (their help too, where the page has them).
+    this.levels = el('span', 'rp-levels compare-levels');
+    this.levels.setAttribute('role', 'radiogroup');
+    this.levels.setAttribute('aria-label', 'How many options to show');
+    LEVELS.forEach((name, i) => {
+      const button = el('button', '', name);
+      button.type = 'button';
+      button.setAttribute('role', 'radio');
+      button.dataset.levelPick = String(i);
+      const own = globalThis.document?.querySelector?.(`#rp-levels [data-level-pick="${i}"]`)?.dataset?.help;
+      button.dataset.help = `${own ? `${own} ` : ''}The 3D render panel shows the same level: `
+        + 'changing it here changes it there. A setting away from its technique\'s default shows '
+        + 'at any level, tagged with the level that holds it.';
+      button.addEventListener('click', () => {
+        this.level.set(i);
+        this.levelChanged();
+      });
+      this.levels.append(button);
+    });
+    // What the levels above would add, as the 3D render panel's foot says it.
+    this.moreNote = el('span', 'compare-opts-more muted');
+    this.moreNote.hidden = true;
+    host.append(this.title, this.levels, this.moreNote, this.chip, divider, menuWrap, this.close);
 
-    // Fields go in front of the chip (the strip) and the menu's first rule (More).
+    // The options go between the level and what the levels above would add, in the
+    // 3D render panel's order; the More menu holds only the bridges.
     this.form = buildRenderForm({
-      mounts: {
-        strip: { parent: host, before: this.chip },
-        more: { parent: this.menu, before: this.menu.querySelector('hr') },
-      },
+      mounts: { strip: { parent: host, before: this.moreNote } },
+      slots: { strip: PANE_KEYS },
       ids: 'none',
-      skip: ['clip_ipl'],
       onInput: (key, event) => onInput(key, event),
     });
+    // Each option's level, named on its tag when it shows below it, as in the 3D render panel.
+    for (const [key, at] of Object.entries(LEVEL_OF)) {
+      const node = this.form.el(key);
+      if (node) node.dataset.levelName = LEVELS[at];
+    }
     // Settings that will not build as set for the cell: their controls black with red
     // text, and a row at the top of the panel with the fixes, best first.
     this.conflicts = new ConflictPanel({ form: this.form, mount: host, id: null, onPick: (set) => onPick?.(set) });
@@ -290,8 +330,37 @@ export class OptionsPanel {
 
   /** Move keyboard focus to the panel's first control shown (Method and Pathway never are). */
   focusFirst() {
-    const key = RENDER_SLOTS.strip.find((k) => this.form.el(k) && !this.form.el(k).hidden);
+    const key = PANE_KEYS.find((k) => this.form.el(k) && !this.form.el(k).hidden);
     if (key) this.form.control(key)?.focus?.();
+  }
+
+  /**
+   * Show the options of the level and below, and any set away from the
+   * technique's default whatever its level (tagged with the level that holds
+   * it); say what the levels above would add.  The 3D render panel's rule
+   * (renderpanel.js levelPlan), on what the form already shows.
+   */
+  _applyLevel(options) {
+    const level = clampLevel(this.level.get());
+    const plan = levelPlan(options, level, techniqueDefaults(options.method, options.pathway),
+      this.caps(), new Set(PANE_KEYS));
+    for (const [key, field] of Object.entries(plan.fields)) {
+      const node = this.form.el(key);
+      if (!node) continue;
+      node.hidden = !field.shown;
+      node.classList.toggle('raised', field.raised);
+    }
+    const more = moreText(plan.more, level);
+    this.moreNote.hidden = !more;
+    this.moreNote.textContent = more;
+    for (const button of this.levels.children) {
+      button.setAttribute('aria-checked', String(Number(button.dataset.levelPick) === level));
+    }
+  }
+
+  /** The level changed (here or in the 3D render panel): show what it shows. */
+  levelChanged() {
+    if (this._shown) this._applyLevel(this._shown.options);
   }
 
   show(open) {
@@ -317,6 +386,7 @@ export class OptionsPanel {
   update({ options, record, title }) {
     if (title !== undefined) this.title.textContent = title;
     this.form.refresh(options, this.caps());
+    this._applyLevel(options);
     this._shown = { options, record };
     const held = this._estimate(record, options);
     const notes = this._conflicts(record, options, held);
@@ -387,7 +457,10 @@ export class OptionsPanel {
   }
 
   /** The server's capabilities changed (the build info arrived): re-gate the controls. */
-  refreshCaps(options) { this.form.refresh(options, this.caps()); }
+  refreshCaps(options) {
+    this.form.refresh(options, this.caps());
+    this._applyLevel(options);
+  }
 
   /** Write the normalized values back into the boxes (after a change). */
   write(options) { this.form.write(options); }

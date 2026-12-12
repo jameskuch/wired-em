@@ -242,10 +242,12 @@ export function extrasKey(record, name) {
 /**
  * How many numbers a kept extra holds, as `meshWeight` counts a surface's: each outline's
  * points, two each, its cutouts' and a few scalars; ten an annotation; a skeleton's points,
- * three each, with a radius and an ID.  Parsed from JSON these are boxed in small arrays,
- * 22 to 36 bytes a number in V8 (RPC1 c430: 388,454 numbers of outlines, 14 MB).
+ * three each, with a radius and an ID; a synapse type's markers as `meshWeight` counts
+ * them.  Parsed from JSON these are boxed in small arrays, 22 to 36 bytes a number in V8
+ * (RPC1 c430: 388,454 numbers of outlines, 14 MB).
  */
 export function extrasWeight(value) {
+  if (value?.vertices) return meshWeight(value);
   if (Array.isArray(value)) {
     let weight = 0;
     for (const item of value) {
@@ -439,6 +441,35 @@ export function pickHelpLayout(layouts, limit, heightAt) {
  * the test: it was sent to the neuron importer and failed.
  * Returns `{ kind: 'workspace' | 'neuron' | 'structures', doc }`.
  */
+/** The workspace document this page writes (`kind: 'sbfsem-workspace'`). */
+export const WORKSPACE_VERSION = 1;
+// The browser session inside it (session.js SCHEMA).
+const WORKSPACE_SESSION_SCHEMA = 1;
+
+/**
+ * Why `doc` cannot be opened as a workspace, in words that follow its name, or null
+ * when it can.  Looked at before Open lets go of the cells on screen.  A document from
+ * a newer build than the page was opened as far as this page understood it, with
+ * nothing said (2.60.0): it is refused, and the page asked to be reloaded.  A document
+ * written before `kind` and `version` were (a plain browser session) is version 1.
+ */
+export function workspaceProblem(doc) {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return 'is not a workspace document';
+  if (doc.kind !== undefined && doc.kind !== 'sbfsem-workspace') {
+    return `is not a workspace document (it is ${JSON.stringify(String(doc.kind))})`;
+  }
+  const newer = (value, known) => value !== undefined && !(Number.isInteger(value) && value <= known);
+  if (newer(doc.version, WORKSPACE_VERSION) || newer(doc.schema, WORKSPACE_SESSION_SCHEMA)) {
+    const which = doc.version ?? doc.schema;
+    return `was saved by a newer version of this site (workspace version ${which}; this page `
+      + `reads ${WORKSPACE_VERSION}). Reload the page, then open it again`;
+  }
+  if (!Array.isArray(doc.neurons) || !doc.neurons.every((n) => n && typeof n === 'object')) {
+    return 'is not a workspace document (it has no list of cells)';
+  }
+  return null;
+}
+
 export function importKind(text) {
   let doc = null;
   try {

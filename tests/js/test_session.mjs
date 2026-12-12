@@ -59,6 +59,25 @@ test('the session written to the browser leaves Hold out and keeps the rest of t
   assert.equal(local.getItem(slot), local.getItem(KEY));
 });
 
+test('a cell drawn with other settings is saved with them, what it asked for and why', () => {
+  const fallback = {
+    asked: { method: 'cylinder', pathway: 'original' },
+    used: { method: 'closedcurve', pathway: 'original' },
+    failure: { kind: 'empty', detail: '' }, text: 'Closed curve volume', detail: '',
+    data: '2026-09-23T22:22:17.537Z|40',
+  };
+  const cell = (id, extra = {}) => ({
+    id, source: 'NeitzTemporalMonkey', color: '#fff', visible: true, opacity: 1,
+    render: { method: 'closedcurve' }, display: {}, ...extra,
+  });
+  const cells = { ...state, neurons: new Map([['a', cell(1, { fallback })], ['b', cell(2, { fallback: null })]]) };
+  local.clear();
+  session.saveNow(cells, renderer, ui());
+  const [fell, own] = stored().neurons;
+  assert.deepEqual(fell.fallback, fallback, 'the fallback is stored as it is');
+  assert.equal('fallback' in own, false, 'a cell drawn as asked stores none');
+});
+
 test('a session stored with Hold ticked (before 2.30.2) is read back without it', () => {
   local.clear();
   tab.clear();

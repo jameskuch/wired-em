@@ -231,6 +231,29 @@ def test_wkt_scales_to_microns():
     assert rings[0][1].tolist() == pytest.approx([0.03, 0.0])
 
 
+def test_a_shape_of_two_outlines_is_logged_with_its_location(caplog):
+    """A MULTIPOLYGON's second outline would read as a cut-out of the first.  None
+    is known in any volume, so one is logged by its Location rather than read."""
+    from sbfsem.io.wkt import outline_parts, rings_in_volume_frame
+
+    two = "MULTIPOLYGON(((0 0, 4 0, 4 4, 0 4, 0 0)), ((10 0, 14 0, 14 4, 10 4, 10 0)))"
+    assert outline_parts(two) == 2
+    assert outline_parts("MULTIPOLYGON(((0 0, 4 0, 4 4, 0 4, 0 0)))") == 1
+    assert outline_parts("POLYGON((0 0, 4 0, 4 4, 0 4, 0 0), (1 1, 2 1, 2 2, 1 1))") == 1
+    assert outline_parts("CURVEPOLYGON((0 0, 4 0, 4 4, 0 0))") == 1
+    row = {"ID": 77, "Z": 12, "VolumeShape": {"Geometry": {"WellKnownText": two}}}
+    with caplog.at_level("WARNING", logger="sbfsem.io.wkt"):
+        rings, registered = rings_in_volume_frame(row, (7.5, 7.5, 90.0))
+    assert registered is True and len(rings) == 2
+    assert "Location 77 on section 12 is 2 separate outlines" in caplog.text
+    caplog.clear()
+    one = {"ID": 78, "Z": 12, "VolumeShape": {"Geometry": {"WellKnownText":
+                                                           "POLYGON((0 0, 4 0, 4 4, 0 0))"}}}
+    with caplog.at_level("WARNING", logger="sbfsem.io.wkt"):
+        rings_in_volume_frame(one, (7.5, 7.5, 90.0))
+    assert caplog.text == ""
+
+
 def test_wkt_empty_and_junk():
     assert parse_closed_curve(None) == []
     assert parse_closed_curve("") == []

@@ -9,7 +9,7 @@ import {
   isSelected, visibleRecords, setColor, setVisible, setSource, setRenderOptions,
   setDisplay, normalizeRender, normalizeDisplay, effectiveSignature, keyOf,
   DEFAULT_SYNAPSE_SIZE, typeSettings, hasTypeOverride, withTypeOverride,
-  DEFAULT_RENDER, PALETTE, dataKey,
+  DEFAULT_RENDER, PALETTE, dataKey, annotationsMark, savedFallback,
 } from './state.js';
 import { parseStructureSpec } from './ids.js';
 import {
@@ -24,11 +24,11 @@ import {
   meshCacheKey, dropWithPrefix, dropOtherCopies, MeshCache, DrawTokens, importKind, isTypingTarget,
   registrationChoiceDiffers, singleFlight, sameOptions, paneCountMessage,
   StatusHold, extrasWanted, startExtras, adoptExtras, sharedRequest, sameCamera,
-  extrasWeight, keptRequest, KEPT_EXTRAS_LIMIT,
+  extrasWeight, keptRequest, KEPT_EXTRAS_LIMIT, WORKSPACE_VERSION, workspaceProblem,
 } from './appcore.js';
 import { buildRenderForm } from './renderform.js';
 import {
-  LEVELS, LEVEL_OF, STEPS, STEP_KEYS, loadLevel, storeLevel, levelPlan, moreText, panelTitle,
+  LEVELS, LEVEL_OF, STEPS, STEP_KEYS, clampLevel, loadLevel, storeLevel, levelPlan, moreText, panelTitle,
   annotationNote, customRender, customText, rememberedFor, remember as rememberRender,
   forget as forgetRender, techniqueGroups,
 } from './renderpanel.js';
@@ -479,9 +479,11 @@ async function applyHistory(snap) {
             section_corrections: savedCorrection(entry.corrections), live_registration: entry.registration,
             manual_moves: movesBody(entry.manualMoves),
           });
+          const kept = savedFallback(entry, detail.summary);
           record = upsertNeuron(detail, {
-            render: entry.render, display: entry.display,
+            render: kept.render, display: entry.display,
           });
+          record.fallback = kept.fallback;
           record.corrections = savedCorrection(entry.corrections);
           record.correctionMode = entry.correctionMode;
           record.registration = entry.registration;
@@ -783,6 +785,8 @@ async function boot() {
     fitPixel: fitPixelForPane,
     // The pivot's label goes from under the pointer: its hover help with it.
     onPivotOff: () => hideHelp(),
+    // One level of options for both render panels.
+    level: { get: () => panelLevel, set: (n) => setPanelLevel(n) },
   });
   compare.setPaneCount(4);
   display = new DisplayPanel({
@@ -1178,9 +1182,12 @@ async function restoreSession(saved, { workspace = false } = {}) {
         // restore. Re-seed exactly those; a stored Hybrid or Closed-curve
         // choice (possibly hand-tuned) is the user's and is kept.
         // A technique the app no longer offers (2.57.0) loads as the one it is read as.
-        const retired = entry.render ? retiredNote(entry.render) : '';
+        // A cell drawn with other settings than it asked for keeps them while its
+        // annotations are the ones they drew (2.59.0).
+        const kept = savedFallback(entry, detail.summary);
+        const retired = kept.render ? retiredNote(kept.render) : '';
         if (retired) statusEl.textContent = `c${entry.id}: ${retired}`;
-        let render = entry.render && keptHybrid(normalizeRender(entry.render), detail.summary);
+        let render = kept.render && keptHybrid(normalizeRender(kept.render), detail.summary);
         const method = (render && render.method) || 'cylinder';
         if (method === 'cylinder' || method === 'curvemesh') {
           const seeded = renderForAnnotations(detail.summary, render);
@@ -1198,6 +1205,11 @@ async function restoreSession(saved, { workspace = false } = {}) {
         const record = upsertNeuron(detail, {
           render, display: entryDisplay,
         });
+        // Not when the settings were read another way just above.
+        if (kept.fallback && render
+            && effectiveSignature(render) === effectiveSignature(normalizeRender(kept.render))) {
+          record.fallback = kept.fallback;
+        }
         record.corrections = savedCorrection(entry.corrections);
         record.correctionMode = entry.correctionMode;
         record.registration = entry.registration;
@@ -2498,7 +2510,11 @@ async function fallBack(record, asked, failure, obtain, current, progress) {
     if (!got) return null;
     if (got.mesh.n_faces) {
       record.fallback = {
-        asked, failure, used: got.options, text: candidate.text, detail: candidate.detail,
+        // A cell already drawn with other settings still asks for its own.
+        asked: record.fallback?.asked ?? asked,
+        failure, used: got.options, text: candidate.text, detail: candidate.detail,
+        // Kept until these annotations change, across a save and reload too (2.59.0).
+        data: annotationsMark(record.summary),
       };
       record.renderFailure = null;
       noteFellBack(record);
@@ -2599,11 +2615,7 @@ function buildRenderPanel() {
     },
   });
   for (const button of $('rp-levels').querySelectorAll('[data-level-pick]')) {
-    button.addEventListener('click', () => {
-      panelLevel = Number(button.dataset.levelPick);
-      storeLevel(window.localStorage, panelLevel);
-      updateMethodControls();
-    });
+    button.addEventListener('click', () => setPanelLevel(Number(button.dataset.levelPick)));
   }
   renderDock = new RenderDock({
     panel: $('panel-render'),
@@ -2619,6 +2631,17 @@ function buildRenderPanel() {
       statusEl.className = 'status error';
     },
   });
+}
+
+/**
+ * How many options the render panels show: one level for the 3D render panel and
+ * Render compare's options panel (2.59.0), picked in either, kept in the browser.
+ */
+function setPanelLevel(level) {
+  panelLevel = clampLevel(level);
+  storeLevel(window.localStorage, panelLevel);
+  updateMethodControls();
+  compare?.levelChanged();
 }
 
 /**
@@ -3544,6 +3567,17 @@ function askSkeleton(record) {
   return askKept(record, 'skeleton', () => api.skeleton(record.source, record.id));
 }
 
+/**
+ * One synapse type's markers at a size and shape, kept or asked for (`askKept`).  They
+ * were asked for again on every redraw of the cell before 2.60.0: a color, an opacity or
+ * another layer's toggle waited on the server for markers the tab already had.
+ */
+function askSynapseMesh(record, type, opts) {
+  const flat = flatParams(record.source);
+  const name = `synapses|${type}|${opts.radius_um}|${opts.shape}|${JSON.stringify(flat)}`;
+  return askKept(record, name, () => api.synapseMesh(record.source, record.id, type, { ...opts, flat }));
+}
+
 /** The annotation wireframe's request, from a cell's display settings. */
 function annoWireParams(display) {
   return {
@@ -3755,9 +3789,7 @@ async function refreshExtras(record, { early = null } = {}) {
         return {
           type: entry.local_name,
           mesh: t.show
-            ? await api.synapseMesh(record.source, record.id, entry.local_name, {
-              radius_um: t.size, shape: t.shape, flat: flatParams(record.source),
-            })
+            ? await askSynapseMesh(record, entry.local_name, { radius_um: t.size, shape: t.shape })
             : null,
           // The Viking color for the type, unless overridden.
           color: t.color || SYNAPSE_COLORS[entry.local_name] || rgbCss(entry.color),
@@ -9808,7 +9840,7 @@ function currentDocument() {
   // cells instead of jumping to a stored camera.
   if (!$('save-camera').checked) snap.camera = null;
   // Not Hold: it is the page's, and opened elsewhere it left new cells off screen.
-  return { kind: 'sbfsem-workspace', version: 1, ...session.withoutPageState(snap) };
+  return { kind: 'sbfsem-workspace', version: WORKSPACE_VERSION, ...session.withoutPageState(snap) };
 }
 
 function describeDocument() {
@@ -10108,8 +10140,9 @@ function emptyRow(text) {
 async function openWorkspace(doc, label) {
   // Looked at before anything is torn down: a file that is not a workspace
   // (or a document damaged on the server) must leave what is on screen alone.
-  if (!isWorkspace(doc)) {
-    fail(new Error(`${label} is not a workspace document (it has no list of cells)`));
+  const problem = workspaceProblem(doc);
+  if (problem) {
+    fail(new Error(`${label} ${problem}`));
     return;
   }
   const replaced = [...state.neurons.values()];
@@ -10126,12 +10159,6 @@ async function openWorkspace(doc, label) {
   await restoreSession(session.withoutPageState(doc), { workspace: true });
   statusEl.textContent = `Opened ${label}`;
   statusEl.className = 'status';
-}
-
-/** A workspace document, as far as restoring one needs: a list of cell entries. */
-function isWorkspace(doc) {
-  return !!doc && typeof doc === 'object' && Array.isArray(doc.neurons)
-    && doc.neurons.every((n) => n && typeof n === 'object');
 }
 
 // Once at a time: Enter or a double click on Open, while the document is being

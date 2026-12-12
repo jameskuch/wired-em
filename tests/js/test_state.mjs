@@ -82,6 +82,37 @@ test('a cell drawn with other settings keeps them until its annotations change',
   assert.equal(restored.fallback, null);
 });
 
+test('a saved fallback comes back while the annotations are the ones it drew (2.59.0+)', () => {
+  const asked = S.normalizeRender({ method: 'cylinder', pathway: 'original' });
+  const used = S.normalizeRender({ method: 'closedcurve', pathway: 'original', pixel_size_um: 0.25 });
+  const summary = detail(1, { n_nodes: 40 }).summary;
+  const fallback = {
+    asked, used, text: 'Closed curve volume', detail: '', failure: { kind: 'empty', detail: '' },
+    data: S.annotationsMark(summary),
+  };
+  // The same annotations: the settings drawn, and the fallback with them.
+  const same = S.savedFallback({ render: used, fallback }, summary);
+  assert.equal(same.render, used);
+  assert.equal(same.fallback, fallback);
+  // A save from before the render was kept separately (no render field) still draws.
+  assert.equal(S.savedFallback({ fallback }, summary).render, used);
+  // Annotations changed since the save: what the cell asked for, to be built again.
+  const grown = S.savedFallback({ render: used, fallback }, detail(1, { n_nodes: 41 }).summary);
+  assert.equal(grown.render, asked);
+  assert.equal(grown.fallback, null);
+  const edited = S.savedFallback({ render: used, fallback },
+    detail(1, { n_nodes: 40, data_stamp: '2026-12-12T09:00:00Z' }).summary);
+  assert.equal(edited.render, asked);
+  // A session saved before 2.59.0, or a cell drawn as asked: its render, no fallback.
+  assert.deepEqual(S.savedFallback({ render: used }, summary), { render: used, fallback: null });
+  assert.deepEqual(S.savedFallback({ render: used, fallback: { text: 'x' } }, summary),
+    { render: used, fallback: null }, 'a damaged fallback is let go of');
+  assert.deepEqual(S.savedFallback(undefined, summary), { render: undefined, fallback: null });
+  // The mark upsertNeuron keeps a fallback by is the same one.
+  assert.equal(S.annotationsMark(summary), S.annotationsMark({ ...summary, label: 'renamed' }));
+  assert.notEqual(S.annotationsMark(summary), S.annotationsMark({ ...summary, n_nodes: 39 }));
+});
+
 test('a re-fetch with select: false keeps a ticked cell ticked', () => {
   reset();
   const a = S.upsertNeuron(detail(1));

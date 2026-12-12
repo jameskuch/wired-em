@@ -139,7 +139,8 @@ class El {
   removeEventListener() {}
   fire(type, event = {}) { for (const fn of this.listeners.get(type) || []) fn(event); }
   click() { this.fire('click'); }
-  get options() { return this.children.filter((c) => c.tagName === 'option'); }
+  /** As a <select>: every option, those inside an <optgroup> too. */
+  get options() { return this.find((c) => c.tagName === 'option'); }
   querySelector(sel) {
     const want = sel.replace(/^[.#]/, '');
     const tag = /^[a-z]+$/.test(sel);
@@ -290,7 +291,7 @@ for (const name of ['compare.js', 'comparelayers.js', 'api.js', 'jobcard.js', 'l
   'shifts.js', 'shiftlayer.js', 'shiftpanel.js', 'shiftlegend.js', 'fatlines.js', 'renderoptions.js',
   'render-schema.js', 'compareoptions.js', 'renderform.js', 'renderestimate.js', 'regstatus.js',
   'renderconflicts.js', 'renderfallback.js', 'conflictpanel.js', 'viewcube.js', 'settings.js', 'damaged.js',
-  'registrations.js', 'pivot.js']) {
+  'registrations.js', 'pivot.js', 'renderpanel.js']) {
   let text = fs.readFileSync(path.join(jsDir, name), 'utf8');
   text = text.replace("'./render3d.js'", "'./render3d_stub.js'");
   fs.writeFileSync(path.join(tmp, name), text);
@@ -300,6 +301,8 @@ const mod = (name) => import(pathToFileURL(path.join(tmp, name)).href);
 const { CompareView, MESH_OPTION_KEYS } = await mod('compare.js');
 const ro = await mod('renderoptions.js');
 const co = await mod('compareoptions.js');
+const schema = await mod('render-schema.js');
+const rp = await mod('renderpanel.js');
 const { JobCard } = await mod('jobcard.js');
 const { POLL_TIMING } = await mod('api.js');
 const { state, DEFAULT_RENDER } = await mod('state.js');
@@ -1049,6 +1052,13 @@ test('every pane lists the shared presets, then Custom and Difference; MeshLab f
     const listed = paneSelect(view, i).options.map((o) => o.value);
     assert.deepEqual(listed, [...ids, 'custom', 'diff']);
     assert.ok(ro.RENDER_RETIRED.every((p) => !listed.includes(p.id)), 'no retired technique is offered');
+    // Grouped by family as the 3D render's pickers group them (2.59.0); Custom and Difference after.
+    const groups = paneSelect(view, i).children.filter((c) => c.tagName === 'optgroup');
+    assert.deepEqual(groups.map((g) => g.label), ['Smooth', 'Held to the annotations', 'MATLAB']);
+    assert.deepEqual(groups.map((g) => g.children.map((o) => o.value)),
+      [['voxel2'], ['poisson', 'closedcurve', 'hybrid'], ['original', 'tube']]);
+    assert.deepEqual(paneSelect(view, i).children.filter((c) => c.tagName === 'option').map((o) => o.value),
+      ['custom', 'diff']);
   }
   assert.ok(paneSelect(view, 0).options.every((o) => !o.disabled));
   caps.meshlabOff = true;
@@ -1272,14 +1282,18 @@ function makeOptionsView(count = 4, extra = {}) {
   parent.append(grid, summary, panel);
   const statuses = [];
   const main = { ...ro.DEFAULT_RENDER, method: 'hybrid', pathway: 'voxel2', tie_um: 5, voxel2_um: 0.09 };
+  // The 3D render panel's level: Expert unless a case asks for another, so the cases on
+  // which controls a technique shows see every one (the levels have their own cases).
+  const levelBox = { value: 3, sets: [] };
   const view = new CompareView(grid, {
     onStatus: (message, kind) => statuses.push([message, kind]),
     mainSettings: () => { calls.mainReads += 1; return main; },
     sendToMain: (options, name) => calls.sent.push([options, name]),
+    level: { get: () => levelBox.value, set: (n) => { levelBox.sets.push(n); levelBox.value = n; } },
     ...extra,
   });
   view.setPaneCount(count);
-  return { view, grid, panel, statuses, calls, main };
+  return { view, grid, panel, statuses, calls, main, levelBox };
 }
 const form = (view) => view.optionsPanel.form;
 const control = (view, key) => form(view).control(key);
@@ -1331,13 +1345,18 @@ test('the arrow opens the focused pane\'s options; another header moves the pane
   assert.equal(panel.hidden, true);
 });
 
-test('the panel has the same controls as the 3D render, minus Clip IPL', () => {
-  const { view } = makeOptionsView(2);
+test('the panel has the same controls as the 3D render, minus Clip IPL, in its order', () => {
+  const { view, panel } = makeOptionsView(2);
   view.panes[0].optsButton.click();
   const keys = ro.RENDER_FIELDS.filter((f) => f.ui && f.scope === 'geometry').map((f) => f.key);
-  // The 3D render panel's slots, its row and its More menu, are the same controls but Clip IPL.
-  const slotted = [...ro.RENDER_SLOTS.strip, ...ro.RENDER_SLOTS.more].filter((k) => k !== 'clip_ipl');
-  assert.deepEqual([...keys].sort(), [...slotted].sort());
+  // The 3D render panel's steps, in order, are the same controls but Clip IPL (2.59.0).
+  const layout = Object.values(schema.RENDER_LAYOUT).flat().map(([k]) => k).filter((k) => k !== 'clip_ipl');
+  assert.deepEqual([...co.PANE_KEYS], layout);
+  assert.deepEqual([...keys].sort(), [...co.PANE_KEYS].sort());
+  // In the strip in that order, and none in the More menu (which holds the bridges only).
+  const inStrip = panel.children.filter((c) => c.dataset?.key).map((c) => c.dataset.key);
+  assert.deepEqual(inStrip, [...co.PANE_KEYS]);
+  assert.equal(view.optionsPanel.menu.find((c) => c.dataset?.key).length, 0);
   for (const key of keys) assert.ok(control(view, key), `${key} has a control`);
   assert.equal(control(view, 'clip_ipl'), null);
   // A knob the schema gives no control (2.57.0: the retired techniques' own) has none here either.
@@ -1432,6 +1451,83 @@ test('which controls show follows the pane\'s technique, as in the 3D render', (
         .filter((k) => control(view, k) && !ro.FIELD_BY_KEY[k].carried), `${method}/${pathway}`);
     }
   }
+});
+
+test('the panel shows as many options as the 3D render panel\'s level, and its buttons set that level', () => {
+  const { view, levelBox } = makeOptionsView(2);
+  levelBox.value = 0;
+  view.panes[0].optsButton.click();
+  const opts = view.panes[0].layers[0].config.options;
+  const defaults = ro.techniqueDefaults(opts.method, opts.pathway);
+  const plan = (level) => rp.levelPlan(opts, level, defaults, {}, new Set(co.PANE_KEYS));
+  const expected = (level) => co.PANE_KEYS.filter((k) => plan(level).fields[k].shown);
+  const shownKeys = () => co.PANE_KEYS.filter((k) => !label(view, k).hidden);
+  // Simple: Voxel remesh's Detail µm, Passes and Envelope σ, as in the 3D render panel.
+  assert.deepEqual(shownKeys(), ['voxel2_um', 'smooth_iterations', 'voxel_smooth_um']);
+  assert.deepEqual(shownKeys(), expected(0));
+  // What the levels above would add, as the 3D render panel's foot says it, less Clip IPL
+  // (which a pane does not offer).
+  const note = view.optionsPanel.moreNote;
+  assert.equal(note.hidden, false);
+  assert.equal(note.textContent, rp.moreText(plan(0).more, 0));
+  assert.equal(plan(0).more[1], rp.levelPlan(opts, 0, defaults).more[1] - 1);
+  // Its own buttons: Simple is checked; Expert sets the shared level and shows the rest.
+  const buttons = view.optionsPanel.levels.children;
+  assert.deepEqual(buttons.map((b) => b.textContent), ['Simple', 'Standard', 'Advanced', 'Expert']);
+  assert.deepEqual(buttons.map((b) => b.attrs.get('aria-checked')), ['true', 'false', 'false', 'false']);
+  buttons[3].click();
+  assert.deepEqual(levelBox.sets, [3]);
+  assert.deepEqual(shownKeys(), expected(3));
+  assert.equal(buttons[3].attrs.get('aria-checked'), 'true');
+  assert.equal(note.hidden, true, 'nothing more above Expert');
+  // The 3D render panel's buttons change it as well: the app tells the view.
+  levelBox.value = 1;
+  view.levelChanged();
+  assert.deepEqual(shownKeys(), expected(1));
+  assert.equal(buttons[1].attrs.get('aria-checked'), 'true');
+  // Without a level from the app the panel keeps one of its own, Simple to start.
+  const lone = makeView(1, { panel: new El('div') }).view;
+  lone.panes[0].optsButton.click();
+  assert.equal(lone.optionsPanel.levels.children[0].attrs.get('aria-checked'), 'true');
+});
+
+test('a setting away from its technique\'s default shows at any level, tagged with the level that holds it', () => {
+  const { view, levelBox } = makeOptionsView(2);
+  levelBox.value = 0;
+  view.panes[0].optsButton.click();
+  const layer = view.panes[0].layers[0];
+  assert.equal(label(view, 'tube_depth_um').hidden, true, 'Tube depth is an Advanced option');
+  layer.config.options = co.paneOptions({ ...layer.config.options, tube_depth_um: 0.66 });
+  view._syncOptions();
+  const tag = label(view, 'tube_depth_um');
+  assert.equal(tag.hidden, false);
+  assert.equal(tag.classList.contains('raised'), true);
+  assert.equal(tag.dataset.levelName, 'Advanced');
+  // At its own level it is simply shown.
+  levelBox.value = 2;
+  view.levelChanged();
+  assert.equal(tag.hidden, false);
+  assert.equal(tag.classList.contains('raised'), false);
+});
+
+test('Hybrid follows the cell as in the 3D render: a vessel\'s discs as tubes, any other cell the one field', async () => {
+  resetServer();
+  const { view } = makeView(2);
+  setTech(view, 0, 'hybrid');
+  assert.equal(view.panes[0].layers[0].config.options.pathway, 'voxel2');
+  await view.build(curveRecord(3));
+  const layer = view.panes[0].layers[0];
+  assert.equal(layer.config.options.pathway, 'adaptive_taubin');
+  assert.equal(layer.config.tech, 'hybrid', 'still Hybrid by name');
+  assert.equal(meshJobs().map((c) => c[2]).find((q) => q.method === 'hybrid').pathway, 'adaptive_taubin');
+  // Picking Hybrid with the vessel compared seeds it at once.
+  setTech(view, 1, 'hybrid');
+  assert.equal(view.panes[1].layers[0].config.options.pathway, 'adaptive_taubin');
+  // The next cell is not a vessel: the one field again.
+  setLoaded('i:1', 2);
+  await view.build({ ...curveRecord(1), loadGen: 2 });
+  assert.equal(layer.config.options.pathway, 'voxel2');
+  assert.equal(layer.config.tech, 'hybrid');
 });
 
 test('the MeshLab control and the technique that needs it are disabled together, with the reason, where the server lacks it', () => {

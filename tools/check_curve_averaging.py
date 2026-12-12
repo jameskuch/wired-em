@@ -145,6 +145,14 @@ def compare(c: Chrome, r: Report, ctx):
         if (!arrow) return false; arrow.click(); return true; })()""")
     r.check('a technique pane has an options arrow', bool(opened))
     c.wait_for("!document.getElementById('panel-compare-options').hidden", 10)
+    # What the technique shows is the question, not what a level holds back: Expert, from the
+    # pane's own level buttons, one level with the 3D render panel's (2.59.0).
+    js(c, "document.querySelector('#panel-compare-options [data-level-pick=\"3\"]').click()")
+    c.settle(1)
+    r.check('the pane\'s Expert button sets the level both panels show',
+            js(c, "[localStorage.getItem('sbfsem:render-level'), "
+                  "document.querySelector('#rp-levels [data-level-pick=\"3\"]').getAttribute('aria-checked')]")
+            == ['3', 'true'])
     panel = js(c, """(() => { const p = document.getElementById('panel-compare-options');
         const out = {};
         for (const key of ['curve_avg_discs', 'curve_avg_paths']) {

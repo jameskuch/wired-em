@@ -1245,8 +1245,11 @@ as I set it** builds the cell with its own settings once, which then fail and ar
 marked as below. The cell's row shows `auto`, its hover saying the same, and the
 render panel shows what the cell is drawn with. The cell keeps these settings until
 its annotations change in Viking: loaded or refreshed with new data, it is built as
-asked again (and falls back again if that still fails). Applying settings to it asks
-anew. Only when nothing draws it does the banner say so: *no technique could build a
+asked again (and falls back again if that still fails). A reload, a restored session,
+an opened workspace and Undo keep them too, with the `auto` mark, the reason and the
+settings it asked for (since 2.60.0; before, a reload kept the settings it was drawn
+with as though it had asked for them); restored after its annotations changed, it is
+built as asked. Applying settings to it asks anew. Only when nothing draws it does the banner say so: *no technique could build a
 surface from c62511 (1 annotation, no links); load it again (↻) once more of it is
 traced*. A failure that is not the settings' (the network, a restart) is never
 answered with other settings; the banner says to try again. Render compare builds its
@@ -3306,15 +3309,29 @@ panel and puts focus back on that arrow. Tabbing through the panes' headers does
 not move the panel: only a click, picking a technique in a header, or an arrow
 does.
 
-- **The controls shown are the ones the pane's technique uses**, exactly as in
-  the 3D render: Pathway's own knobs appear with it, Outline detail with Closed
-  curve and Hybrid (and Smooth discs and Smooth outlines with Closed curve, Smooth outlines alone
-  with Hybrid), Passes and Decimate are grayed (with the reason in their
-  help) where the method ignores them. Everything the 3D render's **More ▾**
-  has about the surface — MeshLab and its knob, Order, Wrap's Reject σ and
-  Refits — is in the panel's **More ▾**. **Clip IPL** is not: it cuts the mesh
-  after it is built and is applied only by the 3D render, so a pane never has
-  one (and the 3D render's own clip is never carried into a pane).
+- **The controls shown are the ones the pane's technique uses, at the 3D render
+  panel's level, in its order** (since 2.59.0): Simple, Standard, Advanced and
+  Expert are buttons at the left of the panel, and they are one setting with the
+  3D render panel's, so picking a level in either changes both. At Simple a
+  Voxel remesh layer shows Detail µm, Passes and Envelope σ; a setting away from
+  its technique's default shows at any level, tagged with the level that holds
+  it; the note after the controls says what the levels above would add (*5 more
+  at Standard, 4 at Advanced, 1 at Expert*), less Clip IPL. The controls follow
+  the 3D render panel's steps (Detail and fit, Connection, Triangles and
+  finishing), and a technique's own appear with it, as there: Outline detail with
+  Closed curve and Hybrid (and Smooth discs and Smooth outlines with Closed curve,
+  Smooth outlines alone with Hybrid), Passes and Decimate grayed (with the reason
+  in their help, from Advanced up) where the method ignores them. The panel's
+  **More ▾** holds the bridges only (until 2.59.0 it also held Finish, Order and
+  the bridges' reaches, which are now in the row at their levels). **Clip IPL**
+  is not here: it cuts the mesh after it is built and is applied only by the 3D
+  render, so a pane never has one (and the 3D render's own clip is never carried
+  into a pane).
+- **The technique list is the 3D render's**, grouped the same way (Smooth, Held
+  to the annotations, MATLAB), then Custom… and Difference. A Hybrid layer is
+  built as the 3D render builds Hybrid for the compared cell: the one field, but a
+  blood vessel's discs as Adaptive ring + Taubin tubes (seconds, where the field
+  takes minutes); it is Hybrid by name either way.
 - **Typing never rebuilds anything.** The layer's chip says *out of date*, the
   status line says to press Compare, and Compare rebuilds only the layers that
   are. What you type is kept inside the range the server accepts and shown back
@@ -3877,7 +3894,9 @@ existing document fills in its name and the button becomes **Overwrite**.
 **Open…** browses folders and documents — sizes, dates, per-document delete —
 and selecting a document shows what is inside it (cells, volume, save time,
 whether a viewport was captured) before you commit. Opening replaces whatever
-is on screen.
+is on screen. A document saved by a newer version of the site than the page you
+have open is not opened (since 2.60.0): the banner says so and asks you to reload
+the page, and the cells on screen stay.
 
 The annotations themselves are *not* copied. They are already on the server's
 cache, and a workspace records the volume and id, so a saved file is a couple

@@ -343,7 +343,7 @@ function writeOne(b, o) {
  * is not read, so it comes back as its default.
  *
  * `slots` says which options go in which mount, in order: the schema's
- * PANEL_SLOTS (a row and a More menu, Render compare's panes) by default, or its
+ * PANEL_SLOTS (a row and a More menu: no panel builds from it since 2.59.0) by default, or its
  * PANEL_LAYOUT steps (renderpanel.js STEP_KEYS, the 3D render's panel).
  */
 export function buildRenderForm({

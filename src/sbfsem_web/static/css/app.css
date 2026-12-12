@@ -1369,6 +1369,13 @@ table.rep-matrix tbody tr:hover { background: none; }
 #panel-compare-options .field input[type="number"] { width: 54px; }
 #panel-compare-options .field input[type="range"] { flex: none; width: 70px; }
 #panel-compare-options [data-key="reduce_fraction"] output { min-width: 38px; }
+/* A Face cap reads in full: 1000000 is seven digits (the 3D render panel's too, below). */
+#panel-compare-options [data-key$="_faces"] input[type="number"] { width: 86px; }
+/* The 3D render panel's level buttons (2.59.0), as compact as the strip's other buttons;
+   the note after the options says what the levels above would add. */
+#panel-compare-options .compare-levels { padding: 0; }
+#panel-compare-options .compare-levels button { flex: none; font-size: 11px; padding: 2px 7px; }
+.compare-opts-more { flex: none; font-size: 11px; white-space: nowrap; }
 /* Inside the More menu the clip field reads as a normal row. */
 .menu-pop .field { display: flex; gap: 6px; font-size: 12px; padding: 2px 4px; }
 .menu-pop .field input[type="number"] { width: 60px; }
@@ -2766,12 +2773,14 @@ select[aria-expanded="true"] { border-color: var(--accent); }
 }
 .render-panel .field select { flex: 0 1 auto; min-width: 0; max-width: 62%; width: auto; }
 .render-panel .field input[type="number"] { flex: none; width: 66px; min-width: 0; }
+.render-panel .field[data-key$="_faces"] input[type="number"] { width: 86px; }
 .render-panel .field input[type="range"] { flex: 1 1 80px; min-width: 60px; max-width: 140px; }
 .render-panel .field input[type="checkbox"] { flex: none; min-width: 0; margin-left: auto; }
 .render-panel .rp-technique select { flex: 1; max-width: none; }
 /* Shown at a level below its own because it is set away from the technique's
    default (renderpanel.js levelPlan): the level that holds it, as a tag. */
-.render-panel .field.raised::after {
+.render-panel .field.raised::after,
+#panel-compare-options .field.raised::after {
   content: attr(data-level-name); order: -1; flex: none;
   font-size: 9.5px; letter-spacing: 0.04em; text-transform: uppercase;
   color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);

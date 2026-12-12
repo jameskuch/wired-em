@@ -141,6 +141,8 @@ export function snapshot(state, renderer, ui = {}) {
       correctionMode: r.correctionMode,
       registration: r.registration,
       ...(r.manualMoves && Object.keys(r.manualMoves).length ? { manualMoves: r.manualMoves } : {}),
+      // Drawn with other settings than it asked for, and why (2.59.0; state.js savedFallback).
+      ...(r.fallback ? { fallback: r.fallback } : {}),
     })),
     camera: renderer ? renderer.cameraState() : null,
     ui,

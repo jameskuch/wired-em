@@ -156,6 +156,10 @@ own, and a slow build is held back by a gate on ``api.mesh`` rather than waited 
   with and the skeleton depth tested, so where the surface covers it a click names the surface; ticked, the skeleton
   is drawn over the surface, a click there names it, and the setting is saved with the tab's session; Undo unticks
   it and the skeleton is hidden again.
+* ``auditbugs`` -- three of the render audit's bugs (2.60.0), on c943: a cell whose first build answers empty is
+  drawn with other settings and marked auto, and after a reload and Restore it still is, with the settings it asked
+  for kept; Show synapses asks for each shown type once, and the skeleton shown and hidden draws the markers again
+  without asking; Import of a workspace from a newer build is refused with a reason and the cell stays.
 * ``narrow`` -- an annotation selected on a narrow window (Inferior Monkey c1178, Location 1557441): at 480 and
   768 px, light and dark, the page does not scroll sideways (106 and 124 px did in 2.23.0, 2026-10-20), the readout
   keeps to its column, wrapping the cell and its µm and the Location ID and its volume onto lines of their own, the
@@ -4579,6 +4583,84 @@ def skelthrough(c: Chrome, r: Report, ctx):
             undone and js(c, depth) == 'tested', (undone, js(c, depth)))
 
 
+def auditbugs(c: Chrome, r: Report, ctx):
+    """2.60.0: a cell drawn with other settings keeps them, and the mark, across a reload; a synapse
+    type's markers are fetched once, not on every redraw; Open refuses a workspace from a newer build."""
+    r.start('auditbugs: a fallback across a reload, synapse markers kept, a newer workspace refused')
+    R = 'window.sbfsem.renderer'
+    boot(c, ctx.url)
+    _dismiss_offer(c)
+    # The cell's first build answers empty here, so it is drawn with the next settings that draw it.
+    js(c, """(() => { const api = window.sbfsem.api; const before = api.mesh; window.__emptyOnce = 1;
+        api.mesh = async (s, id, o, e) => { if (window.__emptyOnce > 0) { window.__emptyOnce -= 1;
+          return { n_faces: 0, n_vertices: 0, vertices: new Float32Array(0), faces: new Uint32Array(0) }; }
+          return before(s, id, o, e); }; })()""")
+    key = load(c, ctx.cell)
+    k = json.dumps(key)
+    fell = f"""(() => {{ const r = {STATE}.neurons.get({k}); const f = r && r.fallback;
+        return f ? {{ text: f.text, asked: f.asked.method + '/' + f.asked.pathway, data: f.data,
+                     drawn: r.render.method + '/' + r.render.pathway }} : null; }})()"""
+    mark = f"!!{row(key, '.fallback-mark')}"
+    first = js(c, fell)
+    r.check('a build answered empty: the cell is drawn with other settings and marked auto',
+            bool(first) and js(c, mark) is True, (first, js(c, mark)))
+    saved = c.wait_for("""Object.keys(localStorage).filter((k) => k.startsWith('sbfsem.session'))
+        .some((k) => localStorage.getItem(k).includes('"fallback":{'))""", 5)
+    r.check("the tab's session is saved with what it fell back from", bool(saved))
+    boot(c, ctx.url, keep=True)
+    c.wait_for("!document.getElementById('restore-banner').hidden", 30)
+    js(c, "document.getElementById('restore-yes').click()")
+    c.wait_for(f'{R}.meshes.has({k})', 240)
+    c.settle(2)
+    back = js(c, fell)
+    r.check('after a reload and Restore it is still drawn with them, marked auto, and asks for its own',
+            bool(first) and back == first and js(c, mark) is True, (back, first))
+
+    # Synapse markers: a redraw for another layer used to ask for every shown type again.
+    count = 'window.__synapseAsks'
+    js(c, """(() => { const api = window.sbfsem.api; window.__synapseAsks = 0; const before = api.synapseMesh;
+        api.synapseMesh = (...a) => { window.__synapseAsks += 1; return before(...a); }; })()""")
+    has = js(c, f'{STATE}.neurons.get({k}).synapseCounts.length')
+    chev = c.center(f'.neuron-item[data-key="{key}"] .chev')
+    c.click(chev[0], chev[1])
+    c.wait_for("!!document.querySelector('.cell-panel')", 10)
+
+    def tick(name: str, label: str, on: bool) -> None:
+        js(c, """(() => { document.querySelectorAll('.cell-panel .section-head[aria-expanded="false"]')
+            .forEach((e) => e.click());
+            const s = [...document.querySelectorAll('.cell-panel .cell-section')]
+              .find((x) => x.querySelector('.sec-name').textContent === %s);
+            const l = s && [...s.querySelectorAll('label')].find((x) => x.textContent.trim() === %s);
+            const b = l && l.querySelector('input'); if (b && b.checked !== %s) b.click(); })()"""
+           % (json.dumps(name), json.dumps(label), 'true' if on else 'false'))
+
+    tick('Synapses', 'Show synapses', True)
+    shown = c.wait_for(f'{R}.synapses.has({k})', 60)
+    c.settle(2)
+    asked = js(c, count)
+    r.check('Show synapses asks for each shown type once', bool(has) and shown and asked >= 1,
+            (has, asked))
+    tick('Skeleton', 'Show skeleton', True)
+    c.wait_for(f'{R}.skeletons.has({k})', 60)
+    c.settle(2)
+    tick('Skeleton', 'Show skeleton', False)
+    c.wait_for(f'!{R}.skeletons.has({k})', 30)
+    c.settle(2)
+    again = js(c, count)
+    r.check('the skeleton shown and hidden draws the markers again without asking for them',
+            again == asked, f'{asked} asks, then {again}')
+
+    # Open: a workspace from a newer build is refused, and the cells on screen stay.
+    js(c, """(() => { const input = document.getElementById('import-file'); const dt = new DataTransfer();
+        const doc = { kind: 'sbfsem-workspace', version: 99, schema: 1, neurons: [] };
+        dt.items.add(new File([JSON.stringify(doc)], 'newer.json', { type: 'application/json' }));
+        input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true })); })()""")
+    said = c.wait_for("document.body.innerText.includes('newer version of this site')", 10)
+    r.check('a workspace from a newer build is refused with a reason, and the cell stays',
+            bool(said) and js(c, f'{STATE}.neurons.has({k}) && {R}.meshes.has({k})') is True,
+            js(c, "document.body.innerText.match(/newer.json[^\\n]*/)?.[0] ?? null"))
+
+
 def flatten(c: Chrome, r: Report, ctx):
     r.start('flatten: Display → Flatten IPL 1:1 draws a cell on IPL depth, and gives it back')
     R = 'window.sbfsem.renderer'
@@ -5552,6 +5634,7 @@ SECTIONS = {
     'download': download,
     'flatten': flatten,
     'skelthrough': skelthrough,
+    'auditbugs': auditbugs,
     'narrow': narrow,
     'find': find,
     'registrations': registrations,
