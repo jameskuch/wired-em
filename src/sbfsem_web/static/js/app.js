@@ -22,11 +22,17 @@ import {
 } from './vikingclient.js';
 import {
   meshCacheKey, dropWithPrefix, dropOtherCopies, MeshCache, DrawTokens, importKind, isTypingTarget,
-  registrationChoiceDiffers, helpLayouts, pickHelpLayout, singleFlight, sameOptions, paneCountMessage,
+  registrationChoiceDiffers, singleFlight, sameOptions, paneCountMessage,
   StatusHold, extrasWanted, startExtras, adoptExtras, sharedRequest, sameCamera,
   extrasWeight, keptRequest, KEPT_EXTRAS_LIMIT,
 } from './appcore.js';
 import { buildRenderForm } from './renderform.js';
+import {
+  LEVELS, LEVEL_OF, STEPS, STEP_KEYS, loadLevel, storeLevel, levelPlan, moreText, panelTitle,
+  annotationNote, customRender, customText, rememberedFor, remember as rememberRender,
+  forget as forgetRender, techniqueGroups,
+} from './renderpanel.js';
+import { RenderDock } from './renderdock.js';
 import {
   TECH_KNOBS, loadTechDefaults, storeTechDefaults, techKey, techniqueDefaults,
   curvePixelFor, CURVE_METHODS, curvePixelSeed, estimateBuildSeconds,
@@ -88,9 +94,8 @@ import { MoveController } from './movecontrol.js';
 import { movesBody } from './manualmoves.js';
 import { applied as visualizationLook, normalizeScene } from './visualizations.js';
 import { dismissApplyAll, visualizationItems, visualizationSelect } from './vismenu.js';
-import { buildFigure } from './helpfigures.js';
+import { bindHelp, hideHelp, setHelp } from './helphover.js';
 import { ENDED as PIVOT_ENDED, pivotAtPointer } from './pivot.js';
-import { buildMovie, loadMovies, movieFor, movieManifest } from './helpmovies.js';
 import { DAMAGED_COLOR, damagedText } from './damaged.js';
 import {
   MODE_LABELS, REG_FIGURES, REG_HELP, correctionChip, correctionForCell, correctionSetting, transformsChip,
@@ -105,7 +110,11 @@ import {
   writeChoices,
 } from './volumedisplay.js';
 
-const $ = (id) => document.getElementById(id);
+// The render options can sit in a window of their own (renderdock.js), their
+// elements moved there: an id not in the page is looked for in that window.
+// Declared here, before anything can look an id up.
+let renderDock = null;
+const $ = (id) => document.getElementById(id) ?? renderDock?.doc().getElementById(id) ?? null;
 const statusEl = $('status');
 // What a Closed curve or Hybrid build would cost, as the server estimates it
 // before building: the cost chip reads it, and every build of an outline method
@@ -1451,6 +1460,9 @@ function bindEvents() {
   fillTechniques();
   $('quick-technique').addEventListener('change', () => applyQuickTechnique());
 
+  $('rp-technique').addEventListener('change', () => applyPanelTechnique());
+  $('rp-remember').addEventListener('click', () => rememberRenders(selectedRecords()));
+  $('rp-reset').addEventListener('click', () => resetRenders(selectedRecords()));
   $('apply-selected').addEventListener('click',
     () => applyRenderTo(selectedRecords()));
   $('apply-all').addEventListener('click',
@@ -1465,31 +1477,38 @@ function bindEvents() {
   $('clear-startup-render').addEventListener('click', clearStartupRender);
   $('attach-render').addEventListener('click', () => attachRenderTo(selectedRecords()));
   $('detach-render').addEventListener('click', () => detachRenderFrom(selectedRecords()));
-  // The Defaults menu: opens on its button, closes after any choice or on a
-  // click anywhere else, so it behaves like a native dropdown.
+  // The More menu: opens on its button, closes after any choice or on a click
+  // anywhere else, so it behaves like a native dropdown -- in whichever window
+  // the render options are (renderdock.js).
   const defaultsMenu = $('defaults-menu');
-  const setMenuOpen = (open) => {
-    if (open) {
-      // Anchored above the button, right edges aligned. Fixed positioning,
-      // because the strip is a scroll container that would clip the popup.
-      const anchor = $('defaults-menu-btn').getBoundingClientRect();
-      defaultsMenu.style.right = `${window.innerWidth - anchor.right}px`;
-      defaultsMenu.style.bottom = `${window.innerHeight - anchor.top + 4}px`;
-    }
-    defaultsMenu.hidden = !open;
-    $('defaults-menu-btn').setAttribute('aria-expanded', String(open));
+  const menuButton = $('defaults-menu-btn');
+  const outside = (e) => {
+    if (!defaultsMenu.contains(e.target) && !menuButton.contains(e.target)) setMenuOpen(false);
   };
-  $('defaults-menu-btn').addEventListener('click', (e) => {
+  let menuDoc = null;
+  const setMenuOpen = (open) => {
+    menuDoc?.removeEventListener('pointerdown', outside, true);
+    menuDoc = null;
+    defaultsMenu.hidden = !open;
+    menuButton.setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    // Above the button, inside the window. Fixed positioning, because the panel
+    // scrolls and would clip a popup inside it.
+    const view = defaultsMenu.ownerDocument.defaultView;
+    const anchor = menuButton.getBoundingClientRect();
+    const width = defaultsMenu.getBoundingClientRect().width;
+    defaultsMenu.style.right = '';
+    defaultsMenu.style.left = `${Math.max(4, Math.min(anchor.left, view.innerWidth - width - 4))}px`;
+    defaultsMenu.style.bottom = `${view.innerHeight - anchor.top + 4}px`;
+    menuDoc = defaultsMenu.ownerDocument;
+    menuDoc.addEventListener('pointerdown', outside, true);
+  };
+  menuButton.addEventListener('click', (e) => {
     e.stopPropagation();
     setMenuOpen(defaultsMenu.hidden);
   });
-  // Only a chosen action closes it: the Clip IPL field lives in here too,
-  // and typing into it must not slam the menu shut.
   defaultsMenu.addEventListener('click', (e) => {
     if (e.target.closest('button')) setMenuOpen(false);
-  });
-  document.addEventListener('click', (e) => {
-    if (!defaultsMenu.hidden && !defaultsMenu.contains(e.target)) setMenuOpen(false);
   });
   $('render-notice-dismiss').addEventListener('click', () => {
     clearTimeout(noticeTimer);
@@ -1592,13 +1611,9 @@ function bindEvents() {
     renderer.setOrthographic(e.target.checked);
     persist();
   });
-  // The two expandable panels, each toggling on its own (togglePanel): they are
-  // read together often enough that closing one to open the other would be a
-  // nuisance.
-  for (const [button, panel] of [['toggle-render', 'panel-render'],
-    ['toggle-display', 'panel-display']]) {
-    $(button).addEventListener('click', () => togglePanel(button, panel));
-  }
+  // Display & context rises from the toolbar; the render options dock under the
+  // cell list, and renderdock.js has their toggle.
+  $('toggle-display').addEventListener('click', () => togglePanel('toggle-display', 'panel-display'));
 
   for (const button of document.querySelectorAll('[data-viewpoint]')) {
     button.addEventListener('click', () => lookAt(button.dataset.viewpoint));
@@ -1878,6 +1893,12 @@ async function loadMany(ids) {
  * afterward, still win.  `note` says why when the start differs from `base`.
  */
 function startingRender(detail, base) {
+  // Remembered for the cell in this browser (the render options' Remember, 2.56.0).
+  let kept = null;
+  try {
+    kept = rememberedFor(window.localStorage, detail.summary.source, detail.summary.id);
+  } catch { /* storage blocked: nothing kept */ }
+  if (kept) return { render: kept, note: 'loaded with the render remembered for it in this browser' };
   if (detail.attached_render) {
     return {
       render: normalizeRender(detail.attached_render),
@@ -2176,139 +2197,6 @@ function displayTemplate() {
   return source ? { ...source.display, showSynapses: false } : undefined;
 }
 
-// -- deferred help ---------------------------------------------------------
-/**
- * Explanations shown only on a deliberate hover.
- *
- * The text used to sit permanently under each control, which is accurate and
- * in the way. Anything carrying `data-help` gets a panel after a pause long
- * enough that skimming across the toolbar never triggers one.
- */
-const HELP_DELAY_MS = 900;
-let helpTimer = null;
-let helpEl = null;
-
-/**
- * An explanation on a control of a cell's panel: the same hover help
- * everywhere in it -- after two seconds, beside the sidebar over the render
- * -- instead of a native tooltip here, a standing note there and two timings.
- */
-const PANEL_HELP_DELAY_MS = 2000;
-function setHelp(el, text, figure = null) {
-  el.dataset.help = text;
-  el.dataset.helpDelay = String(PANEL_HELP_DELAY_MS);
-  el.dataset.helpSide = 'right';
-  // A drawing above the words (helpfigures.js), by name.
-  if (figure) el.dataset.helpFigure = figure;
-  else delete el.dataset.helpFigure;
-  return el;
-}
-
-let stopMovie = null;
-
-function hideHelp() {
-  clearTimeout(helpTimer);
-  helpTimer = null;
-  if (stopMovie) { stopMovie(); stopMovie = null; }
-  if (helpEl) { helpEl.remove(); helpEl = null; }
-}
-
-function showHelp(target) {
-  const text = target.dataset.help;
-  if (!text) return;
-  hideHelp();
-  helpEl = document.createElement('div');
-  helpEl.className = 'help-pop';
-  helpEl.setAttribute('role', 'tooltip');
-  // `data-help-figure` names a drawing (helpfigures.js, built from constants) that
-  // goes above the words and across all their columns.
-  const figure = target.dataset.helpFigure ? buildFigure(target.dataset.helpFigure) : null;
-  // A render option's movie (helpmovies.js): real renders of a cell at a sweep of the
-  // option's values, above the words like a figure.
-  const spec = target.dataset.helpMovie
-    ? movieFor(movieManifest(), target.dataset.helpMovie, target.dataset.helpMethod) : null;
-  const movie = spec ? buildMovie(spec, {
-    current: target.dataset.helpValue,
-    reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
-  }) : null;
-  if (movie) stopMovie = movie.stop;
-  if (figure || movie) {
-    helpEl.classList.add('has-figure');
-    helpEl.append(...[movie?.el, figure].filter(Boolean), document.createTextNode(text));
-  } else {
-    helpEl.textContent = text;
-  }
-  document.body.append(helpEl);
-
-  // A long help (the Pathway one is nearly 3,000 characters) is taller than the
-  // window in the ordinary column, and its last paragraphs were cut off: lay it
-  // out in more columns until it fits.  Only a window too small even for that
-  // gets a panel that scrolls, which then has to take the pointer.
-  const limit = window.innerHeight - 16;
-  const layout = pickHelpLayout(helpLayouts(window.innerWidth), limit, ({ columns, width }) => {
-    helpEl.style.width = columns > 1 ? `${width}px` : '';
-    helpEl.style.maxWidth = `${width}px`;
-    helpEl.style.columnCount = columns > 1 ? String(columns) : '';
-    return helpEl.getBoundingClientRect().height;
-  });
-  helpEl.classList.toggle('scroll', !layout.fits);
-  helpEl.style.maxHeight = layout.fits ? '' : `${limit}px`;
-
-  // Positioned after insertion so the measured size is real, and clamped so a
-  // control at the right edge of a full toolbar still shows its panel.
-  const anchor = target.getBoundingClientRect();
-  const pop = helpEl.getBoundingClientRect();
-  let left = Math.max(8, Math.min(
-    anchor.left, window.innerWidth - pop.width - 8));
-  // Above the control: these live in the bottom toolbar, so below is off screen.
-  let top = anchor.top - pop.height - 8;
-  if (top < 8) top = anchor.bottom + 8;
-  // And never past the bottom edge, whichever side it landed on.
-  top = Math.max(8, Math.min(top, window.innerHeight - pop.height - 8));
-  // `data-help-side="right"`: beside the control, over the render, for help
-  // on a panel whose own controls sit right above and below it.
-  // A control in a cell's panel is beside the panel's edge, not its own: a switch
-  // whose words wrap ends mid-panel, and its help would cover the panel.
-  const panelRight = target.closest('.cell-panel')?.getBoundingClientRect().right ?? anchor.right;
-  const right = Math.max(anchor.right, panelRight);
-  if (target.dataset.helpSide === 'right'
-      && right + 12 + pop.width <= window.innerWidth - 8) {
-    left = right + 12;
-    top = Math.max(8, Math.min(anchor.top, window.innerHeight - pop.height - 8));
-  }
-  helpEl.style.left = `${left}px`;
-  helpEl.style.top = `${top}px`;
-}
-
-function bindHelp() {
-  // The movies' manifest is small; the movies themselves load when a help shows one.
-  setTimeout(() => { loadMovies(); }, 2500);
-  const arm = (event) => {
-    const target = event.target.closest('[data-help]');
-    if (!target) return;
-    clearTimeout(helpTimer);
-    // `data-help-delay`: a control that wants a longer, deliberate hover.
-    const delay = Number(target.dataset.helpDelay) || HELP_DELAY_MS;
-    helpTimer = setTimeout(() => showHelp(target), delay);
-  };
-  document.addEventListener('pointerover', arm);
-  document.addEventListener('pointerout', (event) => {
-    // A panel that scrolls is reached by moving onto it, and left by moving off.
-    if (helpEl?.contains(event.relatedTarget)) return;
-    if (event.target.closest('[data-help]') || helpEl?.contains(event.target)) hideHelp();
-  });
-  // A pointer that leaves the window, a click, or a scroll all mean the
-  // hover is over -- except on the panel itself, when it scrolls.
-  document.addEventListener('pointerdown', (event) => {
-    if (!helpEl?.contains(event.target)) hideHelp();
-  });
-  window.addEventListener('blur', hideHelp);
-  window.addEventListener('scroll', (event) => {
-    if (!helpEl?.contains(event.target)) hideHelp();
-  }, true);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideHelp(); });
-}
-
 /** `bare` drops the hedging word, for places that already show a ≈ sign. */
 function humanSeconds(s, { bare = false } = {}) {
   const about = bare ? '' : 'about ';
@@ -2328,6 +2216,8 @@ function updateMethodControls() {
   // Which controls show, grey out (with the reason in their help) or disable is
   // the schema's, applied by the form: see `show` and `inert` in render_schema.py.
   renderForm.refresh(options, renderCtx());
+  // Then which of those the panel's level shows.
+  applyPanelLevel(options);
   gateTechniques();
 
   // Cost: a compact chip, with the reasoning behind it on hover rather than
@@ -2642,34 +2532,183 @@ async function buildAsSet(records) {
 }
 
 // -- render settings -------------------------------------------------------
-// The controls themselves -- 22 in the panel's row, 10 in its More menu -- are
-// built from the render schema by renderform.js, with the ids they always had.
+// The controls themselves are built from the render schema by renderform.js,
+// with the ids they always had, into the panel's steps (2.56.0: the schema's
+// PANEL_LAYOUT; each shows from its level up, renderpanel.js).
 let renderForm = null;
+// How many options the panel shows: Simple, Standard, Advanced or Expert (renderpanel.js).
+let panelLevel = 0;
 
 function buildRenderPanel() {
-  const menu = $('defaults-menu');
+  panelLevel = loadLevel(window.localStorage);
   // The chip's reasoning is long (cell by cell for an outline method): it opens on
-  // a deliberate two-second hover, not on a pass across the strip.
+  // a deliberate two-second hover, not on a pass across the panel.
   $('cost-chip').dataset.helpDelay = '2000';
+  const body = $('rp-body');
   renderForm = buildRenderForm({
-    mounts: {
-      strip: { parent: $('panel-render'), before: $('cost-chip') },
-      more: { parent: menu, before: menu.querySelector('hr') },
-    },
+    mounts: Object.fromEntries(STEPS.map(([step]) => [
+      step, { parent: body.querySelector(`[data-mount="${step}"]`) }])),
+    slots: STEP_KEYS,
     ids: 'legacy',
     // Editing any control re-states what Apply would affect, but never
     // rebuilds on its own.
     onInput: () => { updateScopeNote(); syncQuickTechnique(); },
   });
+  // Each option's level, named on its tag when it shows below it (a setting away
+  // from the technique's default).
+  for (const [key, level] of Object.entries(LEVEL_OF)) {
+    const el = renderForm.el(key);
+    if (el) el.dataset.levelName = LEVELS[level];
+  }
   conflictPanel = new ConflictPanel({
     form: renderForm,
-    mount: $('panel-render'),
+    mount: $('rp-conflicts'),
     // A suggestion goes into the controls as if typed; Apply builds it.
     onPick: (set) => {
       writeControls({ ...readControls(), ...set });
       updateScopeNote();
     },
   });
+  for (const button of $('rp-levels').querySelectorAll('[data-level-pick]')) {
+    button.addEventListener('click', () => {
+      panelLevel = Number(button.dataset.levelPick);
+      storeLevel(window.localStorage, panelLevel);
+      updateMethodControls();
+    });
+  }
+  renderDock = new RenderDock({
+    panel: $('panel-render'),
+    splitter: $('dock-splitter'),
+    sidebar: document.querySelector('.sidebar'),
+    toggle: $('toggle-render'),
+    popButton: $('rp-pop'),
+    closeButton: $('rp-close'),
+    onChange: () => { if (renderForm) updatePanelHeader(); },
+    onBlocked: () => {
+      statusEl.textContent = 'The browser would not open a window: allow pop-ups for this site, '
+        + 'or keep the render options docked under the cell list';
+      statusEl.className = 'status error';
+    },
+  });
+}
+
+/**
+ * Show the panel's options for its level: those of the level and below, and any
+ * set away from the technique's default whatever its level (tagged with the
+ * level that holds it).  A step with nothing to show folds away; the foot says
+ * what the levels above would add.
+ */
+function applyPanelLevel(options) {
+  const plan = levelPlan(options, panelLevel,
+    techniqueDefaults(options.method, options.pathway), renderCtx());
+  for (const [key, field] of Object.entries(plan.fields)) {
+    const el = renderForm.el(key);
+    if (!el) continue;
+    el.hidden = !field.shown;
+    el.classList.toggle('raised', field.raised);
+  }
+  for (const section of $('rp-body').querySelectorAll('.rp-step[data-step]')) {
+    const { step } = section.dataset;
+    // The technique's own picker is always there.
+    if (step in plan.steps && step !== 'technique') section.hidden = !plan.steps[step];
+  }
+  const more = moreText(plan.more, panelLevel);
+  const note = $('rp-more');
+  note.hidden = !more;
+  note.textContent = more ? `${more}.` : '';
+  for (const button of $('rp-levels').querySelectorAll('[data-level-pick]')) {
+    button.setAttribute('aria-checked', String(Number(button.dataset.levelPick) === panelLevel));
+  }
+}
+
+/** The render a cell loads with when nothing is kept for it: attached, else the startup default seeded for its annotations. */
+function cellDefaultRender(record) {
+  if (record.attached) return normalizeRender(record.attached);
+  const base = normalizeRender(startupRender() ?? DEFAULT_RENDER);
+  return normalizeRender(renderForAnnotations(record.summary, base).render);
+}
+
+/** `{ custom, changes, remembered }` for a cell's render against its default. */
+function cellCustom(record) {
+  const own = customRender(record.render, cellDefaultRender(record));
+  let remembered = false;
+  try { remembered = rememberedFor(window.localStorage, record.source, record.id) !== null; } catch { /* none */ }
+  return { ...own, remembered };
+}
+
+/** The panel's title, ◆, annotation note and per-cell buttons, for the ticked cells. */
+function updatePanelHeader() {
+  const chosen = selectedRecords();
+  const one = chosen.length === 1 ? chosen[0] : null;
+  const title = chosen.length > 1 ? `Render · ${chosen.length} cells`
+    : panelTitle(one ? { id: one.id, volume: volumeAbbrev(one.source) } : null);
+  $('rp-title').textContent = title;
+  renderDock?.setTitle(title);
+  const mark = $('rp-custom');
+  const own = one && !one.fallback ? cellCustom(one) : null;
+  mark.hidden = !own?.custom;
+  mark.title = own?.custom ? customText(own, own.remembered) : '';
+  // The annotations step: what the cell was traced with, and what the technique
+  // makes of traced outlines.
+  const options = readControls();
+  const note = one ? annotationNote(one.summary, options, techniqueLabel(options)) : { text: '', warn: '' };
+  $('rp-annotations').textContent = note.text;
+  $('rp-annotations-warn').textContent = note.warn;
+  $('rp-annotations-warn').hidden = !note.warn;
+  $('rp-body').querySelector('[data-step="annotations"]').hidden = !note.text;
+  const cells = one ? `c${one.id}` : `${chosen.length} cells`;
+  const rememberBtn = $('rp-remember');
+  rememberBtn.disabled = !chosen.length;
+  rememberBtn.textContent = chosen.length ? `Remember for ${cells}` : 'Remember';
+  rememberBtn.dataset.help = 'Load the ticked cells with the render they are drawn with now, in this '
+    + 'browser, every time they are loaded: before a render attached on the server and the '
+    + 'startup default. Apply first to remember what the panel says. ◆ marks a cell whose '
+    + 'render is its own; Reset to default forgets it.';
+  const resetBtn = $('rp-reset');
+  resetBtn.disabled = !chosen.length;
+  resetBtn.dataset.help = 'Forget the render remembered for the ticked cells and rebuild each '
+    + 'with its default: the render attached to it on the server if there is one, else the '
+    + 'startup default (Voxel remesh unless you set one), seeded for its annotations.';
+}
+
+/** Remember each cell's current render in this browser (renderpanel.js). */
+function rememberRenders(records) {
+  if (!records.length) return;
+  let kept = true;
+  for (const record of records) {
+    kept = rememberRender(window.localStorage, record.source, record.id, record.render) && kept;
+  }
+  if (!kept) {
+    statusEl.textContent = 'Could not remember: this browser will not keep site data '
+      + '(a private window, or storage turned off)';
+    statusEl.className = 'status error';
+    return;
+  }
+  statusEl.textContent = `${describeCells(records)} will load with ${records.length === 1 ? 'its' : 'their'} `
+    + 'current render in this browser';
+  statusEl.className = 'status';
+  renderNeuronListWhenIdle();
+  updateScopeNote();
+}
+
+/** Forget what is remembered for the cells and rebuild each with its default. */
+async function resetRenders(records) {
+  if (!records.length) return;
+  for (const record of records) forgetRender(window.localStorage, record.source, record.id);
+  // One Apply per default: cells of one kind share one, traced cells get their own.
+  const groups = new Map();
+  for (const record of records) {
+    const base = cellDefaultRender(record);
+    const key = effectiveSignature(base);
+    if (!groups.has(key)) groups.set(key, { base, records: [] });
+    groups.get(key).records.push(record);
+  }
+  for (const { base, records: group } of groups.values()) {
+    writeControls(base);
+    await applyRenderTo(group);
+  }
+  renderNeuronListWhenIdle();
+  updateScopeNote();
 }
 
 // The sidebar panel is an editor, not the live setting.  It seeds newly loaded
@@ -2695,6 +2734,7 @@ function writeControls(options) {
 function updateScopeNote() {
   // The cost chip names the selected cells, so it follows the selection, ticked or not.
   updateMethodControls();
+  updatePanelHeader();
   const note = $('render-scope');
   const applySelected = $('apply-selected');
   if (!note || !applySelected) return;
@@ -2795,6 +2835,7 @@ async function attachRenderTo(records) {
   for (const record of records) {
     try {
       await api.attachRender(record.source, record.id, normalizeRender(record.render));
+      record.attached = normalizeRender(record.render);
       done += 1;
     } catch (error) {
       failed.push(record);
@@ -2810,6 +2851,8 @@ async function attachRenderTo(records) {
   }
   statusEl.textContent = `Attached the current render to ${done} cell(s) on the server`;
   statusEl.className = 'status';
+  renderNeuronListWhenIdle();
+  updateScopeNote();
 }
 
 async function detachRenderFrom(records) {
@@ -2823,6 +2866,7 @@ async function detachRenderFrom(records) {
   for (const record of records) {
     try {
       const r = await api.detachRender(record.source, record.id);
+      record.attached = null;
       if (r.removed) removed += 1;
     } catch (error) {
       failed.push(record);
@@ -2839,6 +2883,8 @@ async function detachRenderFrom(records) {
     ? `Removed the attached render from ${removed} cell(s)`
     : 'No attached render to remove';
   statusEl.className = 'status';
+  renderNeuronListWhenIdle();
+  updateScopeNote();
 }
 
 function forgetTechniqueDefaults() {
@@ -4797,6 +4843,16 @@ function neuronRow(record) {
     mark.title = `Drawn with ${record.fallback.text}: ${fallbackWhy(record)}. `
       + 'It keeps these settings until its annotations change.';
     name.querySelector('b').append(mark);
+  } else {
+    // A render of its own: away from its default, remembered or not (renderpanel.js).
+    const own = cellCustom(record);
+    if (own.custom) {
+      const mark = document.createElement('span');
+      mark.className = 'custom-mark';
+      mark.textContent = '◆';
+      mark.title = customText(own, own.remembered);
+      name.querySelector('b').append(mark);
+    }
   }
   head.append(chevron, visible, swatch, name, vol, refresh, select, gap, remove);
   if (expanded) {
@@ -8436,19 +8492,29 @@ function bindGraphTools() {
   applyGraphSettings();
 }
 
-// -- the quick technique picker ---------------------------------------------
+// -- the technique pickers ----------------------------------------------------
 // One list covering the method/pathway pairs anyone actually renders with,
 // shared with every Render compare pane and `sbfsem-measure` (RENDER_PRESETS,
-// from the schema). The panel's own Method and Pathway dropdowns stay the
-// full-control version; this is the shortcut.
-const QUICK_TECHNIQUE_TITLE = 'Render technique — applied to the selected cells as soon as you pick one';
+// from the schema), grouped by family (2.56.0).  Two pickers show it: the
+// toolbar's applies a technique to the ticked cells at once; the render
+// options' own sets the panel to it, for Apply.  Method and Pathway themselves
+// are the panel's, from Advanced up.
+const QUICK_TECHNIQUE_TITLE = 'Render technique — applied to the ticked cells as soon as you pick one';
+const TECHNIQUE_PICKERS = ['quick-technique', 'rp-technique'];
 
 function fillTechniques() {
-  const select = $('quick-technique');
-  select.replaceChildren(...RENDER_PRESETS.map((p) => new Option(p.label, p.id)));
-  // A combination the list does not name (hand-tuned in the panel) still
-  // needs somewhere to sit, or the box would misreport what is rendered.
-  select.append(new Option('Custom…', 'custom'));
+  for (const id of TECHNIQUE_PICKERS) {
+    const select = $(id);
+    const groups = techniqueGroups().map(([label, presets]) => {
+      const group = document.createElement('optgroup');
+      group.label = label;
+      group.append(...presets.map((p) => new Option(p.label, p.id)));
+      return group;
+    });
+    // A combination the list does not name (hand-tuned in the panel) still
+    // needs somewhere to sit, or the box would misreport what is rendered.
+    select.replaceChildren(...groups, new Option('Custom…', 'custom'));
+  }
   gateTechniques();
   syncQuickTechnique();
 }
@@ -8457,44 +8523,67 @@ function fillTechniques() {
 function gateTechniques() {
   compare?.refreshCaps();
   const meshlabOff = knownBuild !== null && knownBuild.meshlab === false;
-  for (const option of $('quick-technique').options) {
-    const preset = RENDER_PRESETS.find((p) => p.id === option.value);
-    const off = !!preset?.requires && meshlabOff;
-    option.disabled = off;
-    option.title = off ? RENDER_REQUIRES[preset.requires] : '';
+  for (const id of TECHNIQUE_PICKERS) {
+    const select = $(id);
+    if (!select) continue;
+    for (const option of select.options) {
+      const preset = RENDER_PRESETS.find((p) => p.id === option.value);
+      const off = !!preset?.requires && meshlabOff;
+      option.disabled = off;
+      option.title = off ? RENDER_REQUIRES[preset.requires] : '';
+    }
   }
 }
 
-/** Point the quick picker at whatever the panel currently says. */
+/** Point the pickers at whatever the panel currently says. */
 function syncQuickTechnique() {
   const match = matchPreset({
     method: $('render-method').value,
     pathway: $('pathway').value,
     meshlab: $('meshlab-mode').value,
   });
-  const picker = $('quick-technique');
-  picker.value = match ? match.id : 'custom';
+  for (const id of TECHNIQUE_PICKERS) {
+    const picker = $(id);
+    if (!picker) continue;
+    picker.value = match ? match.id : 'custom';
+  }
   // The closed picker is capped in width and clips the end of a long name, which is the part
   // that says which MeshLab mode is on: hover names it in full.
+  const picker = $('quick-technique');
   const shown = picker.selectedOptions?.[0]?.textContent?.trim();
   picker.title = shown ? `${shown}. ${QUICK_TECHNIQUE_TITLE}` : QUICK_TECHNIQUE_TITLE;
 }
 
+/** The preset a picker's value names, or null (Custom…). */
+const techniqueFor = (id) => RENDER_PRESETS.find((t) => t.id === id) ?? null;
+
+/** The toolbar's picker: the technique, at its best, on the ticked cells now. */
 async function applyQuickTechnique() {
-  const technique = RENDER_PRESETS.find((t) => t.id === $('quick-technique').value);
+  const technique = techniqueFor($('quick-technique').value);
   if (!technique) return;
-  // The whole parameter set, not just the two dropdowns: each technique has
-  // its own best parameters (the user's saved defaults, or the recommended
-  // ones), and picking a technique means asking for it at its best.  A MeshLab
-  // preset adds its mode on top.
+  writeControls(presetOptions(technique));
+  updateScopeNote();
+  const targets = selectedRecords();
+  if (!targets.length) {
+    statusEl.textContent = `${technique.label} set for the next cell you load — tick cells to apply it to them`;
+    statusEl.className = 'status';
+    return;
+  }
+  // Each cell's outline raster is fitted to it (applyRenderTo's fitPixel).
+  await applyRenderTo(targets, { fitPixel: true });
+}
+
+/**
+ * The render options' own picker: the panel set to the technique at its best,
+ * for Apply.  The outline raster is fitted to the ticked cell here, where the
+ * panel shows it before anything builds.
+ */
+function applyPanelTechnique() {
+  const technique = techniqueFor($('rp-technique').value);
+  if (!technique) { syncQuickTechnique(); return; }
   const defaults = presetOptions(technique);
-  // With the panel open nothing rebuilds yet, so the outline raster is fitted
-  // to the selection here, where the panel shows it before Apply.
-  // Collapsed, applyRenderTo fits each cell itself.
-  const seeded = $('panel-render').hidden ? null
-    : curvePixelSeed(selectedRecords()[0], defaults);
+  const seeded = curvePixelSeed(selectedRecords()[0], defaults);
   writeControls(seeded ? { ...defaults, pixel_size_um: seeded } : defaults);
-  updateMethodControls();
   updateScopeNote();
   if (seeded) {
     showRenderNotice(`Voxel size set to ${seeded} µm`,
@@ -8502,24 +8591,8 @@ async function applyQuickTechnique() {
       + ` with outlines is rasterized at ${seeded} µm under ${technique.label},`
       + ' or it can run past the server\'s voxel limit.');
   }
-  // Collapsed, the picker IS the action: nobody wants to open a panel to
-  // press Apply for the one setting they came for. Expanded, the panel's own
-  // Apply buttons stay in charge, so a technique can be set up alongside its
-  // parameters before anything rebuilds.  Say so, or the picker reads as a
-  // render that never happened (2026-09-09: 'Original' in the box, the
-  // smooth default still on screen).
-  if (!$('panel-render').hidden) {
-    statusEl.textContent = `${technique.label} set in the panel — press Apply to rebuild`;
-    statusEl.className = 'status';
-    return;
-  }
-  const targets = selectedRecords();
-  if (!targets.length) {
-    statusEl.textContent = 'Select a cell first — the technique applies to the selection';
-    statusEl.className = 'status error';
-    return;
-  }
-  await applyRenderTo(targets, { fitPixel: true });
+  statusEl.textContent = `${technique.label} set in the render options — Apply builds it`;
+  statusEl.className = 'status';
 }
 
 // -- expandable tool panels -------------------------------------------------
@@ -8535,12 +8608,6 @@ function togglePanel(buttonId, panelId) {
   button.classList.toggle('open', open);
   const caret = button.querySelector('.caret');
   if (caret) caret.textContent = open ? '▾' : '▸';
-  // The render toggle is the bare arrow beside the technique picker: it
-  // points up when there is a panel to pull up, down when it can be put away.
-  if (button.classList.contains('arrow-only')) {
-    button.textContent = open ? '▼' : '▲';
-    button.title = open ? 'Hide the render parameters' : 'Show every render parameter';
-  }
   if (open && panelId === 'panel-display') {
     // Seed the typed fields from what is actually on screen.
     display.readCamera();

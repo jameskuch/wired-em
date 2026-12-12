@@ -285,6 +285,10 @@ export function upsertNeuron(detail, { render, display, select = true } = {}) {
     render: normalizeRender(render ?? prior),
     // `{ asked, failure, used, text, detail }` while it is drawn with other settings.
     fallback,
+    // The render attached to the cell on the server (Attach render), or null: what
+    // Reset to default goes back to, and what a render of its own is told from.
+    attached: detail.attached_render !== undefined ? detail.attached_render ?? null
+      : existing?.attached ?? null,
     display: normalizeDisplay(display ?? existing?.display),
     // Whether Viking has edited the cell since its data was fetched; filled
     // by the load response, cleared by a refresh.

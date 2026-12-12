@@ -77,6 +77,9 @@ def set_method(c: Chrome, method: str) -> None:
 
 
 def shown(c: Chrome, key: str) -> bool:
+    # Every option shows at Expert (the render options' levels, 2.56.0): what the
+    # technique shows is the question here, not what a level holds back.
+    js(c, "document.querySelector('[data-level-pick]:last-child').click()")
     return not js(c, "document.getElementById(%s).hidden" % json.dumps(CONTROLS[key]['wrapper']))
 
 
@@ -86,7 +89,7 @@ def requests(c: Chrome) -> list[dict]:
 
 def type_into(c: Chrome, element_id: str, text: str) -> None:
     """Click a number box, select what is in it and type: a real click, then real key events."""
-    js(c, "document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click()")
+    js(c, "(document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click(), document.querySelector('[data-level-pick]:last-child').click())")
     c.settle(2)
     x, y, *_ = c.center('#' + element_id)
     c.click(x, y)
@@ -182,7 +185,7 @@ def apply_closed_curve(c: Chrome, key: str, pixel: float) -> None:
     """Pick the Closed curve technique and the raster for the selected cell, as a person does."""
     js(c, """(() => { const s = window.sbfsem.state;
         if (!s.selection.has(%s)) %s.click(); })()""" % (json.dumps(key), row(key, '.sel')))
-    js(c, "document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click()")
+    js(c, "(document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click(), document.querySelector('[data-level-pick]:last-child').click())")
     set_method(c, 'closedcurve')
     # The Voxel box takes a typed size (2026-10-16): a change on it sets what it holds.
     js(c, """(() => { const b = document.getElementById('pixel-size');

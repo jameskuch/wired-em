@@ -293,7 +293,9 @@ function buildField(field, legacy) {
 
 /** Whether a size box is being typed into: it has the focus and its text is not its size's. */
 export function editing(box, committed) {
-  const focused = typeof document !== 'undefined' && document.activeElement === box;
+  // The box's own document: the panel can sit in a window of its own (renderdock.js).
+  const doc = box?.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
+  const focused = !!doc && doc.activeElement === box;
   return focused && String(box.value) !== numberText(committed);
 }
 
@@ -339,15 +341,21 @@ function writeOne(b, o) {
  * `skip` names options this form does not offer: Render compare leaves out
  * the view-scope Clip IPL, which only the 3D render applies.  A skipped option
  * is not read, so it comes back as its default.
+ *
+ * `slots` says which options go in which mount, in order: the schema's
+ * PANEL_SLOTS (a row and a More menu, Render compare's panes) by default, or its
+ * PANEL_LAYOUT steps (renderpanel.js STEP_KEYS, the 3D render's panel).
  */
-export function buildRenderForm({ mounts, ids = 'legacy', onInput = () => {}, skip = [] }) {
+export function buildRenderForm({
+  mounts, ids = 'legacy', onInput = () => {}, skip = [], slots = RENDER_SLOTS,
+}) {
   const legacy = ids === 'legacy';
   const fields = new Map();
   const skipped = new Set(skip);
-  for (const slot of Object.keys(RENDER_SLOTS)) {
+  for (const slot of Object.keys(slots)) {
     const mount = mounts[slot];
     if (!mount) continue;
-    for (const key of RENDER_SLOTS[slot]) {
+    for (const key of slots[slot]) {
       if (skipped.has(key)) continue;
       const built = buildField(FIELD_BY_KEY[key], legacy);
       mount.parent.insertBefore(built.label, mount.before ?? null);
@@ -355,7 +363,7 @@ export function buildRenderForm({ mounts, ids = 'legacy', onInput = () => {}, sk
     }
     // One handler per mount, and one mount's parent can contain another's (the strip's
     // panel holds the More menu), so each answers only for the keys built in its own slot.
-    const own = new Set(RENDER_SLOTS[slot].filter((key) => !skipped.has(key)));
+    const own = new Set(slots[slot].filter((key) => !skipped.has(key)));
     const handler = (event) => {
       const label = event.target.closest?.('[data-key]');
       const built = label && own.has(label.dataset.key) && mount.parent.contains(label)

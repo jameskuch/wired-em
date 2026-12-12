@@ -48,9 +48,15 @@ export const STORAGE_GROUPS = [
     keys: ['sbfsem:startup-render', 'sbfsem:technique-defaults'],
   },
   {
+    id: 'cell-renders', label: 'Remembered renders',
+    help: 'The renders you kept for single cells with Remember, which each later load of them starts from',
+    keys: ['sbfsem:cell-renders'],
+  },
+  {
     id: 'layout', label: 'Layout',
-    help: "The cell panel's width and the full-screen sidebar",
-    keys: ['sbfsem:sidebar-width', 'sbfsem:fullscreen-sidebar'],
+    help: "The cell panel's width, the full-screen sidebar, and the render options' height, level and whether they are shown",
+    keys: ['sbfsem:sidebar-width', 'sbfsem:fullscreen-sidebar', 'sbfsem:render-panel',
+      'sbfsem:render-dock-height', 'sbfsem:render-level'],
   },
   { id: 'swatches', label: 'Saved colors', help: "The color picker's saved swatches", keys: ['sbfsem:swatches'] },
   {

@@ -54,7 +54,8 @@ from check_curve_averaging import (  # noqa: E402
 )
 from check_dropdowns import Chrome, Report, find_chrome  # noqa: E402
 
-#: The ids, bounds and defaults the schema gives the four controls, and the slot they sit in.
+#: The ids, bounds and defaults the schema gives the four controls.  All four sit in the render
+#: options' Connection step since 2.56.0 (the two bridges were in the More menu before).
 CONTROLS = {
     'curve_links_um': {'wrapper': 'curve-links-field', 'control': 'curve-links', 'min': '0',
                        'max': '20', 'step': '0.25', 'value': 0.0, 'slot': 'strip', 'word': 'curve'},
@@ -62,9 +63,9 @@ CONTROLS = {
     'curve_tie_um': {'wrapper': 'curve-tie-field', 'control': 'curve-tie', 'min': '0', 'max': '20',
                      'step': '0.25', 'value': 5.0, 'slot': 'strip', 'word': 'bod'},
     'curve_bridge_um': {'wrapper': 'curve-bridge-field', 'control': 'curve-bridge', 'min': '0',
-                        'max': '10', 'step': '0.1', 'value': 1.0, 'slot': 'more', 'word': 'skip'},
+                        'max': '10', 'step': '0.1', 'value': 1.0, 'slot': 'strip', 'word': 'skip'},
     'curve_link_bridge_um': {'wrapper': 'curve-link-bridge-field', 'control': 'curve-link-bridge',
-                             'min': '0', 'max': '50', 'step': '0.5', 'value': 5.0, 'slot': 'more',
+                             'min': '0', 'max': '50', 'step': '0.5', 'value': 5.0, 'slot': 'strip',
                              'word': 'link'},
 }
 
@@ -80,16 +81,16 @@ SHOWN = {
 
 
 def shown(c: Chrome, key: str) -> bool:
+    # Every option shows at Expert (the render options' levels, 2.56.0): what the
+    # technique shows is the question here, not what a level holds back.
+    js(c, "document.querySelector('[data-level-pick]:last-child').click()")
     return not js(c, "document.getElementById(%s).hidden" % json.dumps(CONTROLS[key]['wrapper']))
 
 
 def open_more(c: Chrome) -> None:
-    """Open the render panel's More menu, where the two bridges are."""
-    js(c, "document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click()")
-    if js(c, "document.getElementById('defaults-menu').hidden"):
-        x, y, *_ = c.center('#defaults-menu-btn')
-        c.click(x, y)
-        c.settle(1)
+    """Show the render options at Expert, where the two bridges are (the More menu before 2.56.0)."""
+    js(c, "(document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click(), document.querySelector('[data-level-pick]:last-child').click())")
+    c.settle(1)
 
 
 def close_more(c: Chrome) -> None:
@@ -120,7 +121,7 @@ def controls(c: Chrome, r: Report, ctx):
         r.check(f'{key}: a number box starting at {spec["value"]:g} with the schema\'s bounds',
                 got['type'] == 'number' and float(got['value']) == spec['value']
                 and (got['min'], got['max'], got['step']) == (spec['min'], spec['max'], spec['step']), got)
-        r.check(f'{key}: in the {"More menu" if spec["slot"] == "more" else "panel row"}',
+        r.check(f'{key}: in the render options, not the More menu',
                 got['more'] is (spec['slot'] == 'more'), got['more'])
         r.check(f'{key}: its wrapper names the option and carries a help text with measured numbers',
                 got['key'] == key and spec['word'] in got['help'].lower() and len(got['help']) > 300
@@ -213,7 +214,7 @@ def build(c: Chrome, r: Report, ctx):
     close_more(c)
     press_apply(c, key)
     sent = requests(c)[-1]['opts']
-    r.check('the two bridges typed into the More menu are sent with the next Apply',
+    r.check('the two bridges typed into the render options are sent with the next Apply',
             sent.get('curve_bridge_um') == 2 and sent.get('curve_link_bridge_um') == 1.5, sent)
     shorter = vertex_count(c, key)
     r.check('following links 1.5 um and no farther drops c1178\'s three 22-section links: another surface',

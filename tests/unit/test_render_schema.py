@@ -357,6 +357,47 @@ def test_panel_slots_list_every_control_once_in_slot_order():
     assert BY_KEY["clip_ipl"].companion == "keep_above"
 
 
+def test_the_panel_layout_places_every_control_once_with_a_level():
+    """The 3D render's panel shows its controls by step and level (2.56.0): every
+    control with a slot has a place there, once, and nothing else has one."""
+    placed = [key for rows in schema.PANEL_LAYOUT.values() for key, _ in rows]
+    assert len(placed) == len(set(placed)) == 38
+    assert set(placed) == {f.key for f in schema.FIELDS if f.slot}
+    assert list(schema.PANEL_LAYOUT) == [step for step, _ in schema.STEPS]
+    assert schema.LEVELS == ("Simple", "Standard", "Advanced", "Expert")
+    levels = {key: level for rows in schema.PANEL_LAYOUT.values() for key, level in rows}
+    assert set(levels.values()) <= set(range(len(schema.LEVELS)))
+    # Simple holds each technique's own size and its fit, and nothing that joins,
+    # moves or caps: those are Standard's, MeshLab is Expert's.
+    simple = sorted(k for k, v in levels.items() if v == 0)
+    assert simple == sorted(["pixel_size_um", "poisson_um", "voxel2_um", "wrap_spacing_um",
+                             "smooth_iterations", "voxel_smooth_um", "poisson_weight"])
+    assert {k for k, v in levels.items() if v == 3} == {
+        "meshlab", "meshlab_edge_um", "meshlab_fraction", "meshlab_depth"}
+    for key in ("curve_avg_discs", "curve_avg_paths", "curve_tie_um", "tie_um",
+                "curve_link_bridge_um", "reduce_fraction", "voxel2_faces", "poisson_faces"):
+        assert levels[key] == 1, key
+    # Every technique shows something to set at Simple, whatever its pathway.
+    for p in schema.PRESETS:
+        options = {**schema.app_defaults(), "method": p.method, "pathway": p.pathway, **p.set}
+        state = schema.field_state(options)
+        shown = [k for k in simple if not state[k].hidden and not state[k].inert]
+        assert shown or p.method == "curvemesh", p.id
+
+
+def test_every_preset_is_in_one_family():
+    families = [f for f, _ in schema.FAMILIES]
+    assert families == ["faithful", "smooth", "meshlab", "matlab"]
+    by_family = {f: [p.id for p in schema.PRESETS if p.family == f] for f in families}
+    assert by_family == {
+        "faithful": ["closedcurve", "hybrid", "poisson"],
+        "smooth": ["voxel2", "voxel", "convolution", "ultraliser", "wrap"],
+        "meshlab": ["voxel2_iso", "voxel2_qem", "voxel2_poisson"],
+        "matlab": ["original", "adaptive", "tube"],
+    }
+    assert all(p.family == "meshlab" for p in schema.PRESETS if p.meshlab() != "none")
+
+
 def test_the_technique_tuning_is_todays_thirty_two_knobs():
     assert [f.key for f in schema.FIELDS if f.tune] == TECH_KNOBS
     assert all(f.scope == "geometry" for f in schema.FIELDS if f.tune)

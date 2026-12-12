@@ -1979,7 +1979,7 @@ def voxel(c: Chrome, r: Report, ctx):
     js(c, VOXEL_SPY)
     small = load(c, ctx.cell)
     select_only(c, [small])
-    js(c, "document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click()")
+    js(c, "(document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click(), document.querySelector('[data-level-pick]:last-child').click())")
     set_control(c, 'render-method', 'closedcurve')
     chip = chip_settled(c)
     r.check('the chip shows the server\'s estimate for an outline method',
@@ -2061,7 +2061,7 @@ def voxel(c: Chrome, r: Report, ctx):
     big = load(c, ctx.big, ctx.big_source)
     js(c, 'window.__holdIds.add(%d)' % ctx.big)
     select_only(c, [big])
-    js(c, "document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click()")
+    js(c, "(document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click(), document.querySelector('[data-level-pick]:last-child').click())")
     set_control(c, 'render-method', 'closedcurve')
     type_into(c, BOX, '0.012')
     press_key(c, BOX, 'Enter')
@@ -2152,7 +2152,7 @@ def race(c: Chrome, r: Report, ctx):
           basis: { kind: 'reference', pixel_um: 0.1 }, approximate: false };
       };
     })()""")
-    js(c, "document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click()")
+    js(c, "(document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click(), document.querySelector('[data-level-pick]:last-child').click())")
     set_control(c, 'render-method', 'closedcurve')
     type_into(c, BOX, '0.005')
     press_key(c, BOX, 'Enter')
@@ -2185,7 +2185,7 @@ def fine(c: Chrome, r: Report, ctx):
     boot(c, ctx.url)
     key = load(c, ctx.cell)
     select_only(c, [key])
-    js(c, "document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click()")
+    js(c, "(document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click(), document.querySelector('[data-level-pick]:last-child').click())")
     set_control(c, 'render-method', 'cylinder')
     set_control(c, 'pathway', 'voxel2')
     set_control(c, 'voxel2-um', '0.01')
@@ -2210,7 +2210,7 @@ def conflicts(c: Chrome, r: Report, ctx):
     boot(c, ctx.url)
     key = load(c, ctx.cell)
     select_only(c, [key])
-    js(c, "document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click()")
+    js(c, "(document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click(), document.querySelector('[data-level-pick]:last-child').click())")
     set_control(c, 'render-method', 'cylinder')
     set_control(c, 'pathway', 'voxel2')
     r.check('settings that build as set mark nothing', c.wait_for(f'{CONFLICT}.hidden', 30)
@@ -3057,7 +3057,7 @@ def _movie_state(c: Chrome):
 def helpmovie(c: Chrome, r: Report, ctx):
     r.start('helpmovie: a render option\'s help plays real renders at a sweep of its values')
     boot(c, ctx.url)
-    js(c, "document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click()")
+    js(c, "(document.getElementById('panel-render').hidden && document.getElementById('toggle-render').click(), document.querySelector('[data-level-pick]:last-child').click())")
     ok = c.wait_for("(() => { try { return !!window.sbfsem && document.querySelector('label[data-key=\"voxel_smooth_um\"]') "
                     "&& !document.querySelector('label[data-key=\"voxel_smooth_um\"]').hidden; } catch (e) { return false; } })()", 10)
     manifest = js(c, "fetch('/static/help/movies.json').then((r) => r.ok ? r.json() : null)", wait=True)

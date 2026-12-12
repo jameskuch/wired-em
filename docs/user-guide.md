@@ -172,8 +172,9 @@ prominently — loads on the Hybrid technique; a cell traced only as closed
 curves loads on Closed curve volume. Vessels rasterize their curve volume at
 1 µm because they thread the whole volume (RC2's `c1` spans
 661 × 731 × 1206 µm over 21,757 annotations — 15,834 outlines plus 5,922
-discs); other structures rasterize at 0.25 µm. An attached render, or
-anything you apply afterward, still wins.
+discs); other structures rasterize at 0.25 µm. A render remembered for the
+cell in this browser, then an attached render, and anything you apply
+afterward, still win.
 
 **Long builds no longer wait inside one request.** Renders run as background
 jobs on the server (and so do the error maps and Differences of Render
@@ -201,8 +202,9 @@ again without building it again; a coarser setting makes a smaller surface.
 ### Where the controls live
 
 **Volume** sits at the top of the left column, above Load a neuron. The left
-column is otherwise entirely about cells: loading them, and the settings of
-each one.
+column is otherwise entirely about cells: loading them, the settings of each
+one, and, docked under the cell list, the **render options** (since 2.56.0;
+see *The render options*, below).
 
 The bottom of the 3D view is a **fixed toolbar of view actions** — Axes,
 View cube, Pivot, Orthographic, Undo/Redo, Reset view, the named viewpoints, Snapshot
@@ -213,29 +215,26 @@ the pair and threw the other off screen), and **Reset view** takes back a zoom
 there as well (it used to keep it). Restore and Undo put an
 Orthographic view back at the scale it was saved at (since 2.32.1: a Restore came
 back zoomed in by however much the cells' extent outgrew the empty scene's, 8.9x for
-c943 beside c21768). Everything else lives in two expandable
-panels opened from its left edge:
+c943 beside c21768). At its left edge:
 
-- **Render options** — opened by the ▲ arrow next to the technique picker.
-  Method, pathway, every render parameter, the IPL clip, and the Apply /
-  Defaults / Rebuild buttons. However many render knobs come and go, the
-  toolbar buttons stay where your hand expects them.
+- **Options** shows or hides the render options under the cell list (or brings
+  their window to the front when they are in one).
 
-  The **technique picker** beside that arrow is the shortcut for the one
-  setting reached for constantly: Voxel remesh, Voxel remesh orig, Convolution
-  surface, Ultraliser, Original (MATLAB), Adaptive + Taubin, Wrap (cube fit),
-  Tube, Closed curve volume, Hybrid, or Voxel remesh put through MeshLab
-  (isotropic, quadric or Poisson; grayed out on a server without pymeshlab).
-  It names the MeshLab mode too: Voxel remesh with the MeshLab mode on reads
+  The **technique picker** beside it is the shortcut for the one setting reached
+  for constantly, grouped by family: *held to the annotations* (Closed curve
+  volume, Hybrid, Screened Poisson), *smooth* (Voxel remesh, Voxel remesh orig,
+  Convolution surface, Ultraliser, Wrap), *smooth, finished in MeshLab* (Voxel
+  remesh put through MeshLab isotropic, quadric or Poisson; grayed out on a
+  server without pymeshlab) and *MATLAB* (Original, Adaptive + Taubin, Tube). It
+  names the MeshLab mode too: Voxel remesh with the MeshLab mode on reads
   *Voxel remesh + MeshLab …*, while Original with MeshLab on still reads
   Original. The same list names the techniques of `sbfsem-measure` and of
-  Render compare's panes.
-  With the panel
-  **collapsed**, choosing one applies it to the selected cells immediately —
-  no Apply needed. With the panel **open**, it only sets the dropdowns, so a
-  technique can be dialled in alongside its parameters before anything
-  rebuilds. A hand-tuned method/pathway pair the list does not name shows as
-  *Custom…*.
+  Render compare's panes. **Choosing one applies it to the ticked cells at
+  once**, at its best (your saved defaults for it, else the recommended values),
+  whether the render options are open or not; with no cell ticked it sets the
+  technique for the next cell you load. (Before 2.56.0 it only set the panel
+  while the panel was open.) A hand-tuned method/pathway pair the list does not
+  name shows as *Custom…*.
 - **Display & context** — the MATLAB `RenderApp` "Plot" tab: Light background (MATLAB's Invert), Flip Z,
   2D (it unticks itself when you orbit away from the straight-down view or
   switch to perspective), In-page dropdowns (see [Dropdown lists in a virtual machine](#dropdown-lists-in-a-virtual-machine)),
@@ -250,6 +249,67 @@ panels opened from its left edge:
   volume's own default; a Flip Z this browser had on is kept for the volume it was
   saved on. The Settings tab's Volumes card has a Flip Z column, and **Flip Z per
   volume** under its saved items clears what you set.
+
+### The render options
+
+Everything that changes how a cell is **built** is in the render options
+(2.56.0, layout A of the render audit). They dock at the bottom of the left
+column, under the cell list; drag the bar between the two to give either more
+room (double-click it for the default). **⧉** opens them in a window of their
+own, which you can put beside the render or on another screen; **⇤** in that
+window docks them again, and so does closing it. The page and the window share
+one set of controls: a setting typed in the window is the page's, Apply in the
+window rebuilds in the page, and the hover help with its movies shows in the
+window too. A page reloaded while the window is open closes it, and the options
+come back docked. **✕** puts them away; **Options** in the toolbar brings them
+back. Whether they are docked or put away, their height, and the level are kept
+in this browser.
+
+- **The header** names whose settings these are: *Render · c262 · rpc1* for one
+  ticked cell (with its volume, as everywhere an ID is shown), *Render · 3 cells*
+  for several, and *Render · next load* when none is ticked and the settings seed
+  the next cell you load. **◆** beside it, and beside the cell in the list, marks
+  a cell with a render of its own (below).
+- **Four levels, each only adding rows.** *Simple* shows the technique and the
+  one or two settings that decide its detail and fit (Voxel remesh: Fine voxel,
+  Passes and Envelope σ; Closed curve: Voxel; Screened Poisson: Detail µm and
+  Fit α). *Standard* adds what joins and moves: Join bodies, Bridge gaps and
+  Follow links, Smooth discs and outlines, Smooth surface, Decimate and the Face
+  caps, Clip IPL. *Advanced* adds Method and Pathway themselves and each
+  technique's own tuning (blends, kernels, cube fits, Curve links, Exact tubes,
+  Tube depth, the order of the passes), and shows, grayed, the settings the
+  technique ignores, with the reason in their help. *Expert* adds the MeshLab
+  finishing passes. A setting changed away from the technique's default shows
+  at any level, tagged with the level that holds it, so a level never hides
+  something that is set. The line under the steps says what the levels above
+  would add ("6 more at Standard, 4 at Advanced, 1 at Expert").
+- **The steps, in the order a surface is made:** *Annotations* (what the cell
+  was traced with: "1,927 discs and 1,269 traced outlines", and a warning when
+  the technique draws traced outlines as discs, as every disc technique does),
+  *Technique* (the same family list as the toolbar's, which here sets the panel
+  for Apply rather than applying at once; Method and Pathway from Advanced),
+  *Detail and fit*, *Connection*, *Triangles and finishing*, and *View*. A step
+  with nothing to show at the level folds away.
+- **The foot:** the cost chip and the note on what Apply would do ("matches
+  c262", "1 of 2 differ"; it was never shown before 2.56.0), **Apply to
+  selected**, **Apply to all**, **More ▾** (Defaults, technique defaults, the
+  startup default, Attach and Remove attached render, Rebuild all), and the two
+  per-cell buttons below.
+
+**A render of a cell's own: Remember and Reset.** A cell's *default* render is
+the one loading gives it when nothing is kept for it: the render attached to it
+on the server if there is one, else this browser's startup default (Voxel remesh
+unless you set one), seeded for its annotations (Hybrid for a cell with discs and
+traced outlines, Closed curve for one traced only in outlines). A cell drawn
+with anything else is marked **◆**; its hover names what differs ("Its own
+render: Technique, Join bodies µm"). **Remember for c262** keeps the render the
+ticked cells are drawn with now, in this browser, and every later load of them
+starts from it: before an attached render and the startup default. Apply first
+to remember what the panel says. **Reset to default** forgets what is
+remembered for the ticked cells and rebuilds each with its default. A cell drawn
+with other settings because the asked ones failed shows *auto* instead of ◆
+(*When a render fails*, below). Remembered renders are kept per volume and ID,
+since an ID is numbered per volume.
 
 ### Named viewpoints
 
@@ -531,7 +591,7 @@ same, vertex for vertex, with the option changed):
 | Exact tubes ° | under Voxel remesh and Ultraliser | under Voxel remesh and Ultraliser | **hidden**: no tubes | its discs, under Voxel remesh and Ultraliser | **hidden**: no tubes |
 | Tube depth µm | under Voxel remesh and Ultraliser | under Voxel remesh and Ultraliser | yes: its disc links | its discs, under Voxel remesh and Ultraliser | yes: its disc links |
 | Curve links µm, Join bodies µm | — | — | yes | **hidden**: Hybrid's discs are the Cylinder build's, which ties its own pieces (Tie gaps) | Curve links yes; Join bodies **hidden** |
-| Bridge skips µm, Follow links µm (More menu) | — | — | yes | yes: its traced outlines and their links | yes |
+| Bridge skips µm, Follow links µm | — | — | yes | yes: its traced outlines and their links | yes |
 | Pathway, its knobs and Order | yes | yes | **ignored**: no pathway is used | yes | **ignored**: no pathway is used |
 
 A control the technique ignores also counts as unchanged: picking the technique a
@@ -729,7 +789,7 @@ that some primitive's bounding box touches, each block is marched and
 discarded, and blocks weld exactly along shared faces because they see the
 same sample values there.
 
-Its knobs sit in the strip when the pathway is chosen. **Fine voxel** is the
+Its knobs show in the render options when the pathway is chosen. **Fine voxel** is the
 grid's voxel in microns; 0 (auto) takes two voxels across the thinnest 2 % of
 the annotations' radii, never under 0.04 µm. Typed or not, it coarsens when
 the raw sheet would exceed three times the face cap (at most 10 million
@@ -1487,8 +1547,9 @@ surface built before averaging existed is found again with both at 0.
 ### Long links, separate bodies and skipped sections (Closed curve)
 
 Four more controls decide how far the Closed curve method reaches between
-annotations. **Curve links µm** and **Join bodies µm** sit beside the averaging;
-**Bridge skips µm** and **Follow links µm** are in the More menu. They start at
+annotations. All four are in the render options' Connection step: Join bodies µm and
+Follow links µm from Standard, Bridge skips µm and Curve links µm from Advanced
+(until 2.56.0 the two bridges were in the More menu). They start at
 0, 0, 1 and 5 µm, the values the method has always used, and at those values
 the surface is the one it always made, vertex for vertex (the same cache key,
 too: a surface built before the controls existed is found again).
@@ -1696,8 +1757,8 @@ remesh 0.593), on c943 (discs only) 0.119 µm in 2.5 s.
 | **Fit α** | 4 | How strongly the surface is held to the points (the paper's screening weight; 0 is the unscreened method). c262: 0 → 0.032 µm, 1 → 0.025, 4 → 0.023, 8 → 0.022. A higher α also sharpens the ridges between sections, which are in the outlines themselves. |
 | **Face cap** | 1,000,000 | The surface is decimated to it, and the automatic detail is held to three times it. c262: none (2.4 M) 0.023 µm, 1 M 0.026, 400 k 0.037 in 11 s. |
 
-Smooth discs ×r, Smooth outlines µm, Curve links µm, Tube depth µm and the
-More menu's Bridge skips and Follow links apply as under Closed curve, and
+Smooth discs ×r, Smooth outlines µm, Curve links µm, Tube depth µm, Bridge
+skips and Follow links apply as under Closed curve, and
 Smooth surface µm as under every technique. It needs MeshLab on the server
 (as the MeshLab remesh does); where the server lacks it, the preset is
 greyed out.
@@ -2332,8 +2393,8 @@ always describes the cell you are looking at.
 Apply to selected counts the cells it would act on (**Apply to 3** when three
 are ticked), and when every one of them already uses the panel's settings the
 status line answers "Those cells already use these settings" and nothing is
-rebuilt. (A one-line note under the buttons that said whether the panel matches
-the selected cells is in the page but has never been shown.) Exports use each
+rebuilt. The note above the buttons says whether the panel matches the ticked
+cells ("matches c943", "2 of 3 differ"; hidden until 2.56.0). Exports use each
 neuron's own method, so a `.stl` matches what is on screen rather than what the
 panel happens to say.
 

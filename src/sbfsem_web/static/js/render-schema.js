@@ -61,20 +61,28 @@ export const RENDER_REQUIRES = {"meshlab": "This server does not have pymeshlab 
 // The methods that read no pathway (a preset of theirs matches any pathway).
 export const RENDER_PATHWAYLESS = ["closedcurve", "poisson"];
 
+// The 3D render panel's levels, steps and layout: { step: [[key, level], ...] }.
+export const RENDER_LEVELS = ["Simple", "Standard", "Advanced", "Expert"];
+export const RENDER_STEPS = [["technique", "Technique"], ["detail", "Detail and fit"], ["connection", "Connection"], ["triangles", "Triangles and finishing"], ["view", "View"]];
+export const RENDER_LAYOUT = {"technique": [["method", 2], ["pathway", 2]], "detail": [["pixel_size_um", 0], ["poisson_um", 0], ["voxel2_um", 0], ["wrap_spacing_um", 0], ["smooth_iterations", 0], ["voxel_smooth_um", 0], ["poisson_weight", 0], ["surface_smooth_um", 1], ["voxel2_blend_um", 2], ["conv_support", 2], ["ultra_soma", 2], ["ultra_smooth", 2], ["ultra_lambda", 2], ["ultra_inflate", 2], ["ring_arc_um", 2], ["wrap_blend", 2], ["wrap_reject_sigma", 2], ["wrap_passes", 2]], "connection": [["curve_avg_discs", 1], ["curve_avg_paths", 1], ["curve_tie_um", 1], ["tie_um", 1], ["curve_link_bridge_um", 1], ["curve_bridge_um", 2], ["curve_links_um", 2], ["exact_tube_deg", 2], ["tube_depth_um", 2]], "triangles": [["reduce_fraction", 1], ["voxel2_faces", 1], ["poisson_faces", 1], ["post_order", 2], ["meshlab", 3], ["meshlab_edge_um", 3], ["meshlab_fraction", 3], ["meshlab_depth", 3]], "view": [["clip_ipl", 1]]};
+
+// The groups the technique pickers list the presets under.
+export const RENDER_FAMILIES = [["faithful", "Held to the annotations"], ["smooth", "Smooth"], ["meshlab", "Smooth, finished in MeshLab"], ["matlab", "MATLAB"]];
+
 // The named techniques, in the order the pickers list them.
 export const RENDER_PRESETS = [
-  {"id": "voxel2", "label": "Voxel remesh", "short": null, "method": "cylinder", "pathway": "voxel2", "set": {}, "requires": null},
-  {"id": "voxel", "label": "Voxel remesh orig", "short": null, "method": "cylinder", "pathway": "voxel", "set": {}, "requires": null},
-  {"id": "convolution", "label": "Convolution surface", "short": null, "method": "cylinder", "pathway": "convolution", "set": {}, "requires": null},
-  {"id": "ultraliser", "label": "Ultraliser (voxelized proxies)", "short": "Ultraliser", "method": "cylinder", "pathway": "ultraliser", "set": {}, "requires": null},
-  {"id": "original", "label": "Original (MATLAB)", "short": null, "method": "cylinder", "pathway": "original", "set": {}, "requires": null},
-  {"id": "adaptive", "label": "Adaptive + Taubin", "short": null, "method": "cylinder", "pathway": "adaptive_taubin", "set": {}, "requires": null},
-  {"id": "wrap", "label": "Wrap (cube fit)", "short": null, "method": "cylinder", "pathway": "wrap", "set": {}, "requires": null},
-  {"id": "tube", "label": "Tube (curveToMesh)", "short": null, "method": "curvemesh", "pathway": "original", "set": {}, "requires": null},
-  {"id": "closedcurve", "label": "Closed curve volume", "short": null, "method": "closedcurve", "pathway": "original", "set": {}, "requires": null},
-  {"id": "hybrid", "label": "Hybrid (discs + curves)", "short": null, "method": "hybrid", "pathway": "voxel", "set": {}, "requires": null},
-  {"id": "poisson", "label": "Screened Poisson (annotations)", "short": "Screened Poisson", "method": "poisson", "pathway": "original", "set": {}, "requires": "meshlab"},
-  {"id": "voxel2_iso", "label": "Voxel remesh + MeshLab isotropic", "short": null, "method": "cylinder", "pathway": "voxel2", "set": {"meshlab": "isotropic"}, "requires": "meshlab"},
-  {"id": "voxel2_qem", "label": "Voxel remesh + MeshLab quadric", "short": null, "method": "cylinder", "pathway": "voxel2", "set": {"meshlab": "qem"}, "requires": "meshlab"},
-  {"id": "voxel2_poisson", "label": "Voxel remesh + MeshLab Poisson", "short": null, "method": "cylinder", "pathway": "voxel2", "set": {"meshlab": "poisson"}, "requires": "meshlab"},
+  {"id": "voxel2", "label": "Voxel remesh", "short": null, "method": "cylinder", "pathway": "voxel2", "family": "smooth", "set": {}, "requires": null},
+  {"id": "voxel", "label": "Voxel remesh orig", "short": null, "method": "cylinder", "pathway": "voxel", "family": "smooth", "set": {}, "requires": null},
+  {"id": "convolution", "label": "Convolution surface", "short": null, "method": "cylinder", "pathway": "convolution", "family": "smooth", "set": {}, "requires": null},
+  {"id": "ultraliser", "label": "Ultraliser (voxelized proxies)", "short": "Ultraliser", "method": "cylinder", "pathway": "ultraliser", "family": "smooth", "set": {}, "requires": null},
+  {"id": "original", "label": "Original (MATLAB)", "short": null, "method": "cylinder", "pathway": "original", "family": "matlab", "set": {}, "requires": null},
+  {"id": "adaptive", "label": "Adaptive + Taubin", "short": null, "method": "cylinder", "pathway": "adaptive_taubin", "family": "matlab", "set": {}, "requires": null},
+  {"id": "wrap", "label": "Wrap (cube fit)", "short": null, "method": "cylinder", "pathway": "wrap", "family": "smooth", "set": {}, "requires": null},
+  {"id": "tube", "label": "Tube (curveToMesh)", "short": null, "method": "curvemesh", "pathway": "original", "family": "matlab", "set": {}, "requires": null},
+  {"id": "closedcurve", "label": "Closed curve volume", "short": null, "method": "closedcurve", "pathway": "original", "family": "faithful", "set": {}, "requires": null},
+  {"id": "hybrid", "label": "Hybrid (discs + curves)", "short": null, "method": "hybrid", "pathway": "voxel", "family": "faithful", "set": {}, "requires": null},
+  {"id": "poisson", "label": "Screened Poisson (annotations)", "short": "Screened Poisson", "method": "poisson", "pathway": "original", "family": "faithful", "set": {}, "requires": "meshlab"},
+  {"id": "voxel2_iso", "label": "Voxel remesh + MeshLab isotropic", "short": null, "method": "cylinder", "pathway": "voxel2", "family": "meshlab", "set": {"meshlab": "isotropic"}, "requires": "meshlab"},
+  {"id": "voxel2_qem", "label": "Voxel remesh + MeshLab quadric", "short": null, "method": "cylinder", "pathway": "voxel2", "family": "meshlab", "set": {"meshlab": "qem"}, "requires": "meshlab"},
+  {"id": "voxel2_poisson", "label": "Voxel remesh + MeshLab Poisson", "short": null, "method": "cylinder", "pathway": "voxel2", "family": "meshlab", "set": {"meshlab": "poisson"}, "requires": "meshlab"},
 ];

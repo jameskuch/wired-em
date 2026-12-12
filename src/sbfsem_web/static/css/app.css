@@ -110,7 +110,13 @@ body {
 
 .sidebar {
   border-right: 1px solid var(--line); background: var(--panel);
-  overflow-y: auto; display: flex; flex-direction: column;
+  overflow: hidden; display: flex; flex-direction: column; min-height: 0;
+}
+/* The volume, loading and the cell list scroll together; the render options,
+   when docked, take the bottom of the column (renderdock.js). */
+.sidebar-top {
+  flex: 1 1 auto; min-height: 140px; overflow-y: auto;
+  display: flex; flex-direction: column;
 }
 .panel { padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .panel.grow {
@@ -1331,12 +1337,10 @@ table.rep-matrix tbody tr:hover { background: none; }
 .tool-panel[hidden] { display: none; }
 /* Display & context sits left of Render options, matching its toggle. */
 #panel-display { order: 1; }
-#panel-render { order: 2; }
-/* The render panel is a horizontal strip just above the toolbar (user
-   request 2026-08-30, reversing the earlier vertical column): one band the
-   full remaining width, controls flowing left to right and wrapping. The
-   display panel stays a column beside it. */
-#panel-render,
+/* Render compare's options are a horizontal strip just above its toolbar (the
+   3D render's panel was one too, from 2026-08-30 until it moved under the cell
+   list in 2.56.0): one band the full remaining width, controls flowing left to
+   right and wrapping. */
 #panel-compare-options {
   flex-direction: row; flex-wrap: wrap; align-items: center;
   width: auto; flex: 1; min-width: 0;
@@ -1360,27 +1364,19 @@ table.rep-matrix tbody tr:hover { background: none; }
 }
 /* Flowing in a row, each field is only as wide as its own control, and the
    divider goes back to being a vertical rule between groups. */
-#panel-render .field,
 #panel-compare-options .field { flex: none; }
-#panel-render .field select,
 #panel-compare-options .field select { flex: none; width: auto; }
-#panel-render .field input[type="number"],
 #panel-compare-options .field input[type="number"] { width: 54px; }
-#panel-render .field input[type="range"],
 #panel-compare-options .field input[type="range"] { flex: none; width: 70px; }
-#panel-render #reduce-out,
 #panel-compare-options [data-key="reduce_fraction"] output { min-width: 38px; }
 /* Inside the More menu the clip field reads as a normal row. */
 .menu-pop .field { display: flex; gap: 6px; font-size: 12px; padding: 2px 4px; }
 .menu-pop .field input[type="number"] { width: 60px; }
-#panel-render .tool-divider,
 #panel-compare-options .tool-divider {
   width: 1px; height: 22px; align-self: center; margin: 0;
 }
-#panel-render button,
 #panel-compare-options button { flex: none; }
 /* Compact enough that the strip is one row on a normal monitor. */
-#panel-render > button, #panel-render .menu > button,
 #panel-compare-options > button, #panel-compare-options .menu > button {
   font-size: 11.5px; padding: 3px 9px;
 }
@@ -1411,7 +1407,6 @@ table.rep-matrix tbody tr:hover { background: none; }
 #panel-compare-options [data-key="reduce_fraction"] output {
   min-width: 46px; text-align: right; font-variant-numeric: tabular-nums;
 }
-#panel-render #smooth-iter,
 #panel-compare-options [data-key="smooth_iterations"] input { width: 54px; }
 
 .panel-group {
@@ -1449,15 +1444,15 @@ table.rep-matrix tbody tr:hover { background: none; }
 /* Disclosure arrow ganged to the technique picker, so the pair reads as one
    control: the arrow opens the detail, the box is the setting. */
 .quick-render { display: inline-flex; }
-.panel-toggle.arrow-only {
-  padding: 5px 7px; font-size: 10px; line-height: 1;
+.quick-render .panel-toggle {
+  padding: 5px 8px; line-height: 1.2;
   border-radius: 6px 0 0 6px; border-right: none;
 }
 .quick-render select {
   border-radius: 0 6px 6px 0; font-size: 12px; padding: 5px 6px;
   max-width: 168px;
 }
-.quick-render select:hover, .panel-toggle.arrow-only:hover { border-color: var(--accent); }
+.quick-render select:hover, .quick-render .panel-toggle:hover { border-color: var(--accent); }
 
 /* Named viewpoints, ganged so they read as one control. */
 .view-presets { display: inline-flex; }
@@ -2664,7 +2659,7 @@ select[aria-expanded="true"] { border-color: var(--accent); }
 .field .numchoice input.invalid {
   border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger);
 }
-/* The render strips size every select to its widest option (#panel-render .field select). */
+/* The render strips size every select to its widest option; a size's list stays an arrow. */
 #panel-render .field .numchoice select.numchoice-menu,
 #panel-compare-options .field .numchoice select.numchoice-menu { width: 24px; }
 
@@ -2703,3 +2698,90 @@ select[aria-expanded="true"] { border-color: var(--accent); }
 .flag-dot.flag-unfinished { background: #ff5c5c; }
 .flag-dot.flag-terminals { background: #4aa8ff; }
 .flag-dot.flag-offedges { background: #a99bff; }
+
+/* -- the render options (2.56.0): docked under the cell list, or a window ---- */
+/* Layout A of the render audit (docs/context/render-audit-2026-12-11.md): a header
+   naming whose settings these are, four levels that each only add rows, the steps
+   in the order a surface is made, and the actions at the foot. */
+.dock-splitter { flex: none; height: 6px; cursor: row-resize; position: relative; }
+.dock-splitter::after {
+  content: ""; position: absolute; inset: 2px 0; border-radius: 2px;
+  background: var(--line); transition: background .12s ease;
+}
+.dock-splitter:hover::after, .dock-splitter.dragging::after {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.render-panel {
+  flex: 0 0 var(--dock-h, 46%); min-height: 170px; max-height: calc(100% - 140px);
+  display: flex; flex-direction: column; min-width: 0;
+  background: var(--panel); font-size: 12px;
+}
+.rp-head {
+  flex: none; display: flex; align-items: center; gap: 6px;
+  padding: 7px 10px 4px 14px;
+}
+.rp-title {
+  margin: 0; font-size: 12.5px; font-weight: 600; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.rp-head-actions { margin-left: auto; display: inline-flex; gap: 2px; flex: none; }
+.rp-head-actions .icon-btn { font-size: 14px; line-height: 1; padding: 2px 5px; }
+.rp-head-actions .icon-btn:hover { color: var(--accent); }
+/* A render of a cell's own (renderpanel.js customRender): in the header and in the
+   cell's row of the list. */
+.custom-mark { color: var(--accent); font-size: 11px; line-height: 1; cursor: help; flex: none; }
+.neuron-head .custom-mark { margin-left: 5px; }
+.rp-levels { flex: none; display: flex; padding: 0 12px 6px 14px; }
+.rp-levels button {
+  flex: 1; font-size: 11.5px; padding: 3px 4px; border-radius: 0; margin-left: -1px;
+}
+.rp-levels button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.rp-levels button:last-child { border-radius: 0 6px 6px 0; }
+.rp-levels button[aria-checked="true"] {
+  background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+  position: relative; z-index: 1;
+}
+.rp-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  padding: 0 12px 8px 14px; border-top: 1px solid var(--line);
+}
+.rp-step { padding: 6px 0 4px; border-bottom: 1px solid var(--line); }
+.rp-step:last-of-type { border-bottom: none; }
+.rp-step h3 {
+  margin: 0 0 3px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em;
+  text-transform: uppercase; color: var(--muted);
+}
+.rp-note { margin: 2px 0; color: var(--ink); line-height: 1.4; }
+.rp-warn { color: var(--warn); }
+.rp-more { margin: 6px 0 0; font-size: 11.5px; }
+.rp-fields { display: flex; flex-direction: column; }
+/* A row: the name on the left, its control on the right. */
+.render-panel .field {
+  margin: 0; padding: 2px 0; font-size: 12px; gap: 8px;
+  flex-wrap: nowrap; justify-content: space-between; white-space: nowrap;
+}
+.render-panel .field select { flex: 0 1 auto; min-width: 0; max-width: 62%; width: auto; }
+.render-panel .field input[type="number"] { flex: none; width: 66px; min-width: 0; }
+.render-panel .field input[type="range"] { flex: 1 1 80px; min-width: 60px; max-width: 140px; }
+.render-panel .field input[type="checkbox"] { flex: none; min-width: 0; margin-left: auto; }
+.render-panel .rp-technique select { flex: 1; max-width: none; }
+/* Shown at a level below its own because it is set away from the technique's
+   default (renderpanel.js levelPlan): the level that holds it, as a tag. */
+.render-panel .field.raised::after {
+  content: attr(data-level-name); order: -1; flex: none;
+  font-size: 9.5px; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  border-radius: 3px; padding: 0 3px; margin-right: -4px;
+}
+.rp-foot {
+  flex: none; display: flex; flex-direction: column; gap: 5px;
+  padding: 6px 12px 8px 14px; border-top: 1px solid var(--line);
+}
+.rp-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rp-row:empty { display: none; }
+.rp-foot button { font-size: 11.5px; padding: 3px 9px; }
+.rp-foot .render-conflict { flex: none; }
+.rp-foot .scope-inline { white-space: normal; }
+/* The render options in a window of their own: the whole window. */
+body.rp-window { display: flex; height: 100vh; overflow: hidden; background: var(--panel); }
+body.rp-window .render-panel { flex: 1 1 auto; max-height: none; min-height: 0; }

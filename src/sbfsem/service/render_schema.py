@@ -51,10 +51,14 @@ from typing import Any
 
 __all__ = [
     "FIELDS",
+    "FAMILIES",
+    "LEVELS",
+    "PANEL_LAYOUT",
     "PANEL_SLOTS",
     "PATHWAYLESS_METHODS",
     "PRESETS",
     "REQUIRES",
+    "STEPS",
     "Field",
     "FieldState",
     "OptionRow",
@@ -786,6 +790,49 @@ PANEL_SLOTS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+#: The render options panel's levels: each shows what the ones before it show,
+#: and more.  An option set away from its technique's default shows at every level.
+LEVELS: tuple[str, ...] = ("Simple", "Standard", "Advanced", "Expert")
+
+#: The panel's steps, in the order a person decides (the render audit of
+#: 2026-12-11): which technique, how fine and how closely held, what counts as
+#: connected, how many triangles and what finishes them, and what is shown.
+STEPS: tuple[tuple[str, str], ...] = (
+    ("technique", "Technique"),
+    ("detail", "Detail and fit"),
+    ("connection", "Connection"),
+    ("triangles", "Triangles and finishing"),
+    ("view", "View"),
+)
+
+#: Where each control of the 3D render's panel sits: its step, in order, and the
+#: level (an index into ``LEVELS``) that shows it.  Every option with a
+#: ``PANEL_SLOTS`` place has one here (Render compare's panes keep the slots).
+#: Simple holds each technique's own size and fit: Voxel for Closed curve,
+#: Detail and Fit for Screened Poisson, Fine voxel, Envelope and Passes for the
+#: voxel pathways, Cube size for Wrap.
+PANEL_LAYOUT: dict[str, tuple[tuple[str, int], ...]] = {
+    "technique": (("method", 2), ("pathway", 2)),
+    "detail": (
+        ("pixel_size_um", 0), ("poisson_um", 0), ("voxel2_um", 0), ("wrap_spacing_um", 0),
+        ("smooth_iterations", 0), ("voxel_smooth_um", 0), ("poisson_weight", 0),
+        ("surface_smooth_um", 1),
+        ("voxel2_blend_um", 2), ("conv_support", 2), ("ultra_soma", 2), ("ultra_smooth", 2),
+        ("ultra_lambda", 2), ("ultra_inflate", 2), ("ring_arc_um", 2), ("wrap_blend", 2),
+        ("wrap_reject_sigma", 2), ("wrap_passes", 2),
+    ),
+    "connection": (
+        ("curve_avg_discs", 1), ("curve_avg_paths", 1), ("curve_tie_um", 1), ("tie_um", 1),
+        ("curve_link_bridge_um", 1), ("curve_bridge_um", 2), ("curve_links_um", 2),
+        ("exact_tube_deg", 2), ("tube_depth_um", 2),
+    ),
+    "triangles": (
+        ("reduce_fraction", 1), ("voxel2_faces", 1), ("poisson_faces", 1), ("post_order", 2),
+        ("meshlab", 3), ("meshlab_edge_um", 3), ("meshlab_fraction", 3), ("meshlab_depth", 3),
+    ),
+    "view": (("clip_ipl", 1),),
+}
+
 _BY_KEY = {f.key: f for f in FIELDS}
 
 
@@ -816,13 +863,15 @@ class Preset:
     app seeds per cell instead (a tube is measured unsmoothed, a closed-curve
     volume at the 0.25 um the app uses for whole cells).  ``short`` is a
     narrower label for a pane header, where there is one.  ``requires`` names
-    an optional server feature (``REQUIRES``) the preset needs.
+    an optional server feature (``REQUIRES``) the preset needs.  ``family`` is
+    the group the pickers list it under (``FAMILIES``).
     """
 
     id: str
     label: str
     method: str
     pathway: str
+    family: str
     short: str | None = None
     set: Mapping[str, Any] = field(default_factory=dict)
     measure_set: Mapping[str, Any] = field(default_factory=dict)
@@ -834,7 +883,8 @@ class Preset:
     def to_js(self) -> dict[str, Any]:
         return _plain({
             "id": self.id, "label": self.label, "short": self.short, "method": self.method,
-            "pathway": self.pathway, "set": dict(self.set), "requires": self.requires,
+            "pathway": self.pathway, "family": self.family, "set": dict(self.set),
+            "requires": self.requires,
         })
 
 
@@ -843,29 +893,38 @@ class Preset:
 #: say what each remesh costs.  (The tube is geometry-identical at 0, 1 and 3
 #: smoothing passes, so it carries no ``smooth_iterations`` of its own and
 #: shares the main view's cached mesh.)
+#: The groups the technique pickers list the presets under (the render audit's
+#: families, 2026-12-11): what each does with the annotations.
+FAMILIES: tuple[tuple[str, str], ...] = (
+    ("faithful", "Held to the annotations"),
+    ("smooth", "Smooth"),
+    ("meshlab", "Smooth, finished in MeshLab"),
+    ("matlab", "MATLAB"),
+)
+
 PRESETS: tuple[Preset, ...] = (
-    Preset("voxel2", "Voxel remesh", "cylinder", "voxel2"),
-    Preset("voxel", "Voxel remesh orig", "cylinder", "voxel"),
-    Preset("convolution", "Convolution surface", "cylinder", "convolution"),
-    Preset("ultraliser", "Ultraliser (voxelized proxies)", "cylinder", "ultraliser",
+    Preset("voxel2", "Voxel remesh", "cylinder", "voxel2", "smooth"),
+    Preset("voxel", "Voxel remesh orig", "cylinder", "voxel", "smooth"),
+    Preset("convolution", "Convolution surface", "cylinder", "convolution", "smooth"),
+    Preset("ultraliser", "Ultraliser (voxelized proxies)", "cylinder", "ultraliser", "smooth",
            short="Ultraliser"),
-    Preset("original", "Original (MATLAB)", "cylinder", "original"),
-    Preset("adaptive", "Adaptive + Taubin", "cylinder", "adaptive_taubin"),
-    Preset("wrap", "Wrap (cube fit)", "cylinder", "wrap"),
-    Preset("tube", "Tube (curveToMesh)", "curvemesh", "original",
+    Preset("original", "Original (MATLAB)", "cylinder", "original", "matlab"),
+    Preset("adaptive", "Adaptive + Taubin", "cylinder", "adaptive_taubin", "matlab"),
+    Preset("wrap", "Wrap (cube fit)", "cylinder", "wrap", "smooth"),
+    Preset("tube", "Tube (curveToMesh)", "curvemesh", "original", "matlab",
            measure_set={"smooth_iterations": 0}),
-    Preset("closedcurve", "Closed curve volume", "closedcurve", "original",
+    Preset("closedcurve", "Closed curve volume", "closedcurve", "original", "faithful",
            measure_set={"pixel_size_um": 0.25}),
-    Preset("hybrid", "Hybrid (discs + curves)", "hybrid", "voxel",
+    Preset("hybrid", "Hybrid (discs + curves)", "hybrid", "voxel", "faithful",
            measure_set={"pixel_size_um": 0.25}),
     # Kazhdan's solver is MeshLab's: offered only where the server has it.
-    Preset("poisson", "Screened Poisson (annotations)", "poisson", "original",
+    Preset("poisson", "Screened Poisson (annotations)", "poisson", "original", "faithful",
            short="Screened Poisson", requires="meshlab"),
-    Preset("voxel2_iso", "Voxel remesh + MeshLab isotropic", "cylinder", "voxel2",
+    Preset("voxel2_iso", "Voxel remesh + MeshLab isotropic", "cylinder", "voxel2", "meshlab",
            set={"meshlab": "isotropic"}, requires="meshlab"),
-    Preset("voxel2_qem", "Voxel remesh + MeshLab quadric", "cylinder", "voxel2",
+    Preset("voxel2_qem", "Voxel remesh + MeshLab quadric", "cylinder", "voxel2", "meshlab",
            set={"meshlab": "qem"}, requires="meshlab"),
-    Preset("voxel2_poisson", "Voxel remesh + MeshLab Poisson", "cylinder", "voxel2",
+    Preset("voxel2_poisson", "Voxel remesh + MeshLab Poisson", "cylinder", "voxel2", "meshlab",
            set={"meshlab": "poisson"}, requires="meshlab"),
 )
 
@@ -1071,6 +1130,15 @@ def js_source() -> str:
         "",
         "// The methods that read no pathway (a preset of theirs matches any pathway).",
         "export const RENDER_PATHWAYLESS = " + json.dumps(list(PATHWAYLESS_METHODS)) + ";",
+        "",
+        "// The 3D render panel's levels, steps and layout: { step: [[key, level], ...] }.",
+        "export const RENDER_LEVELS = " + json.dumps(list(LEVELS)) + ";",
+        "export const RENDER_STEPS = " + json.dumps([list(x) for x in STEPS], ensure_ascii=False) + ";",
+        "export const RENDER_LAYOUT = "
+        + json.dumps({k: [list(x) for x in v] for k, v in PANEL_LAYOUT.items()}, ensure_ascii=False) + ";",
+        "",
+        "// The groups the technique pickers list the presets under.",
+        "export const RENDER_FAMILIES = " + json.dumps([list(x) for x in FAMILIES], ensure_ascii=False) + ";",
         "",
         "// The named techniques, in the order the pickers list them.",
         "export const RENDER_PRESETS = [",

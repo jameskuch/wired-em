@@ -467,6 +467,9 @@ def prepare(c: Chrome, sid: str) -> bool:
         toggle = 'toggle-render' if where['panel'] == 'panel-render' else 'toggle-display'
         c.ev(f"document.getElementById('{where['panel']}').hidden "
              f"&& document.getElementById('{toggle}').click()")
+        if where['panel'] == 'panel-render':
+            # Every option shows at Expert (renderpanel.js levels, 2.56.0).
+            c.ev("document.querySelector('[data-level-pick]:last-child').click()")
         c.settle()
     if where['menu']:
         c.ev("document.getElementById('defaults-menu').hidden "
@@ -487,6 +490,10 @@ def prepare(c: Chrome, sid: str) -> bool:
         # chosen, and under Closed curve: a pathway that smooths.
         set_value(c, 'render-method', 'cylinder')
         set_value(c, 'pathway', 'voxel2')
+    # The render options scroll in their own column (2.56.0): brought into view, and the
+    # scroll let finish, since a scroll puts away a help a hover has armed.
+    c.ev(f"document.getElementById('{sid}').scrollIntoView({{ block: 'center', inline: 'nearest' }})")
+    c.settle(3)
     return c.reachable(f'#{sid}')
 
 
@@ -999,6 +1006,10 @@ def s_placement(c: Chrome, r: Report, ctx):
 
 def s_more_menu(c: Chrome, r: Report, ctx):
     r.start('the More menu stays open while a select inside it is used')
+    if c.ev("!document.querySelector('#defaults-menu select')"):
+        # Since 2.56.0 the menu holds only actions: Clip IPL is in the View step.
+        r.skip('the More menu and a select inside it', 'the menu holds no select')
+        return
     prepare(c, 'clip-side')
     shown = c.ev("!document.getElementById('defaults-menu').hidden")
     r.check('the menu is open', bool(shown))
@@ -1579,8 +1590,12 @@ def s_visual(c: Chrome, r: Report, ctx):
     rest = diff.getbbox()
     sx0, sy0 = to_clip(select[0] - 3, select[1] - 3)
     sx1, sy1 = to_clip(select[2] + 3, select[3] + 3)
-    r.check('opening it changes nothing else on the page except the select\'s accent border',
-            rest is None or (rest[0] >= sx0 and rest[1] >= sy0 and rest[2] <= sx1 and rest[3] <= sy1), rest)
+    ok = rest is None or (rest[0] >= sx0 and rest[1] >= sy0 and rest[2] <= sx1 and rest[3] <= sy1)
+    if not ok and ctx.get('shots'):
+        closed.save(Path(ctx['shots']) / 'visual-closed.png')
+        opened.save(Path(ctx['shots']) / 'visual-open.png')
+    r.check('opening it changes nothing else on the page except the select\'s accent border', ok,
+            (rest, (sx0, sy0, sx1, sy1), box))
     close_list(c)
 
     # The numbers the design rests on, read from the page's own tokens in both themes.
